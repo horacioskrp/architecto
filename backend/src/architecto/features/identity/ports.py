@@ -6,6 +6,11 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 Realm = Literal["corp", "manager"]
 
+# Tenant par défaut quand aucun `org_id` n'est porté par le token (dev, auth
+# désactivée, ou utilisateur non encore rattaché). Garantit un comportement
+# mono-tenant cohérent sans jamais mélanger deux organisations réelles.
+DEFAULT_ORG = "default"
+
 
 class InvalidTokenError(Exception):
     """Token absent, mal formé, expiré, de mauvais issuer/audience ou mal signé.
@@ -31,6 +36,11 @@ class CurrentUser:
 
     def has_role(self, role: str) -> bool:
         return role in self.roles
+
+    @property
+    def org_scope(self) -> str:
+        """Clé de cloisonnement multi-tenant : `org_id` si présent, sinon défaut."""
+        return self.org_id or DEFAULT_ORG
 
 
 @runtime_checkable

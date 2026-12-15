@@ -218,7 +218,8 @@ features/management/
 | **P2** | `feature/auth-tenant-scope` | Auth wall: protect chat/knowledge/memory (login required) | P1 |
 | **P3a** | `feature/management` | Orgs + grants + append-only audit + `require_manager` endpoints | P1 |
 | **P3b** | `feature/management-users` | `UserDirectory` (Keycloak Admin API via SA) + user endpoints | P3a |
-| **P3c** | `feature/auth-data-scope` | `org_id` data isolation (memory/knowledge) | P3a |
+| **P3c** | `feature/auth-data-scope` | `org_id` isolation: **memory** feature (model + stores + tools + agent) | P3a |
+| **P3c-2** | `feature/auth-data-scope-kb` | `org_id` isolation: **knowledge** feature (same patterns) | P3c |
 | **P4** | `feature/electron-login` | PKCE login gate + Bearer on `client.ts` | P1 |
 | **P5** | `feature/manager-console` | Manager web app (React) | P3 |
 | **P6** | `feature/auth-docs-sdk` | SDK `token=` + fr/en docs + roadmap update | P2/P3 |

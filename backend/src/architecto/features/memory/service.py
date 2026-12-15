@@ -13,6 +13,7 @@ def save_decision(
     index: DecisionIndex,
     *,
     project: str,
+    org_id: str,
     title: str,
     context: str,
     decision: str,
@@ -22,6 +23,7 @@ def save_decision(
     """Persiste la décision (SQL) puis l'indexe (vecteur). Renvoie son id."""
     decision_id = store.add(
         project,
+        org_id=org_id,
         title=title,
         context=context,
         decision=decision,
@@ -32,6 +34,7 @@ def save_decision(
         decision_id,
         project,
         _index_text(title=title, context=context, decision=decision, consequences=consequences),
+        org_id=org_id,
     )
     return decision_id
 
@@ -41,22 +44,23 @@ def recall_decisions(
     index: DecisionIndex,
     *,
     project: str,
+    org_id: str,
     query: str = "",
     k: int = 5,
 ) -> str:
-    """Rappelle les décisions d'un projet.
+    """Rappelle les décisions d'un projet (cloisonnées par `org_id`).
 
     Avec `query` : fusionne récence (SQL) et similarité (sémantique) par RRF.
     Sans `query` : liste des plus récentes.
     """
-    decisions = store.list_by_project(project)  # récence d'abord
+    decisions = store.list_by_project(project, org_id=org_id)  # récence d'abord
     if not decisions:
         return f"Aucune décision enregistrée pour le projet « {project} »."
 
     by_id = {d.id: d for d in decisions}
     if query.strip():
         recency = [d.id for d in decisions]
-        semantic = index.search(project, query, k=max(k, len(decisions)))
+        semantic = index.search(project, query, k=max(k, len(decisions)), org_id=org_id)
         fused = reciprocal_rank_fusion([semantic, recency])
         ordered_ids = [i for i in fused if i in by_id][:k]
     else:
