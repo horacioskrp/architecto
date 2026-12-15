@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
+from architecto.features.identity import require_corp_user
 from architecto.features.memory.adapters import SqlDecisionStore
 from architecto.features.memory.schemas import (
     DecisionOut,
@@ -8,7 +9,12 @@ from architecto.features.memory.schemas import (
     ProjectsList,
 )
 
-router = APIRouter(prefix="/memory", tags=["memory"])
+# Mur d'authentification : la mémoire (décisions/ADR) exige un utilisateur corp.
+router = APIRouter(
+    prefix="/memory",
+    tags=["memory"],
+    dependencies=[Depends(require_corp_user)],
+)
 
 
 @router.get("/projects", response_model=ProjectsList)

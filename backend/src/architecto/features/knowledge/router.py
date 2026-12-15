@@ -1,12 +1,18 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from architecto.core.config import settings
+from architecto.features.identity import require_corp_user
 from architecto.features.knowledge.ingestion.adapters import PGVectorIndex, SqlDocumentStore
 from architecto.features.knowledge.ingestion.ingestor import Ingestor
 from architecto.features.knowledge.ingestion.loaders import LoadedDocument, load_bytes
 from architecto.features.knowledge.schemas import IngestResult, SourceOut, SourcesList
 
-router = APIRouter(prefix="/knowledge", tags=["knowledge"])
+# Mur d'authentification : la base de connaissances exige un utilisateur corp.
+router = APIRouter(
+    prefix="/knowledge",
+    tags=["knowledge"],
+    dependencies=[Depends(require_corp_user)],
+)
 
 
 def _make_ingestor() -> Ingestor:
