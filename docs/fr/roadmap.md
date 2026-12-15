@@ -52,6 +52,7 @@ Légende : ⬜ à faire · 🟦 en cours · ✅ fait
 | Front | Tests Vitest (stores, ErrorBoundary, storage) | `feature/frontend-vitest` | ✅ |
 | Front | Quick wins UX (suggestions, actions, raccourcis) | `feature/frontend-ux-quickwins` | ✅ |
 | Front | Perf (lazy-load) + a11y (aria-live, focus-trap) | `feature/frontend-tier3` | ✅ |
+| Entreprise | Auth Keycloak + Manager + cloisonnement ([design](design/enterprise-auth.md)) | `feature/auth-*` | 🟦 |
 
 ---
 
