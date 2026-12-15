@@ -12,10 +12,12 @@ class FakeStore:
         self.records: dict[str, SourceRecord] = {}
         self.cleared = False
 
-    def get(self, source: str) -> SourceRecord | None:
+    def get(self, source: str, *, org_id: str) -> SourceRecord | None:
         return self.records.get(source)
 
-    def save(self, source: str, title: str, content_hash: str, chunk_count: int) -> None:
+    def save(
+        self, source: str, title: str, content_hash: str, chunk_count: int, *, org_id: str
+    ) -> None:
         self.records[source] = SourceRecord(source, content_hash, chunk_count)
 
     def clear(self) -> None:
@@ -87,8 +89,8 @@ def test_source_modifiee_supprime_puis_reinsere(tmp_path: Path):
     summary2 = _ingestor(store, index).ingest_path(tmp_path)
 
     assert summary2.processed == 1
-    # les anciens ids (range(old_count)) ont été supprimés
-    assert index.deleted_ids == [chunk_id(str(f), i) for i in range(old_count)]
+    # les anciens ids (range(old_count)) ont été supprimés (org par défaut)
+    assert index.deleted_ids == [chunk_id(str(f), i, org_id="default") for i in range(old_count)]
     assert store.records[str(f)].chunk_count == 1
     assert first.chunks > 1
 

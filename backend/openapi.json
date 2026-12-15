@@ -736,7 +736,7 @@
     },
     "/api/v1/knowledge/sources": {
       "delete": {
-        "description": "Supprime une source et ses chunks vectoriels.",
+        "description": "Supprime une source de l'organisation et ses chunks vectoriels.",
         "operationId": "delete_source_api_v1_knowledge_sources_delete",
         "parameters": [
           {
@@ -770,7 +770,7 @@
         ]
       },
       "get": {
-        "description": "Liste les sources déjà ingérées (les plus récentes d'abord).",
+        "description": "Liste les sources de l'organisation (les plus récentes d'abord).",
         "operationId": "list_sources_api_v1_knowledge_sources_get",
         "responses": {
           "200": {
