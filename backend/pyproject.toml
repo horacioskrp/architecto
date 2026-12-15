@@ -26,6 +26,7 @@ dependencies = [
     "pypdf>=5.1",
     "python-multipart>=0.0.18",
     "sqlglot>=26",
+    "pyjwt[crypto]>=2.9",
 ]
 
 [project.optional-dependencies]
