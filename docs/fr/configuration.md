@@ -110,6 +110,23 @@ Fenêtre glissante par IP, en mémoire du process (défense en profondeur ; `/he
 | `RATELIMIT_REQUESTS` | `120` | Requêtes autorisées par fenêtre et par client |
 | `RATELIMIT_WINDOW_SECONDS` | `60` | Durée de la fenêtre (s) |
 
+### `AUTH_` — authentification OIDC / Keycloak
+
+Deux realms isolés (`corp` = utilisateurs entreprise, `manager` = administrateurs).
+Désactivée par défaut (opt-in) : en dev/tests, l'API reste accessible sans token.
+Les URLs issuer/JWKS sont **dérivées** du base_url et des realms. Voir la conception :
+[`design/enterprise-auth.md`](design/enterprise-auth.md) et [`infra/keycloak`](../../infra/keycloak/README.md).
+
+| Variable | Défaut | Description |
+|----------|--------|-------------|
+| `AUTH_ENABLED` | `false` | Active la validation des JWT (opt-in) |
+| `AUTH_KEYCLOAK_BASE_URL` | `http://localhost:8080` | Base Keycloak (interne : `http://keycloak:8080`) |
+| `AUTH_CORP_REALM` | `architecto-corp` | Realm des utilisateurs de l'entreprise |
+| `AUTH_MANAGER_REALM` | `architecto-manager` | Realm des administrateurs plateforme |
+| `AUTH_API_AUDIENCE` | `architecto-api` | Audience attendue dans les tokens |
+| `AUTH_ADMIN_SA_CLIENT_ID` | `architecto-admin-sa` | Client service-account (Admin API corp) |
+| `AUTH_ADMIN_SA_CLIENT_SECRET` | `""` | Secret du service-account (jamais commité en prod) |
+
 ## Surcharger le fichier `.env`
 
 La variable `ENV_FILE` permet de pointer vers un autre fichier :

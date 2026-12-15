@@ -17,6 +17,47 @@ services:
       timeout: 5s
       retries: 5
 
+  # ── Keycloak : fournisseur d'identité OIDC (2 realms importés au démarrage) ──
+  keycloak-db:
+    image: postgres:16
+    container_name: architecto-keycloak-db
+    environment:
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+      POSTGRES_DB: keycloak
+    volumes:
+      - architecto_keycloak_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: architecto-keycloak
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    # start-dev : HTTP activé, adapté au dev local. En prod : `start` derrière TLS,
+    # KC_HOSTNAME défini, et secrets injectés (pas de valeurs par défaut).
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      # Import idempotent des realms (corp + manager) au démarrage du conteneur
+      - ./infra/keycloak/realms:/opt/keycloak/data/import:ro
+    ports:
+      # console + endpoints OIDC, publiés uniquement sur la loopback de l'hôte
+      - "127.0.0.1:8080:8080"
+
   backend:
     build: ./backend
     container_name: architecto-backend
@@ -30,6 +71,10 @@ services:
       # Surcharge la connexion pour le réseau docker (db:5432 en interne)
       DB_HOST: db
       DB_PORT: "5432"
+      # Keycloak joignable en interne (effectif seulement si AUTH_ENABLED=true).
+      # Le secret doit correspondre à celui du realm corp importé.
+      AUTH_KEYCLOAK_BASE_URL: http://keycloak:8080
+      AUTH_ADMIN_SA_CLIENT_SECRET: change-me-dev-secret
     # Initialise le schéma (extension vector + tables) avant de démarrer l'API
     command: >-
       sh -c "python scripts/init_db.py &&
@@ -44,3 +89,4 @@ services:
 
 volumes:
   architecto_pgdata:
+  architecto_keycloak_pgdata:

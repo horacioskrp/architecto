@@ -52,6 +52,7 @@ Legend: ⬜ todo · 🟦 in progress · ✅ done
 | Front | Vitest tests (stores, ErrorBoundary, storage) | `feature/frontend-vitest` | ✅ |
 | Front | UX quick wins (starters, actions, shortcuts) | `feature/frontend-ux-quickwins` | ✅ |
 | Front | Perf (lazy-load) + a11y (aria-live, focus-trap) | `feature/frontend-tier3` | ✅ |
+| Enterprise | Keycloak auth + Manager + tenant isolation ([design](design/enterprise-auth.md)) | `feature/auth-*` | 🟦 |
 
 ---
 
