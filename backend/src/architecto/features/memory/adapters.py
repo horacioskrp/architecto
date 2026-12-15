@@ -24,6 +24,7 @@ class SqlDecisionStore:
         self,
         project: str,
         *,
+        org_id: str,
         title: str,
         context: str,
         decision: str,
@@ -31,9 +32,11 @@ class SqlDecisionStore:
         status: str,
     ) -> str:
         with Session(self._engine) as session:
-            proj = session.scalar(select(Project).where(Project.slug == project))
+            proj = session.scalar(
+                select(Project).where(Project.slug == project, Project.org_id == org_id)
+            )
             if proj is None:
-                proj = Project(slug=project, name=project)
+                proj = Project(slug=project, name=project, org_id=org_id)
                 session.add(proj)
                 session.flush()
             row = ArchitectureDecision(
@@ -48,12 +51,12 @@ class SqlDecisionStore:
             session.commit()
             return str(row.id)
 
-    def list_by_project(self, project: str) -> list[StoredDecision]:
+    def list_by_project(self, project: str, *, org_id: str) -> list[StoredDecision]:
         with Session(self._engine) as session:
             rows = session.scalars(
                 select(ArchitectureDecision)
                 .join(Project, ArchitectureDecision.project_id == Project.id)
-                .where(Project.slug == project)
+                .where(Project.slug == project, Project.org_id == org_id)
                 .order_by(ArchitectureDecision.created_at.desc(), ArchitectureDecision.id.desc())
             ).all()
             return [
@@ -68,8 +71,8 @@ class SqlDecisionStore:
                 for r in rows
             ]
 
-    def list_projects(self) -> list[ProjectSummary]:
-        """Projets ayant au moins une décision, avec le compte, plus récents d'abord."""
+    def list_projects(self, *, org_id: str) -> list[ProjectSummary]:
+        """Projets de l'org ayant au moins une décision (plus récents d'abord)."""
         with Session(self._engine) as session:
             rows = session.execute(
                 select(
@@ -78,6 +81,7 @@ class SqlDecisionStore:
                     func.count(ArchitectureDecision.id),
                 )
                 .join(ArchitectureDecision, ArchitectureDecision.project_id == Project.id)
+                .where(Project.org_id == org_id)
                 .group_by(Project.id)
                 .order_by(func.max(ArchitectureDecision.created_at).desc())
             ).all()
@@ -106,15 +110,17 @@ class PGVectorDecisionIndex:
     def __init__(self) -> None:
         self._store = _decisions_vectorstore()
 
-    def add(self, decision_id: str, project: str, text: str) -> None:
+    def add(self, decision_id: str, project: str, text: str, *, org_id: str) -> None:
         self._store.add_texts(
             texts=[text],
-            metadatas=[{"project": project, "decision_id": decision_id}],
+            metadatas=[{"project": project, "org_id": org_id, "decision_id": decision_id}],
             ids=[decision_id],
         )
 
-    def search(self, project: str, query: str, k: int) -> list[str]:
-        docs = self._store.similarity_search(query, k=k, filter={"project": project})
+    def search(self, project: str, query: str, k: int, *, org_id: str) -> list[str]:
+        docs = self._store.similarity_search(
+            query, k=k, filter={"project": project, "org_id": org_id}
+        )
         return [d.metadata["decision_id"] for d in docs if "decision_id" in d.metadata]
 
     def clear(self) -> None:

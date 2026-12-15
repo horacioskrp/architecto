@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from architecto.features.chat.ports import ChatAgent, get_chat_agent
 from architecto.features.chat.schemas import ChatRequest, ChatResponse
-from architecto.features.identity import require_corp_user
+from architecto.features.identity import CurrentUser, require_corp_user
 
 logger = logging.getLogger(__name__)
 
@@ -24,9 +24,12 @@ router = APIRouter(
 async def chat(
     payload: ChatRequest,
     agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
+    user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
 ) -> ChatResponse:
     """Point d'entrée de conversation avec l'agent Architecto (réponse complète)."""
-    answer = await agent.run(payload.message, payload.thread_id, payload.project)
+    answer = await agent.run(
+        payload.message, payload.thread_id, payload.project, user.org_scope
+    )
     return ChatResponse(thread_id=payload.thread_id, answer=answer)
 
 
@@ -39,6 +42,7 @@ def _sse(event: dict) -> str:
 async def chat_stream(
     payload: ChatRequest,
     agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
+    user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
 ) -> StreamingResponse:
     """Diffuse la réponse de l'agent (Server-Sent Events).
 
@@ -50,7 +54,7 @@ async def chat_stream(
     async def event_source() -> AsyncIterator[str]:
         try:
             async for event in agent.stream(
-                payload.message, payload.thread_id, payload.project
+                payload.message, payload.thread_id, payload.project, user.org_scope
             ):
                 yield _sse(event)
             yield _sse({"type": "done", "thread_id": payload.thread_id})

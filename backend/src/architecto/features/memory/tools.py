@@ -3,6 +3,7 @@ from __future__ import annotations
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
+from architecto.features.identity import DEFAULT_ORG
 from architecto.features.memory import service
 from architecto.features.memory.adapters import PGVectorDecisionIndex, SqlDecisionStore
 from architecto.features.memory.identity import resolve_project
@@ -30,6 +31,11 @@ def _resolve(project: str, config: RunnableConfig | None) -> str:
     )
 
 
+def _org(config: RunnableConfig | None) -> str:
+    """Cloisonnement : `org_id` porté par la config (injecté serveur), sinon défaut."""
+    return _configurable(config, "org_id") or DEFAULT_ORG
+
+
 @tool
 def save_decision(
     title: str,
@@ -50,6 +56,7 @@ def save_decision(
         make_store(),
         make_index(),
         project=project_slug,
+        org_id=_org(config),
         title=title,
         context=context,
         decision=decision,
@@ -73,5 +80,5 @@ def recall_decisions(
     """
     project_slug = _resolve(project, config)
     return service.recall_decisions(
-        make_store(), make_index(), project=project_slug, query=query, k=k
+        make_store(), make_index(), project=project_slug, org_id=_org(config), query=query, k=k
     )

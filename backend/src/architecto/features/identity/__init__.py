@@ -5,6 +5,7 @@ from architecto.features.identity.dependencies import (
 )
 from architecto.features.identity.keycloak import KeycloakTokenVerifier
 from architecto.features.identity.ports import (
+    DEFAULT_ORG,
     CurrentUser,
     InvalidTokenError,
     Realm,
@@ -13,6 +14,7 @@ from architecto.features.identity.ports import (
 )
 
 __all__ = [
+    "DEFAULT_ORG",
     "CurrentUser",
     "InvalidTokenError",
     "KeycloakTokenVerifier",

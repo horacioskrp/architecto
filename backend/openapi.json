@@ -928,7 +928,7 @@
     },
     "/api/v1/memory/projects": {
       "get": {
-        "description": "Projets ayant des décisions enregistrées (les plus récents d'abord).",
+        "description": "Projets de l'organisation ayant des décisions (les plus récents d'abord).",
         "operationId": "list_projects_api_v1_memory_projects_get",
         "responses": {
           "200": {

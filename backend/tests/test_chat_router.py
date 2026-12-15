@@ -4,6 +4,9 @@ import pytest
 
 from architecto.features.chat.router import chat_stream
 from architecto.features.chat.schemas import ChatRequest
+from architecto.features.identity import CurrentUser
+
+_USER = CurrentUser(sub="u", realm="corp", roles=(), email=None, org_id="org-x")
 
 
 async def _collect_sse(response) -> list[dict]:
@@ -38,6 +41,7 @@ async def test_stream_ne_fuit_pas_le_detail_de_l_erreur(caplog):
     response = await chat_stream(
         ChatRequest(message="salut", thread_id="t42", project="p"),
         agent=_BoomAgent(secret),
+        user=_USER,
     )
     with caplog.at_level("ERROR"):
         events = await _collect_sse(response)
