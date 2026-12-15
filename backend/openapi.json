@@ -1,6 +1,65 @@
 {
   "components": {
     "schemas": {
+      "AuditList": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AuditOut"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "AuditList",
+        "type": "object"
+      },
+      "AuditOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_sub": {
+            "title": "Actor Sub",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "realm": {
+            "title": "Realm",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor_sub",
+          "action",
+          "target",
+          "realm",
+          "detail",
+          "created_at"
+        ],
+        "title": "AuditOut",
+        "type": "object"
+      },
       "Body_ingest_api_v1_knowledge_ingest_post": {
         "properties": {
           "files": {
@@ -117,6 +176,76 @@
         "title": "DecisionsList",
         "type": "object"
       },
+      "GrantIn": {
+        "properties": {
+          "org_slug": {
+            "minLength": 1,
+            "title": "Org Slug",
+            "type": "string"
+          },
+          "role": {
+            "default": "member",
+            "maxLength": 64,
+            "title": "Role",
+            "type": "string"
+          },
+          "subject_sub": {
+            "minLength": 1,
+            "title": "Subject Sub",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_slug",
+          "subject_sub"
+        ],
+        "title": "GrantIn",
+        "type": "object"
+      },
+      "GrantOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "org_slug": {
+            "title": "Org Slug",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "subject_sub": {
+            "title": "Subject Sub",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_slug",
+          "subject_sub",
+          "role"
+        ],
+        "title": "GrantOut",
+        "type": "object"
+      },
+      "GrantsList": {
+        "properties": {
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/GrantOut"
+            },
+            "title": "Grants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "grants"
+        ],
+        "title": "GrantsList",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -165,6 +294,67 @@
           "chunks"
         ],
         "title": "IngestResult",
+        "type": "object"
+      },
+      "OrgIn": {
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "OrgIn",
+        "type": "object"
+      },
+      "OrgOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "title": "OrgOut",
+        "type": "object"
+      },
+      "OrgsList": {
+        "properties": {
+          "organizations": {
+            "items": {
+              "$ref": "#/components/schemas/OrgOut"
+            },
+            "title": "Organizations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organizations"
+        ],
+        "title": "OrgsList",
         "type": "object"
       },
       "ProjectOut": {
@@ -496,6 +686,199 @@
         "summary": "List Sources",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/api/v1/management/audit": {
+      "get": {
+        "description": "Journal d'audit append-only (les évènements les plus récents d'abord).",
+        "operationId": "list_audit_api_v1_management_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/grants": {
+      "post": {
+        "description": "Rattache un utilisateur (sub Keycloak) à une organisation avec un rôle.",
+        "operationId": "grant_access_api_v1_management_grants_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Access",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/orgs": {
+      "get": {
+        "description": "Liste les organisations (les plus récentes d'abord).",
+        "operationId": "list_orgs_api_v1_management_orgs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgsList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Orgs",
+        "tags": [
+          "management"
+        ]
+      },
+      "post": {
+        "description": "Crée une organisation (cloisonnement multi-tenant).",
+        "operationId": "create_org_api_v1_management_orgs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Org",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/orgs/{slug}/grants": {
+      "get": {
+        "description": "Rattachements (utilisateurs → rôle) d'une organisation.",
+        "operationId": "list_grants_api_v1_management_orgs__slug__grants_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantsList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Grants",
+        "tags": [
+          "management"
         ]
       }
     },

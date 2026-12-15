@@ -216,7 +216,9 @@ features/management/
 | **P0** | `feature/auth-infra` | Keycloak service (compose) + 2 realm imports + `AuthSettings` | — |
 | **P1** | `feature/auth-core` | `features/identity`: port + JWKS adapter + deps (**auth off** by default) | P0 |
 | **P2** | `feature/auth-tenant-scope` | Auth wall: protect chat/knowledge/memory (login required) | P1 |
-| **P3** | `feature/management` | Users (Keycloak SA) + orgs/grants + audit **+ `org_id` data isolation** | P1 |
+| **P3a** | `feature/management` | Orgs + grants + append-only audit + `require_manager` endpoints | P1 |
+| **P3b** | `feature/management-users` | `UserDirectory` (Keycloak Admin API via SA) + user endpoints | P3a |
+| **P3c** | `feature/auth-data-scope` | `org_id` data isolation (memory/knowledge) | P3a |
 | **P4** | `feature/electron-login` | PKCE login gate + Bearer on `client.ts` | P1 |
 | **P5** | `feature/manager-console` | Manager web app (React) | P3 |
 | **P6** | `feature/auth-docs-sdk` | SDK `token=` + fr/en docs + roadmap update | P2/P3 |
