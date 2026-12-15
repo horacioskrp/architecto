@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from test_management_service import FakeAuditStore, FakeGrantStore, FakeOrgStore
+from test_management_service import (
+    FakeAuditStore,
+    FakeGrantStore,
+    FakeOrgStore,
+    FakeUserDirectory,
+)
 
 from architecto.core.config import settings
 from architecto.features.identity.ports import get_token_verifier
@@ -18,16 +23,26 @@ class _NoopVerifier:
         return {}
 
 
-@pytest.fixture
-def client() -> TestClient:
-    orgs = FakeOrgStore()
-    svc = ManagementService(orgs, FakeGrantStore(orgs), FakeAuditStore())
-
+def _app_for(svc: ManagementService) -> TestClient:
     app = FastAPI()
     app.include_router(management_router)
     app.dependency_overrides[get_token_verifier] = _NoopVerifier
     app.dependency_overrides[get_management_service] = lambda: svc
     return TestClient(app)
+
+
+@pytest.fixture
+def client() -> TestClient:
+    orgs = FakeOrgStore()
+    svc = ManagementService(orgs, FakeGrantStore(orgs), FakeAuditStore())
+    return _app_for(svc)
+
+
+@pytest.fixture
+def client_with_dir() -> TestClient:
+    orgs = FakeOrgStore()
+    svc = ManagementService(orgs, FakeGrantStore(orgs), FakeAuditStore(), FakeUserDirectory())
+    return _app_for(svc)
 
 
 def test_create_and_list_org(client: TestClient) -> None:
@@ -81,3 +96,36 @@ def test_requires_auth_when_enabled(client: TestClient, monkeypatch) -> None:
     monkeypatch.setattr(settings.auth, "enabled", True)
     res = client.get("/management/orgs")
     assert res.status_code == 401
+
+
+# --- endpoints utilisateurs (annuaire injecté) ------------------------------
+
+
+def test_list_users(client_with_dir: TestClient) -> None:
+    users = client_with_dir.get("/management/users").json()["users"]
+    assert users[0]["username"] == "alice"
+
+
+def test_invite_user_and_audit(client_with_dir: TestClient) -> None:
+    res = client_with_dir.post(
+        "/management/users", json={"username": "carol", "email": "c@x"}
+    )
+    assert res.status_code == 201
+    assert res.json()["username"] == "carol"
+    actions = [e["action"] for e in client_with_dir.get("/management/audit").json()["events"]]
+    assert "user.invite" in actions
+
+
+def test_set_user_enabled(client_with_dir: TestClient) -> None:
+    res = client_with_dir.patch("/management/users/u1", json={"enabled": False})
+    assert res.status_code == 204
+
+
+def test_assign_user_role(client_with_dir: TestClient) -> None:
+    res = client_with_dir.post("/management/users/u1/roles", json={"role": "copilot-user"})
+    assert res.status_code == 204
+
+
+def test_users_unavailable_without_directory_is_503(client: TestClient) -> None:
+    # service sans annuaire (fixture `client`) → 503
+    assert client.get("/management/users").status_code == 503

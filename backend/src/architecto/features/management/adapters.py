@@ -4,6 +4,7 @@ from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 
 from architecto.core.config import settings
+from architecto.features.management.keycloak_admin import KeycloakUserDirectory
 from architecto.features.management.models import AccessGrant, AuditEvent, Organization
 from architecto.features.management.ports import AuditRecord, GrantRecord, OrgRecord
 from architecto.features.management.service import ManagementService
@@ -132,5 +133,7 @@ class SqlAuditStore:
 
 
 def build_default_service() -> ManagementService:
-    """Fabrique injectée au composition root : service adossé aux stores SQL."""
-    return ManagementService(SqlOrgStore(), SqlGrantStore(), SqlAuditStore())
+    """Fabrique injectée au composition root : stores SQL + annuaire Keycloak."""
+    return ManagementService(
+        SqlOrgStore(), SqlGrantStore(), SqlAuditStore(), KeycloakUserDirectory()
+    )

@@ -7,6 +7,8 @@ from architecto.features.management.ports import (
     GrantStore,
     OrgRecord,
     OrgStore,
+    UserDirectory,
+    UserRecord,
 )
 
 
@@ -18,6 +20,10 @@ class OrganizationExistsError(Exception):
     """Une organisation porte déjà ce slug."""
 
 
+class DirectoryUnavailableError(Exception):
+    """Aucun annuaire d'utilisateurs n'est configuré (Keycloak requis)."""
+
+
 class ManagementService:
     """Orchestration des opérations de gestion, avec **audit systématique**.
 
@@ -25,10 +31,22 @@ class ManagementService:
     append-only : on ne peut pas administrer sans laisser de trace.
     """
 
-    def __init__(self, orgs: OrgStore, grants: GrantStore, audit: AuditStore) -> None:
+    def __init__(
+        self,
+        orgs: OrgStore,
+        grants: GrantStore,
+        audit: AuditStore,
+        directory: UserDirectory | None = None,
+    ) -> None:
         self._orgs = orgs
         self._grants = grants
         self._audit = audit
+        self._directory = directory
+
+    def _require_directory(self) -> UserDirectory:
+        if self._directory is None:
+            raise DirectoryUnavailableError
+        return self._directory
 
     # --- organisations ----------------------------------------------------------
 
@@ -68,6 +86,42 @@ class ManagementService:
 
     def list_grants(self, org_slug: str) -> list[GrantRecord]:
         return self._grants.list_by_org(org_slug)
+
+    # --- utilisateurs (annuaire Keycloak) ---------------------------------------
+
+    async def list_users(self, max_results: int = 100) -> list[UserRecord]:
+        return await self._require_directory().list_users(max_results)
+
+    async def invite_user(self, *, actor_sub: str, username: str, email: str) -> UserRecord:
+        user = await self._require_directory().create_user(username=username, email=email)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="user.invite",
+            target=user.id,
+            realm="corp",
+            detail=f"username={username} email={email}",
+        )
+        return user
+
+    async def set_user_enabled(self, *, actor_sub: str, user_id: str, enabled: bool) -> None:
+        await self._require_directory().set_enabled(user_id, enabled)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="user.enable" if enabled else "user.disable",
+            target=user_id,
+            realm="corp",
+            detail="",
+        )
+
+    async def assign_role(self, *, actor_sub: str, user_id: str, role: str) -> None:
+        await self._require_directory().assign_realm_role(user_id, role)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="user.role",
+            target=user_id,
+            realm="corp",
+            detail=f"role={role}",
+        )
 
     # --- audit ------------------------------------------------------------------
 

@@ -4,8 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from architecto.features.management.ports import AuditRecord, GrantRecord, OrgRecord
+from architecto.features.management.ports import (
+    AuditRecord,
+    GrantRecord,
+    OrgRecord,
+    UserRecord,
+)
 from architecto.features.management.service import (
+    DirectoryUnavailableError,
     ManagementService,
     OrganizationExistsError,
     OrganizationNotFoundError,
@@ -90,10 +96,41 @@ class FakeAuditStore:
         self.events.clear()
 
 
+class FakeUserDirectory:
+    def __init__(self) -> None:
+        self.users: list[UserRecord] = [UserRecord("u1", "alice", "a@x", True)]
+        self._id = 1
+        self.roles: list[tuple[str, str]] = []
+
+    async def list_users(self, max_results: int = 100) -> list[UserRecord]:
+        return list(self.users)
+
+    async def create_user(self, *, username: str, email: str) -> UserRecord:
+        self._id += 1
+        rec = UserRecord(f"u{self._id}", username, email, True)
+        self.users.append(rec)
+        return rec
+
+    async def set_enabled(self, user_id: str, enabled: bool) -> None:
+        for u in self.users:
+            if u.id == user_id:
+                u.enabled = enabled
+
+    async def assign_realm_role(self, user_id: str, role: str) -> None:
+        self.roles.append((user_id, role))
+
+
 def _service() -> tuple[ManagementService, FakeAuditStore]:
     orgs = FakeOrgStore()
     audit = FakeAuditStore()
     return ManagementService(orgs, FakeGrantStore(orgs), audit), audit
+
+
+def _service_with_dir() -> tuple[ManagementService, FakeAuditStore, FakeUserDirectory]:
+    orgs = FakeOrgStore()
+    audit = FakeAuditStore()
+    directory = FakeUserDirectory()
+    return ManagementService(orgs, FakeGrantStore(orgs), audit, directory), audit, directory
 
 
 def test_create_org_records_audit() -> None:
@@ -143,3 +180,34 @@ def test_list_audit_most_recent_first() -> None:
     svc.grant_access(actor_sub="a", org_slug="acme", subject_sub="u", role="member")
     actions = [e.action for e in svc.list_audit(10)]
     assert actions == ["grant.create", "org.create"]
+
+
+# --- opérations utilisateurs (annuaire) -------------------------------------
+
+
+async def test_invite_user_records_audit() -> None:
+    svc, audit, directory = _service_with_dir()
+    user = await svc.invite_user(actor_sub="admin-1", username="carol", email="c@x")
+    assert user.username == "carol"
+    assert user in directory.users
+    assert audit.events[-1].action == "user.invite"
+    assert audit.events[-1].target == user.id
+
+
+async def test_set_user_enabled_records_audit() -> None:
+    svc, audit, _ = _service_with_dir()
+    await svc.set_user_enabled(actor_sub="a", user_id="u1", enabled=False)
+    assert audit.events[-1].action == "user.disable"
+
+
+async def test_assign_role_records_audit() -> None:
+    svc, audit, directory = _service_with_dir()
+    await svc.assign_role(actor_sub="a", user_id="u1", role="copilot-user")
+    assert directory.roles == [("u1", "copilot-user")]
+    assert audit.events[-1].action == "user.role"
+
+
+async def test_user_ops_without_directory_raise() -> None:
+    svc, _ = _service()
+    with pytest.raises(DirectoryUnavailableError):
+        await svc.list_users()
