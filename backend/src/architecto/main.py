@@ -12,6 +12,7 @@ from architecto.api.ratelimit import RateLimitMiddleware
 from architecto.api.v1.router import api_router
 from architecto.core.config import settings
 from architecto.features.chat.ports import get_chat_agent
+from architecto.features.identity import get_keycloak_verifier, get_token_verifier
 
 
 @asynccontextmanager
@@ -74,6 +75,10 @@ def create_app() -> FastAPI:
     # Racine de composition : on injecte l'implémentation concrète du port
     # ChatAgent (agent LangGraph) que la feature chat consomme via abstraction.
     app.dependency_overrides[get_chat_agent] = GraphChatAgent
+
+    # Vérificateur de token (Keycloak/JWKS) injecté de même. Sans effet tant que
+    # AUTH_ENABLED=false et qu'aucun endpoint n'exige d'auth (protection en P2).
+    app.dependency_overrides[get_token_verifier] = get_keycloak_verifier
 
     app.include_router(api_router, prefix=settings.app.api_v1_prefix)
     return app
