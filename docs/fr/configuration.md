@@ -127,6 +127,22 @@ Les URLs issuer/JWKS sont **dérivées** du base_url et des realms. Voir la conc
 | `AUTH_ADMIN_SA_CLIENT_ID` | `architecto-admin-sa` | Client service-account (Admin API corp) |
 | `AUTH_ADMIN_SA_CLIENT_SECRET` | `""` | Secret du service-account (jamais commité en prod) |
 
+### Client Electron — login OIDC/PKCE
+
+Le client desktop ouvre le navigateur système (Authorization Code + PKCE, client
+public `architecto-desktop`, redirect loopback `http://127.0.0.1:<port>/callback`).
+Le flux et les jetons vivent dans le *main process* ; le renderer n'obtient qu'un
+access token (Bearer). Désactivé par défaut (aucune porte de login, aucun Bearer).
+Variables lues par le *main process* (préfixe `ARCHITECTO_`) :
+
+| Variable | Défaut | Description |
+|----------|--------|-------------|
+| `ARCHITECTO_AUTH_ENABLED` | `false` | Active la porte de login + le Bearer (opt-in) |
+| `ARCHITECTO_KEYCLOAK_URL` | `http://localhost:8080` | Base Keycloak |
+| `ARCHITECTO_CORP_REALM` | `architecto-corp` | Realm des utilisateurs entreprise |
+| `ARCHITECTO_DESKTOP_CLIENT_ID` | `architecto-desktop` | Client public PKCE |
+| `ARCHITECTO_AUTH_SCOPE` | `openid profile email` | Scopes demandés |
+
 ## Surcharger le fichier `.env`
 
 La variable `ENV_FILE` permet de pointer vers un autre fichier :
