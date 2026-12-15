@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { electronApp, is, optimizer } from "@electron-toolkit/utils";
 import { app, BrowserWindow, ipcMain, session, shell } from "electron";
 
+import { AuthService, registerAuthIpc } from "./auth";
+
 import icon from "../../build/icon.png?asset";
 
 // Persistance durable des conversations : fichier JSON dans le dossier userData
@@ -98,6 +100,7 @@ void app.whenReady().then(() => {
   }
 
   registerStorageIpc();
+  registerAuthIpc(ipcMain, new AuthService());
 
   app.on("browser-window-created", (_event, window) => {
     optimizer.watchWindowShortcuts(window);

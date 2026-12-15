@@ -127,6 +127,22 @@ issuer/JWKS URLs are **derived** from the base URL and realms. See the design:
 | `AUTH_ADMIN_SA_CLIENT_ID` | `architecto-admin-sa` | Service-account client (corp Admin API) |
 | `AUTH_ADMIN_SA_CLIENT_SECRET` | `""` | Service-account secret (never commit in prod) |
 
+### Electron client — OIDC/PKCE login
+
+The desktop client opens the system browser (Authorization Code + PKCE, public
+client `architecto-desktop`, loopback redirect `http://127.0.0.1:<port>/callback`).
+The flow and tokens live in the *main process*; the renderer only receives an
+access token (Bearer). Disabled by default (no login gate, no Bearer). Variables
+read by the *main process* (`ARCHITECTO_` prefix):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ARCHITECTO_AUTH_ENABLED` | `false` | Enables the login gate + Bearer (opt-in) |
+| `ARCHITECTO_KEYCLOAK_URL` | `http://localhost:8080` | Keycloak base |
+| `ARCHITECTO_CORP_REALM` | `architecto-corp` | Enterprise users realm |
+| `ARCHITECTO_DESKTOP_CLIENT_ID` | `architecto-desktop` | Public PKCE client |
+| `ARCHITECTO_AUTH_SCOPE` | `openid profile email` | Requested scopes |
+
 ## Overriding the `.env` file
 
 The `ENV_FILE` variable points to a different file:
