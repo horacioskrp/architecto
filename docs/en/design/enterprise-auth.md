@@ -128,11 +128,15 @@ features/identity/
 
 ### Route protection + multi-tenant isolation
 
-- `chat`, `knowledge`, `memory` move behind `Depends(require_corp_user)`.
-- `CurrentUser` carries an `org_id`. We add `org_id` (and `owner_sub` where relevant)
-  to data, and **filter at the repository/adapter layer** via a **required scope**
-  parameter (proven `RequireFacilityScope` pattern). No query can omit the scope → no
-  cross-organization leakage.
+- **P2 (auth wall)**: `chat`, `knowledge`, `memory` move behind
+  `Depends(require_corp_user)` at the router level. Every corp endpoint requires a
+  login (`/health` stays open for probes).
+- **Data isolation (folded into P3)**: `CurrentUser` carries an `org_id`. That
+  `org_id` only has a source once **organizations** exist (the `management`
+  feature), so data partitioning ships **with P3**, not P2. We will add `org_id`
+  (and `owner_sub` where relevant) to data and **filter at the repository/adapter
+  layer** via a **required scope** parameter (`RequireFacilityScope` pattern). No
+  query will be able to omit the scope → no cross-organization leakage.
 
 ### `management` feature (isolated, `require_manager`)
 
@@ -211,8 +215,8 @@ features/management/
 |----|--------|---------|------------|
 | **P0** | `feature/auth-infra` | Keycloak service (compose) + 2 realm imports + `AuthSettings` | — |
 | **P1** | `feature/auth-core` | `features/identity`: port + JWKS adapter + deps (**auth off** by default) | P0 |
-| **P2** | `feature/auth-tenant-scope` | Protect chat/knowledge/memory + `org_id` scope | P1 |
-| **P3** | `feature/management` | Users (Keycloak SA) + orgs/grants + audit | P1 |
+| **P2** | `feature/auth-tenant-scope` | Auth wall: protect chat/knowledge/memory (login required) | P1 |
+| **P3** | `feature/management` | Users (Keycloak SA) + orgs/grants + audit **+ `org_id` data isolation** | P1 |
 | **P4** | `feature/electron-login` | PKCE login gate + Bearer on `client.ts` | P1 |
 | **P5** | `feature/manager-console` | Manager web app (React) | P3 |
 | **P6** | `feature/auth-docs-sdk` | SDK `token=` + fr/en docs + roadmap update | P2/P3 |

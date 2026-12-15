@@ -7,10 +7,17 @@ from fastapi.responses import StreamingResponse
 
 from architecto.features.chat.ports import ChatAgent, get_chat_agent
 from architecto.features.chat.schemas import ChatRequest, ChatResponse
+from architecto.features.identity import require_corp_user
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/chat", tags=["chat"])
+# Mur d'authentification : toutes les routes du chat exigent un utilisateur corp
+# (sans effet tant que AUTH_ENABLED=false — repli utilisateur de dev).
+router = APIRouter(
+    prefix="/chat",
+    tags=["chat"],
+    dependencies=[Depends(require_corp_user)],
+)
 
 
 @router.post("", response_model=ChatResponse)

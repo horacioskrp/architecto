@@ -129,11 +129,16 @@ features/identity/
 
 ### Protection des routes + cloisonnement multi-tenant
 
-- `chat`, `knowledge`, `memory` passent derrière `Depends(require_corp_user)`.
-- `CurrentUser` porte un `org_id`. On ajoute `org_id` (et `owner_sub` si pertinent)
-  aux données, et on **filtre à la couche repository/adapter** via un paramètre de
-  **scope obligatoire** (patron `RequireFacilityScope` éprouvé ailleurs). Aucune
-  requête ne peut omettre le scope → pas de fuite inter-organisation.
+- **P2 (mur d'auth)** : `chat`, `knowledge`, `memory` passent derrière
+  `Depends(require_corp_user)` au niveau du routeur. Chaque endpoint corp exige un
+  login (`/health` reste ouvert pour les sondes).
+- **Cloisonnement données (rattaché à P3)** : `CurrentUser` porte un `org_id`.
+  L'`org_id` n'a de source qu'une fois les **organisations** créées (feature
+  `management`) : le partitionnement des données est donc livré **avec P3**, pas en
+  P2. On ajoutera `org_id` (et `owner_sub` si pertinent) aux données et on
+  **filtrera à la couche repository/adapter** via un paramètre de **scope
+  obligatoire** (patron `RequireFacilityScope`). Aucune requête ne pourra omettre le
+  scope → pas de fuite inter-organisation.
 
 ### Feature `management` (cloisonnée, `require_manager`)
 
@@ -212,8 +217,8 @@ features/management/
 |----|---------|---------|-----------|
 | **P0** | `feature/auth-infra` | Service Keycloak (compose) + 2 realms import + `AuthSettings` | — |
 | **P1** | `feature/auth-core` | `features/identity` : port + adapter JWKS + deps (**auth off** par défaut) | P0 |
-| **P2** | `feature/auth-tenant-scope` | Protéger chat/knowledge/memory + scope `org_id` | P1 |
-| **P3** | `feature/management` | Users (SA Keycloak) + orgs/grants + audit | P1 |
+| **P2** | `feature/auth-tenant-scope` | Mur d'auth : protéger chat/knowledge/memory (login requis) | P1 |
+| **P3** | `feature/management` | Users (SA Keycloak) + orgs/grants + audit **+ cloisonnement `org_id` des données** | P1 |
 | **P4** | `feature/electron-login` | Login gate PKCE + Bearer sur `client.ts` | P1 |
 | **P5** | `feature/manager-console` | App web Manager (React) | P3 |
 | **P6** | `feature/auth-docs-sdk` | SDK `token=` + docs fr/en + maj roadmap | P2/P3 |
