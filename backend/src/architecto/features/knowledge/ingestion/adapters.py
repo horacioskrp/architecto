@@ -27,19 +27,26 @@ class SqlDocumentStore:
     def __init__(self) -> None:
         self._engine = create_engine(settings.db.url, future=True)
 
-    def get(self, source: str) -> SourceRecord | None:
+    def get(self, source: str, *, org_id: str) -> SourceRecord | None:
         with Session(self._engine) as session:
-            doc = session.scalar(select(Document).where(Document.source == source))
+            doc = session.scalar(
+                select(Document).where(Document.source == source, Document.org_id == org_id)
+            )
             if doc is None:
                 return None
             return SourceRecord(doc.source, doc.content_hash, doc.chunk_count)
 
-    def save(self, source: str, title: str, content_hash: str, chunk_count: int) -> None:
+    def save(
+        self, source: str, title: str, content_hash: str, chunk_count: int, *, org_id: str
+    ) -> None:
         with Session(self._engine) as session:
-            doc = session.scalar(select(Document).where(Document.source == source))
+            doc = session.scalar(
+                select(Document).where(Document.source == source, Document.org_id == org_id)
+            )
             if doc is None:
                 session.add(
                     Document(
+                        org_id=org_id,
                         source=source,
                         title=title,
                         content_hash=content_hash,
@@ -57,18 +64,22 @@ class SqlDocumentStore:
             session.execute(delete(Document))
             session.commit()
 
-    def list_all(self) -> list[SourceInfo]:
-        """Toutes les sources ingérées, les plus récentes d'abord."""
+    def list_all(self, *, org_id: str) -> list[SourceInfo]:
+        """Sources ingérées de l'org, les plus récentes d'abord."""
         with Session(self._engine) as session:
             docs = session.scalars(
-                select(Document).order_by(Document.updated_at.desc())
+                select(Document)
+                .where(Document.org_id == org_id)
+                .order_by(Document.updated_at.desc())
             ).all()
             return [SourceInfo(d.source, d.title, d.chunk_count) for d in docs]
 
-    def remove(self, source: str) -> int | None:
-        """Supprime la trace d'une source. Renvoie son `chunk_count`, ou None si absente."""
+    def remove(self, source: str, *, org_id: str) -> int | None:
+        """Supprime la trace d'une source de l'org. Renvoie son `chunk_count`, ou None."""
         with Session(self._engine) as session:
-            doc = session.scalar(select(Document).where(Document.source == source))
+            doc = session.scalar(
+                select(Document).where(Document.source == source, Document.org_id == org_id)
+            )
             if doc is None:
                 return None
             count = doc.chunk_count

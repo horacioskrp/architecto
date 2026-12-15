@@ -31,8 +31,10 @@ def test_format_results_metadonnees_manquantes():
 class _FakeStore:
     def __init__(self, docs):
         self._docs = docs
+        self.last_filter = None
 
-    def similarity_search(self, query, k=4):
+    def similarity_search(self, query, k=4, filter=None):
+        self.last_filter = filter
         return self._docs[:k]
 
 
@@ -49,3 +51,21 @@ def test_search_sans_resultat(monkeypatch):
     monkeypatch.setattr(tools, "get_vectorstore", lambda: _FakeStore([]))
     result = search_knowledge_base.invoke({"query": "rien"})
     assert result == "Aucun document pertinent trouvé."
+
+
+def test_search_cloisonne_par_org_de_la_config(monkeypatch):
+    store = _FakeStore([_Doc("Extrait", {"title": "Doc", "source": "/x.md"})])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke(
+        {"query": "q"}, config={"configurable": {"org_id": "org-42"}}
+    )
+    assert store.last_filter == {"org_id": "org-42"}
+
+
+def test_search_org_defaut_si_config_absente(monkeypatch):
+    store = _FakeStore([])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke({"query": "q"})
+    assert store.last_filter == {"org_id": "default"}
