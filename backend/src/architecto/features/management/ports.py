@@ -24,6 +24,16 @@ class GrantRecord:
 
 
 @dataclass
+class UserRecord:
+    """Utilisateur du realm corp (vue issue de l'annuaire Keycloak)."""
+
+    id: str
+    username: str
+    email: str | None
+    enabled: bool
+
+
+@dataclass
 class AuditRecord:
     """Évènement d'audit tel que renvoyé par le store (horodatage ISO)."""
 
@@ -68,3 +78,19 @@ class AuditStore(Protocol):
     def list_recent(self, limit: int) -> list[AuditRecord]: ...
 
     def clear(self) -> None: ...
+
+
+class UserDirectory(Protocol):
+    """Annuaire des utilisateurs corp (adossé à l'Admin API Keycloak).
+
+    Abstraction : `KeycloakUserDirectory` en prod, un faux en tests. Toutes les
+    méthodes sont asynchrones (appels réseau).
+    """
+
+    async def list_users(self, max_results: int = 100) -> list[UserRecord]: ...
+
+    async def create_user(self, *, username: str, email: str) -> UserRecord: ...
+
+    async def set_enabled(self, user_id: str, enabled: bool) -> None: ...
+
+    async def assign_realm_role(self, user_id: str, role: str) -> None: ...
