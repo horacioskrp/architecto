@@ -1,5 +1,5 @@
 import * as ToastPrimitive from "@radix-ui/react-toast";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { MdCheckCircle, MdError } from "react-icons/md";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
@@ -39,9 +39,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className="flex items-center gap-2.5 rounded border border-line bg-white px-4 py-3 shadow-lg animate-slide-in data-[state=closed]:opacity-0"
           >
             {t.tone === "success" ? (
-              <CheckCircle2 className="size-5 shrink-0 text-teal" />
+              <MdCheckCircle className="size-5 shrink-0 text-teal" />
             ) : (
-              <XCircle className="size-5 shrink-0 text-danger" />
+              <MdError className="size-5 shrink-0 text-danger" />
             )}
             <ToastPrimitive.Title className={cn("text-sm font-medium", t.tone === "error" ? "text-danger" : "text-ink")}>
               {t.title}

@@ -1,5 +1,5 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown } from "lucide-react";
+import { MdCheck, MdExpandMore } from "react-icons/md";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
@@ -34,7 +34,7 @@ export function Select({
       >
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon>
-          <ChevronDown className="size-4 text-muted" />
+          <MdExpandMore className="size-4 text-muted" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
@@ -64,7 +64,7 @@ function Item({ value, children }: { value: string; children: ReactNode }) {
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator className="absolute right-2 inline-flex items-center">
-        <Check className="size-4" />
+        <MdCheck className="size-4" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );

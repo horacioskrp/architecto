@@ -1,5 +1,12 @@
 import * as Avatar from "@radix-ui/react-avatar";
-import { Building2, ChevronDown, FileClock, LogOut, ShieldCheck, Users } from "lucide-react";
+import {
+  MdExpandMore,
+  MdHistory,
+  MdLogout,
+  MdOutlineBusiness,
+  MdOutlinePeople,
+  MdOutlineVerifiedUser,
+} from "react-icons/md";
 import { NavLink, Outlet } from "react-router-dom";
 
 import { useAuth } from "@/auth/useAuth";
@@ -17,15 +24,15 @@ const SECTIONS = [
   {
     label: "Configurer",
     items: [
-      { to: "/orgs", label: "Organisations", icon: Building2 },
-      { to: "/grants", label: "Accès", icon: ShieldCheck },
+      { to: "/orgs", label: "Organisations", icon: MdOutlineBusiness },
+      { to: "/grants", label: "Accès", icon: MdOutlineVerifiedUser },
     ],
   },
   {
     label: "Gérer",
     items: [
-      { to: "/users", label: "Utilisateurs", icon: Users },
-      { to: "/audit", label: "Audit", icon: FileClock },
+      { to: "/users", label: "Utilisateurs", icon: MdOutlinePeople },
+      { to: "/audit", label: "Audit", icon: MdHistory },
     ],
   },
 ];
@@ -41,7 +48,7 @@ function UserMenu() {
           <Avatar.Fallback>{label.slice(0, 1).toUpperCase()}</Avatar.Fallback>
         </Avatar.Root>
         <span className="hidden sm:inline">{label}</span>
-        <ChevronDown className="size-4 opacity-70" />
+        <MdExpandMore className="size-4 opacity-70" />
       </DropdownTrigger>
       <DropdownContent>
         <DropdownLabel>Session</DropdownLabel>
@@ -49,7 +56,7 @@ function UserMenu() {
           <>
             <DropdownSeparator />
             <DropdownItem tone="danger" onSelect={logout}>
-              <LogOut className="size-4" />
+              <MdLogout className="size-4" />
               Se déconnecter
             </DropdownItem>
           </>

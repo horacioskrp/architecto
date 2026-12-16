@@ -1,4 +1,4 @@
-import { LogIn } from "lucide-react";
+import { MdLogin } from "react-icons/md";
 
 import { useAuth } from "@/auth/useAuth";
 import { Button, ErrorText } from "@/components/ui";
@@ -18,7 +18,7 @@ export function LoginScreen() {
             Connectez-vous avec votre compte administrateur plateforme.
           </p>
           <Button className="mt-6 w-full" onClick={() => void login()}>
-            <LogIn className="size-4" />
+            <MdLogin className="size-4" />
             Se connecter
           </Button>
           <ErrorText message={error} />
