@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
+import { MdAdd } from "react-icons/md";
 
 import { ApiError, createOrg, listOrgs } from "@/api/client";
 import type { Org } from "@/api/types";
+import { Column, DataTable } from "@/components/DataTable";
+import { Drawer } from "@/components/radix/Drawer";
 import { useToast } from "@/components/radix/Toast";
-import { Button, Card, EmptyRow, ErrorText, Field, Input, PageHeader, Table, Td, Th } from "@/components/ui";
+import { Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+
+const columns: Column<Org>[] = [
+  { key: "slug", header: "Slug", render: (o) => <span className="font-mono text-xs text-muted">{o.slug}</span> },
+  { key: "name", header: "Nom", render: (o) => <span className="text-ink">{o.name}</span> },
+];
 
 export function OrgsPage() {
   const { notify } = useToast();
   const [orgs, setOrgs] = useState<Org[]>([]);
+  const [open, setOpen] = useState(false);
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -16,11 +25,10 @@ export function OrgsPage() {
   const refresh = useCallback(async () => {
     try {
       setOrgs(await listOrgs());
-      setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      notify(err instanceof ApiError ? err.message : "Chargement impossible.", "error");
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     void refresh();
@@ -33,9 +41,10 @@ export function OrgsPage() {
     setError(null);
     try {
       await createOrg(slug.trim(), name.trim());
-      notify(`Organisation « ${name.trim()} » créée.`);
+      notify(`Team « ${name.trim()} » créée.`);
       setSlug("");
       setName("");
+      setOpen(false);
       await refresh();
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Création impossible.";
@@ -48,44 +57,54 @@ export function OrgsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Organisations" subtitle="Les tenants isolés de la plateforme." />
+      <PageHeader title="Teams" subtitle="Les teams isolées de la plateforme." />
 
-      <Card title="Nouvelle organisation">
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-          <Field label="Slug" htmlFor="org-slug" className="flex-1">
+      <DataTable
+        title="Teams"
+        columns={columns}
+        rows={orgs}
+        getRowId={(o) => o.id}
+        searchText={(o) => `${o.slug} ${o.name}`}
+        emptyLabel="Aucune team."
+        headerAction={
+          <Button
+            onClick={() => {
+              setError(null);
+              setOpen(true);
+            }}
+          >
+            <MdAdd className="size-4" />
+            Créer
+          </Button>
+        }
+      />
+
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        title="Nouvelle team"
+        description="Crée un tenant isolé de la plateforme."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Annuler
+            </Button>
+            <Button type="submit" form="team-form" disabled={busy}>
+              {busy ? "Création…" : "Créer la team"}
+            </Button>
+          </>
+        }
+      >
+        <form id="team-form" onSubmit={submit} className="space-y-4">
+          <Field label="Slug" htmlFor="org-slug">
             <Input id="org-slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="acme" />
           </Field>
-          <Field label="Nom" htmlFor="org-name" className="flex-1">
+          <Field label="Nom" htmlFor="org-name">
             <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="ACME Corp" />
           </Field>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Création…" : "Créer"}
-          </Button>
+          <ErrorText message={error} />
         </form>
-        <ErrorText message={error} />
-      </Card>
-
-      <Card title={`${orgs.length} organisation(s)`}>
-        <Table
-          head={
-            <>
-              <Th>Slug</Th>
-              <Th>Nom</Th>
-            </>
-          }
-        >
-          {orgs.length === 0 ? (
-            <EmptyRow colSpan={2} label="Aucune organisation." />
-          ) : (
-            orgs.map((o) => (
-              <tr key={o.id}>
-                <Td className="font-mono text-xs text-muted">{o.slug}</Td>
-                <Td className="text-ink">{o.name}</Td>
-              </tr>
-            ))
-          )}
-        </Table>
-      </Card>
+      </Drawer>
     </div>
   );
 }

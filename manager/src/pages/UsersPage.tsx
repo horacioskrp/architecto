@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
+import { MdPersonAddAlt } from "react-icons/md";
 
 import { ApiError, assignRole, inviteUser, listUsers, setUserEnabled } from "@/api/client";
 import type { User } from "@/api/types";
+import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
+import { Drawer } from "@/components/radix/Drawer";
 import { Switch } from "@/components/radix/Switch";
 import { useToast } from "@/components/radix/Toast";
-import { Badge, Button, Card, EmptyRow, ErrorText, Field, Input, PageHeader, Table, Td, Th } from "@/components/ui";
+import { Badge, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
 
 export function UsersPage() {
   const { notify } = useToast();
   const [users, setUsers] = useState<User[]>([]);
+  const [open, setOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -19,11 +23,10 @@ export function UsersPage() {
   const refresh = useCallback(async () => {
     try {
       setUsers(await listUsers());
-      setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      notify(err instanceof ApiError ? err.message : "Chargement impossible.", "error");
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     void refresh();
@@ -39,6 +42,7 @@ export function UsersPage() {
       notify(`Invitation envoyée à ${email.trim()}.`);
       setUsername("");
       setEmail("");
+      setOpen(false);
       await refresh();
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Invitation impossible.";
@@ -49,46 +53,111 @@ export function UsersPage() {
     }
   }
 
-  async function applyEnabled(user: User, enabled: boolean): Promise<void> {
-    setError(null);
-    try {
-      await setUserEnabled(user.id, enabled);
-      notify(enabled ? `${user.username} activé.` : `${user.username} désactivé.`);
-      await refresh();
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Action impossible.";
-      setError(msg);
-      notify(msg, "error");
-    }
-  }
+  const applyEnabled = useCallback(
+    async (user: User, enabled: boolean) => {
+      try {
+        await setUserEnabled(user.id, enabled);
+        notify(enabled ? `${user.username} activé.` : `${user.username} désactivé.`);
+        await refresh();
+      } catch (err) {
+        notify(err instanceof ApiError ? err.message : "Action impossible.", "error");
+      }
+    },
+    [notify, refresh],
+  );
 
-  function onToggle(user: User, next: boolean): void {
-    if (next) void applyEnabled(user, true);
-    else setToDisable(user); // désactivation = action sensible -> confirmation
-  }
+  const makeCopilot = useCallback(
+    async (user: User) => {
+      try {
+        await assignRole(user.id, "copilot-user");
+        notify(`Rôle copilot attribué à ${user.username}.`);
+      } catch (err) {
+        notify(err instanceof ApiError ? err.message : "Action impossible.", "error");
+      }
+    },
+    [notify],
+  );
 
-  async function makeCopilot(user: User): Promise<void> {
-    setError(null);
-    try {
-      await assignRole(user.id, "copilot-user");
-      notify(`Rôle copilot attribué à ${user.username}.`);
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Action impossible.";
-      setError(msg);
-      notify(msg, "error");
-    }
-  }
+  const columns: Column<User>[] = [
+    {
+      key: "user",
+      header: "Utilisateur",
+      render: (u) => (
+        <div>
+          <div className="font-medium text-ink">{u.username}</div>
+          {u.email && <div className="text-xs text-muted">{u.email}</div>}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Statut",
+      render: (u) => (
+        <div className="flex items-center gap-2">
+          <Switch
+            checked={u.enabled}
+            onCheckedChange={(next) => {
+              if (next) void applyEnabled(u, true);
+              else setToDisable(u);
+            }}
+            ariaLabel={`Activer ${u.username}`}
+          />
+          {u.enabled ? <Badge tone="teal">Actif</Badge> : <Badge tone="red">Désactivé</Badge>}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <PageHeader title="Utilisateurs" subtitle="Annuaire du realm corp (via l'Admin API Keycloak)." />
 
-      <Card title="Inviter un utilisateur">
-        <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
-          <Field label="Nom d'utilisateur" htmlFor="u-name" className="flex-1">
+      <DataTable
+        title="Utilisateurs"
+        columns={columns}
+        rows={users}
+        getRowId={(u) => u.id}
+        searchText={(u) => `${u.username} ${u.email ?? ""}`}
+        emptyLabel="Aucun utilisateur."
+        actions={(u) => (
+          <Button variant="secondary" onClick={() => void makeCopilot(u)}>
+            Rôle copilot
+          </Button>
+        )}
+        headerAction={
+          <Button
+            onClick={() => {
+              setError(null);
+              setOpen(true);
+            }}
+          >
+            <MdPersonAddAlt className="size-4" />
+            Inviter
+          </Button>
+        }
+      />
+
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        title="Inviter un utilisateur"
+        description="Crée un compte dans le realm corp (Keycloak)."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Annuler
+            </Button>
+            <Button type="submit" form="invite-form" disabled={busy}>
+              {busy ? "Invitation…" : "Inviter"}
+            </Button>
+          </>
+        }
+      >
+        <form id="invite-form" onSubmit={invite} className="space-y-4">
+          <Field label="Nom d'utilisateur" htmlFor="u-name">
             <Input id="u-name" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="jdupont" />
           </Field>
-          <Field label="E-mail" htmlFor="u-email" className="flex-1">
+          <Field label="E-mail" htmlFor="u-email">
             <Input
               id="u-email"
               type="email"
@@ -97,65 +166,18 @@ export function UsersPage() {
               placeholder="j.dupont@acme.io"
             />
           </Field>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Invitation…" : "Inviter"}
-          </Button>
+          <ErrorText message={error} />
         </form>
-        <ErrorText message={error} />
-      </Card>
-
-      <Card title={`${users.length} utilisateur(s)`}>
-        <Table
-          head={
-            <>
-              <Th>Utilisateur</Th>
-              <Th>Statut</Th>
-              <Th className="text-right">Actions</Th>
-            </>
-          }
-        >
-          {users.length === 0 ? (
-            <EmptyRow colSpan={3} label="Aucun utilisateur." />
-          ) : (
-            users.map((u) => (
-              <tr key={u.id}>
-                <Td>
-                  <div className="font-medium text-ink">{u.username}</div>
-                  {u.email && <div className="text-xs text-muted">{u.email}</div>}
-                </Td>
-                <Td>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={u.enabled}
-                      onCheckedChange={(next) => onToggle(u, next)}
-                      ariaLabel={`Activer ${u.username}`}
-                    />
-                    {u.enabled ? <Badge tone="teal">Actif</Badge> : <Badge tone="red">Désactivé</Badge>}
-                  </div>
-                </Td>
-                <Td>
-                  <div className="flex justify-end">
-                    <Button variant="secondary" onClick={() => void makeCopilot(u)}>
-                      Rôle copilot
-                    </Button>
-                  </div>
-                </Td>
-              </tr>
-            ))
-          )}
-        </Table>
-      </Card>
+      </Drawer>
 
       <ConfirmDialog
         open={toDisable !== null}
-        onOpenChange={(open) => {
-          if (!open) setToDisable(null);
+        onOpenChange={(o) => {
+          if (!o) setToDisable(null);
         }}
         title="Désactiver l'utilisateur ?"
         description={
-          toDisable
-            ? `${toDisable.username} ne pourra plus se connecter tant qu'il n'est pas réactivé.`
-            : ""
+          toDisable ? `${toDisable.username} ne pourra plus se connecter tant qu'il n'est pas réactivé.` : ""
         }
         confirmLabel="Désactiver"
         destructive

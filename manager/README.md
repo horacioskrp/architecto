@@ -1,8 +1,11 @@
 # Console Manager — Architecto
 
-Application web (React + Vite) de gestion de la plateforme : organisations,
+Application web (React + Vite) de gestion de la plateforme : teams (tenants),
 accès, utilisateurs et journal d'audit. Consomme l'API `/api/v1/management` du
 backend, réservée aux administrateurs plateforme (realm `architecto-manager`).
+
+> Note : « team » est le libellé d'interface du tenant ; l'API backend conserve
+> le vocabulaire `org` (`/management/orgs`, `org_id`).
 
 ## Développement
 

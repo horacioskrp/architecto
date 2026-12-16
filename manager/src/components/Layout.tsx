@@ -27,7 +27,7 @@ const SECTIONS = [
   {
     label: "Configurer",
     items: [
-      { to: "/orgs", label: "Organisations", icon: MdOutlineBusiness },
+      { to: "/orgs", label: "Teams", icon: MdOutlineBusiness },
       { to: "/grants", label: "Accès", icon: MdOutlineVerifiedUser },
     ],
   },
@@ -110,11 +110,11 @@ export function Layout() {
                     title={collapsed ? label : undefined}
                     className={({ isActive }) =>
                       cn(
-                        "flex items-center gap-2.5 py-2 text-sm transition-colors",
-                        collapsed ? "justify-center px-0" : "px-5",
+                        "flex items-center gap-2.5 border-l-[3px] py-2 text-sm transition-colors",
+                        collapsed ? "justify-center px-0" : "px-[17px]",
                         isActive
-                          ? "bg-primary font-semibold text-white"
-                          : "text-sidebar-fg/80 hover:bg-sidebar-hover hover:text-white",
+                          ? "border-primary bg-sidebar-active font-semibold text-white"
+                          : "border-transparent text-sidebar-fg/80 hover:bg-sidebar-hover hover:text-white",
                       )
                     }
                   >
