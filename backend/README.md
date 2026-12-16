@@ -12,9 +12,27 @@ FastAPI + LangGraph + pgvector.
 ```bash
 cp .env.example .env      # renseigner OPENAI_API_KEY, LANGSMITH_API_KEY
 uv sync
-uv run python scripts/init_db.py
+uv run python scripts/init_db.py   # = alembic upgrade head (schéma + pgvector)
 uv run uvicorn architecto.main:app --reload
 ```
+
+## Migrations (Alembic)
+
+Le schéma est versionné par Alembic (`alembic/`). `scripts/init_db.py` applique
+simplement `upgrade head`. Sur Windows, lancer via `python -m alembic` (le
+Smart App Control peut bloquer l'exe `alembic`).
+
+```bash
+uv run python -m alembic upgrade head                    # appliquer
+uv run python -m alembic revision --autogenerate -m "…"  # créer une migration
+uv run python -m alembic downgrade -1                    # revenir en arrière
+uv run python -m alembic current                         # version appliquée
+```
+
+> La migration baseline (`0001_baseline`) adopte Alembic sur une base existante :
+> elle (re)crée les tables depuis les modèles (`create_all`, idempotent) et
+> l'extension `vector`. `upgrade head` fonctionne donc aussi bien sur une base
+> vierge que sur une base déjà initialisée par l'ancien `init_db`.
 
 - API : http://localhost:8000
 - Docs OpenAPI : http://localhost:8000/docs
@@ -74,5 +92,4 @@ Ajouter un provider = un fichier dans `core/llm/providers/` qui s'enregistre via
 
 ## Notes production
 - Remplacer `MemorySaver` par `AsyncPostgresSaver` (persistance des threads).
-- Ajouter Alembic pour le versionnage de schéma.
 - Streaming SSE via `app.astream_events` pour l'UI.
