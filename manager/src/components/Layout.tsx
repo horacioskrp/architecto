@@ -1,64 +1,114 @@
-import { Building2, FileClock, LogOut, ShieldCheck, Users } from "lucide-react";
+import * as Avatar from "@radix-ui/react-avatar";
+import { Building2, ChevronDown, FileClock, LogOut, ShieldCheck, Users } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
 import { useAuth } from "@/auth/useAuth";
+import {
+  DropdownContent,
+  DropdownItem,
+  DropdownLabel,
+  DropdownMenu,
+  DropdownSeparator,
+  DropdownTrigger,
+} from "@/components/radix/DropdownMenu";
 import { cn } from "@/lib/cn";
 
-const NAV = [
-  { to: "/orgs", label: "Organisations", icon: Building2 },
-  { to: "/grants", label: "Accès", icon: ShieldCheck },
-  { to: "/users", label: "Utilisateurs", icon: Users },
-  { to: "/audit", label: "Audit", icon: FileClock },
+const SECTIONS = [
+  {
+    label: "Configurer",
+    items: [
+      { to: "/orgs", label: "Organisations", icon: Building2 },
+      { to: "/grants", label: "Accès", icon: ShieldCheck },
+    ],
+  },
+  {
+    label: "Gérer",
+    items: [
+      { to: "/users", label: "Utilisateurs", icon: Users },
+      { to: "/audit", label: "Audit", icon: FileClock },
+    ],
+  },
 ];
 
-export function Layout() {
+function UserMenu() {
   const { enabled, authenticated, logout } = useAuth();
+  const label = enabled && authenticated ? "Administrateur" : "Dev admin";
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="px-5 py-4">
-          <p className="text-sm font-semibold text-slate-900">Architecto</p>
-          <p className="text-xs text-slate-500">Console Manager</p>
-        </div>
-        <nav className="flex-1 px-2">
-          {NAV.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                cn(
-                  "mb-0.5 flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
-                  isActive
-                    ? "bg-brand-muted font-medium text-brand"
-                    : "text-slate-600 hover:bg-slate-100",
-                )
-              }
-            >
-              <Icon className="size-4" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-        {enabled && authenticated && (
-          <div className="border-t border-slate-100 p-2">
-            <button
-              type="button"
-              onClick={logout}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-600 transition-colors hover:bg-slate-100"
-            >
+    <DropdownMenu>
+      <DropdownTrigger className="flex items-center gap-2 rounded px-2 py-1 text-sm text-white/90 outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent">
+        <Avatar.Root className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-fg">
+          <Avatar.Fallback>{label.slice(0, 1).toUpperCase()}</Avatar.Fallback>
+        </Avatar.Root>
+        <span className="hidden sm:inline">{label}</span>
+        <ChevronDown className="size-4 opacity-70" />
+      </DropdownTrigger>
+      <DropdownContent>
+        <DropdownLabel>Session</DropdownLabel>
+        {enabled && authenticated ? (
+          <>
+            <DropdownSeparator />
+            <DropdownItem tone="danger" onSelect={logout}>
               <LogOut className="size-4" />
               Se déconnecter
-            </button>
-          </div>
+            </DropdownItem>
+          </>
+        ) : (
+          <DropdownItem>Auth désactivée (dev)</DropdownItem>
         )}
-      </aside>
+      </DropdownContent>
+    </DropdownMenu>
+  );
+}
 
-      <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl px-6 py-8">
-          <Outlet />
+export function Layout() {
+  return (
+    <div className="flex h-screen flex-col overflow-hidden">
+      <header className="flex h-14 shrink-0 items-center justify-between bg-topbar pl-5 pr-4 text-white">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-7 place-items-center rounded bg-accent text-sm font-black text-white">A</span>
+          <span className="text-sm font-bold tracking-[0.18em]">ARCHITECTO</span>
+          <span className="ml-2 hidden rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white/70 sm:inline">
+            Console Manager
+          </span>
         </div>
-      </main>
+        <UserMenu />
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="sidebar-scroll flex w-60 shrink-0 flex-col overflow-y-auto bg-sidebar py-4 text-sidebar-fg">
+          {SECTIONS.map((section) => (
+            <div key={section.label} className="mb-5">
+              <p className="px-5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
+                {section.label}
+              </p>
+              {section.items.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-2.5 border-l-[3px] px-[18px] py-2 text-sm transition-colors",
+                      isActive
+                        ? "border-accent bg-sidebar-active font-semibold text-white"
+                        : "border-transparent text-sidebar-fg/80 hover:bg-sidebar-hover hover:text-white",
+                    )
+                  }
+                >
+                  <Icon className="size-[18px]" />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </aside>
+
+        <main className="min-w-0 flex-1 overflow-y-auto bg-page">
+          <div className="mx-auto max-w-4xl px-8 py-8">
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

@@ -25,6 +25,14 @@ au cookie SSO). Le Bearer est attaché aux appels API.
 Le client `manager-web` du realm autorise déjà `http://localhost:5174/*`
 (redirect) et porte l'audience `architecto-api` attendue par le backend.
 
+## Interface
+
+UI bâtie sur **Radix UI** (primitives accessibles : `Select`, `Switch`,
+`DropdownMenu`, `AlertDialog`, `Toast`, `Label`, `Avatar`, `Separator`) +
+**Tailwind**. Le système de couleurs reprend la console admin **Keycloak**
+(PatternFly) : topbar quasi noire, barre latérale ardoise à sections, contenu
+clair, primaire bleu `#0066cc`, toggles teal `#009596`.
+
 ## Scripts
 
 | Commande | Rôle |

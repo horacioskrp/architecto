@@ -2,14 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, assignRole, inviteUser, listUsers, setUserEnabled } from "@/api/client";
 import type { User } from "@/api/types";
-import { Badge, Button, Card, EmptyRow, ErrorText, Input } from "@/components/ui";
+import { ConfirmDialog } from "@/components/radix/AlertDialog";
+import { Switch } from "@/components/radix/Switch";
+import { useToast } from "@/components/radix/Toast";
+import { Badge, Button, Card, EmptyRow, ErrorText, Field, Input, PageHeader, Table, Td, Th } from "@/components/ui";
 
 export function UsersPage() {
+  const { notify } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [toDisable, setToDisable] = useState<User | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -31,57 +36,67 @@ export function UsersPage() {
     setError(null);
     try {
       await inviteUser(username.trim(), email.trim());
+      notify(`Invitation envoyée à ${email.trim()}.`);
       setUsername("");
       setEmail("");
       await refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Invitation impossible.");
+      const msg = err instanceof ApiError ? err.message : "Invitation impossible.";
+      setError(msg);
+      notify(msg, "error");
     } finally {
       setBusy(false);
     }
   }
 
-  async function toggle(user: User): Promise<void> {
+  async function applyEnabled(user: User, enabled: boolean): Promise<void> {
     setError(null);
     try {
-      await setUserEnabled(user.id, !user.enabled);
+      await setUserEnabled(user.id, enabled);
+      notify(enabled ? `${user.username} activé.` : `${user.username} désactivé.`);
       await refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Action impossible.");
+      const msg = err instanceof ApiError ? err.message : "Action impossible.";
+      setError(msg);
+      notify(msg, "error");
     }
+  }
+
+  function onToggle(user: User, next: boolean): void {
+    if (next) void applyEnabled(user, true);
+    else setToDisable(user); // désactivation = action sensible -> confirmation
   }
 
   async function makeCopilot(user: User): Promise<void> {
     setError(null);
     try {
       await assignRole(user.id, "copilot-user");
+      notify(`Rôle copilot attribué à ${user.username}.`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Action impossible.");
+      const msg = err instanceof ApiError ? err.message : "Action impossible.";
+      setError(msg);
+      notify(msg, "error");
     }
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Utilisateurs</h1>
-        <p className="text-sm text-slate-500">Annuaire du realm corp (via l&apos;Admin API Keycloak).</p>
-      </div>
+      <PageHeader title="Utilisateurs" subtitle="Annuaire du realm corp (via l'Admin API Keycloak)." />
 
       <Card title="Inviter un utilisateur">
         <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
-          <label className="flex-1">
-            <span className="mb-1 block text-xs text-slate-500">Nom d&apos;utilisateur</span>
-            <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="jdupont" />
-          </label>
-          <label className="flex-1">
-            <span className="mb-1 block text-xs text-slate-500">E-mail</span>
+          <Field label="Nom d'utilisateur" htmlFor="u-name" className="flex-1">
+            <Input id="u-name" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="jdupont" />
+          </Field>
+          <Field label="E-mail" htmlFor="u-email" className="flex-1">
             <Input
+              id="u-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="j.dupont@acme.io"
             />
-          </label>
+          </Field>
           <Button type="submit" disabled={busy}>
             {busy ? "Invitation…" : "Inviter"}
           </Button>
@@ -90,46 +105,65 @@ export function UsersPage() {
       </Card>
 
       <Card title={`${users.length} utilisateur(s)`}>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase text-slate-400">
-              <th className="px-3 py-2 font-medium">Utilisateur</th>
-              <th className="px-3 py-2 font-medium">Statut</th>
-              <th className="px-3 py-2 font-medium text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {users.length === 0 ? (
-              <EmptyRow colSpan={3} label="Aucun utilisateur." />
-            ) : (
-              users.map((u) => (
-                <tr key={u.id}>
-                  <td className="px-3 py-2">
-                    <div className="text-slate-800">{u.username}</div>
-                    {u.email && <div className="text-xs text-slate-400">{u.email}</div>}
-                  </td>
-                  <td className="px-3 py-2">
-                    {u.enabled ? <Badge tone="green">Actif</Badge> : <Badge tone="red">Désactivé</Badge>}
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex justify-end gap-2">
-                      <Button variant="ghost" onClick={() => void makeCopilot(u)}>
-                        Rôle copilot
-                      </Button>
-                      <Button
-                        variant={u.enabled ? "danger" : "ghost"}
-                        onClick={() => void toggle(u)}
-                      >
-                        {u.enabled ? "Désactiver" : "Activer"}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+        <Table
+          head={
+            <>
+              <Th>Utilisateur</Th>
+              <Th>Statut</Th>
+              <Th className="text-right">Actions</Th>
+            </>
+          }
+        >
+          {users.length === 0 ? (
+            <EmptyRow colSpan={3} label="Aucun utilisateur." />
+          ) : (
+            users.map((u) => (
+              <tr key={u.id}>
+                <Td>
+                  <div className="font-medium text-ink">{u.username}</div>
+                  {u.email && <div className="text-xs text-muted">{u.email}</div>}
+                </Td>
+                <Td>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={u.enabled}
+                      onCheckedChange={(next) => onToggle(u, next)}
+                      ariaLabel={`Activer ${u.username}`}
+                    />
+                    {u.enabled ? <Badge tone="teal">Actif</Badge> : <Badge tone="red">Désactivé</Badge>}
+                  </div>
+                </Td>
+                <Td>
+                  <div className="flex justify-end">
+                    <Button variant="secondary" onClick={() => void makeCopilot(u)}>
+                      Rôle copilot
+                    </Button>
+                  </div>
+                </Td>
+              </tr>
+            ))
+          )}
+        </Table>
       </Card>
+
+      <ConfirmDialog
+        open={toDisable !== null}
+        onOpenChange={(open) => {
+          if (!open) setToDisable(null);
+        }}
+        title="Désactiver l'utilisateur ?"
+        description={
+          toDisable
+            ? `${toDisable.username} ne pourra plus se connecter tant qu'il n'est pas réactivé.`
+            : ""
+        }
+        confirmLabel="Désactiver"
+        destructive
+        onConfirm={() => {
+          if (toDisable) void applyEnabled(toDisable, false);
+          setToDisable(null);
+        }}
+      />
     </div>
   );
 }
