@@ -7,8 +7,7 @@ export function LoginScreen() {
   const { login, error } = useAuth();
   return (
     <div className="flex h-screen flex-col bg-page">
-      <div className="flex h-14 items-center gap-2.5 bg-topbar pl-5 text-white">
-        <span className="grid size-7 place-items-center rounded bg-accent text-sm font-black text-white">A</span>
+      <div className="flex h-14 items-center bg-topbar pl-5 text-white">
         <span className="text-sm font-bold tracking-[0.18em]">ARCHITECTO</span>
       </div>
       <div className="flex flex-1 items-center justify-center p-6">
