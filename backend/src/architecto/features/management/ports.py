@@ -11,6 +11,7 @@ class OrgRecord:
     id: str
     slug: str
     name: str
+    description: str | None = None
 
 
 @dataclass
@@ -49,7 +50,7 @@ class AuditRecord:
 class OrgStore(Protocol):
     """Persistance des organisations (source de vérité SQL)."""
 
-    def create(self, slug: str, name: str) -> OrgRecord: ...
+    def create(self, slug: str, name: str, description: str | None = None) -> OrgRecord: ...
 
     def get_by_slug(self, slug: str) -> OrgRecord | None: ...
 

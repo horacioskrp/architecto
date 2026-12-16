@@ -4,6 +4,7 @@ export interface Org {
   id: string;
   slug: string;
   name: string;
+  description?: string | null;
 }
 
 export interface Grant {

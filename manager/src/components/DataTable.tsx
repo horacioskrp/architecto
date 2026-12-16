@@ -25,6 +25,7 @@ export function DataTable<T>({
   actions,
   actionsHeader = "Actions",
   emptyLabel,
+  error,
 }: {
   title: string;
   columns: Column<T>[];
@@ -36,6 +37,7 @@ export function DataTable<T>({
   actions?: (row: T) => ReactNode;
   actionsHeader?: string;
   emptyLabel: string;
+  error?: string | null;
 }) {
   const [query, setQuery] = useState("");
   const [perPage, setPerPage] = useState(10);
@@ -129,7 +131,13 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody className="divide-y divide-line/70">
-            {slice.length === 0 ? (
+            {error ? (
+              <tr>
+                <td colSpan={colCount} className="px-5 py-10 text-center text-sm text-danger">
+                  {error}
+                </td>
+              </tr>
+            ) : slice.length === 0 ? (
               <tr>
                 <td colSpan={colCount} className="px-5 py-10 text-center text-sm text-muted">
                   {query.trim() ? "Aucun résultat pour ce filtre." : emptyLabel}

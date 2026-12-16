@@ -16,24 +16,28 @@ class SqlOrgStore:
     def __init__(self) -> None:
         self._engine = create_engine(settings.db.url, future=True)
 
-    def create(self, slug: str, name: str) -> OrgRecord:
+    def create(self, slug: str, name: str, description: str | None = None) -> OrgRecord:
         with Session(self._engine) as session:
-            org = Organization(slug=slug, name=name)
+            org = Organization(slug=slug, name=name, description=description)
             session.add(org)
             session.commit()
-            return OrgRecord(id=str(org.id), slug=org.slug, name=org.name)
+            return OrgRecord(id=str(org.id), slug=org.slug, name=org.name, description=org.description)
 
     def get_by_slug(self, slug: str) -> OrgRecord | None:
         with Session(self._engine) as session:
             org = session.scalar(select(Organization).where(Organization.slug == slug))
-            return None if org is None else OrgRecord(str(org.id), org.slug, org.name)
+            return (
+                None
+                if org is None
+                else OrgRecord(str(org.id), org.slug, org.name, org.description)
+            )
 
     def list_all(self) -> list[OrgRecord]:
         with Session(self._engine) as session:
             rows = session.scalars(
                 select(Organization).order_by(Organization.created_at.desc())
             ).all()
-            return [OrgRecord(str(o.id), o.slug, o.name) for o in rows]
+            return [OrgRecord(str(o.id), o.slug, o.name, o.description) for o in rows]
 
     def clear(self) -> None:
         with Session(self._engine) as session:

@@ -55,8 +55,8 @@ export async function listOrgs(): Promise<Org[]> {
   return data.organizations;
 }
 
-export function createOrg(slug: string, name: string): Promise<Org> {
-  return request<Org>("/orgs", jsonBody({ slug, name }));
+export function createOrg(slug: string, name: string, description?: string | null): Promise<Org> {
+  return request<Org>("/orgs", jsonBody({ slug, name, description: description || null }));
 }
 
 // --- Rattachements (grants) -------------------------------------------------

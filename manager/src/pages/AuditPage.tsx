@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { ApiError, listAudit } from "@/api/client";
 import type { AuditEvent } from "@/api/types";
 import { Column, DataTable } from "@/components/DataTable";
-import { useToast } from "@/components/radix/Toast";
 import { Badge, PageHeader } from "@/components/ui";
 
 const columns: Column<AuditEvent>[] = [
@@ -18,18 +17,18 @@ const columns: Column<AuditEvent>[] = [
 ];
 
 export function AuditPage() {
-  const { notify } = useToast();
   const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
       try {
         setEvents(await listAudit(200));
       } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Chargement impossible.", "error");
+        setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
       }
     })();
-  }, [notify]);
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -42,6 +41,7 @@ export function AuditPage() {
         getRowId={(e) => e.id}
         searchText={(e) => `${e.action} ${e.actor_sub} ${e.target}`}
         searchPlaceholder="Filtrer (action, acteur, cible)…"
+        error={loadError}
         emptyLabel="Aucun évènement."
       />
     </div>

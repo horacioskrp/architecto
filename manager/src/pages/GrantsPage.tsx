@@ -27,6 +27,7 @@ export function GrantsPage() {
   const [subject, setSubject] = useState("");
   const [role, setRole] = useState("member");
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -36,25 +37,23 @@ export function GrantsPage() {
         setOrgs(loaded);
         if (loaded.length > 0) setOrgSlug((cur) => cur || loaded[0].slug);
       } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Chargement impossible.", "error");
+        setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
       }
     })();
-  }, [notify]);
+  }, []);
 
-  const refreshGrants = useCallback(
-    async (slug: string) => {
-      if (!slug) {
-        setGrants([]);
-        return;
-      }
-      try {
-        setGrants(await listGrants(slug));
-      } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Chargement impossible.", "error");
-      }
-    },
-    [notify],
-  );
+  const refreshGrants = useCallback(async (slug: string) => {
+    if (!slug) {
+      setGrants([]);
+      return;
+    }
+    try {
+      setGrants(await listGrants(slug));
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
+    }
+  }, []);
 
   useEffect(() => {
     void refreshGrants(orgSlug);
@@ -107,6 +106,7 @@ export function GrantsPage() {
         rows={grants}
         getRowId={(g) => g.id}
         searchText={(g) => `${g.subject_sub} ${g.role}`}
+        error={loadError}
         emptyLabel={orgSlug ? "Aucun rattachement." : "Sélectionnez une team."}
         headerAction={
           <Button

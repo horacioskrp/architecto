@@ -17,16 +17,18 @@ export function UsersPage() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toDisable, setToDisable] = useState<User | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       setUsers(await listUsers());
+      setLoadError(null);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Chargement impossible.", "error");
+      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
     }
-  }, [notify]);
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -118,6 +120,7 @@ export function UsersPage() {
         rows={users}
         getRowId={(u) => u.id}
         searchText={(u) => `${u.username} ${u.email ?? ""}`}
+        error={loadError}
         emptyLabel="Aucun utilisateur."
         actions={(u) => (
           <Button variant="secondary" onClick={() => void makeCopilot(u)}>

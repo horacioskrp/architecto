@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { MdAdd } from "react-icons/md";
 
 import { ApiError, createOrg, listOrgs } from "@/api/client";
@@ -7,43 +7,66 @@ import { Column, DataTable } from "@/components/DataTable";
 import { Drawer } from "@/components/radix/Drawer";
 import { useToast } from "@/components/radix/Toast";
 import { Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { slugify } from "@/lib/slug";
 
 const columns: Column<Org>[] = [
-  { key: "slug", header: "Slug", render: (o) => <span className="font-mono text-xs text-muted">{o.slug}</span> },
-  { key: "name", header: "Nom", render: (o) => <span className="text-ink">{o.name}</span> },
+  {
+    key: "name",
+    header: "Nom",
+    render: (o) => (
+      <div>
+        <div className="font-medium text-ink">{o.name}</div>
+        <div className="font-mono text-[11px] text-muted">{o.slug}</div>
+      </div>
+    ),
+  },
+  {
+    key: "description",
+    header: "Description",
+    render: (o) => <span className="text-muted">{o.description || "—"}</span>,
+  },
 ];
 
 export function OrgsPage() {
   const { notify } = useToast();
   const [orgs, setOrgs] = useState<Org[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const slug = useMemo(() => slugify(name), [name]);
 
   const refresh = useCallback(async () => {
     try {
       setOrgs(await listOrgs());
+      setLoadError(null);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Chargement impossible.", "error");
+      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
     }
-  }, [notify]);
+  }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
+  function openDrawer(): void {
+    setName("");
+    setDescription("");
+    setError(null);
+    setOpen(true);
+  }
+
   async function submit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
-    if (!slug.trim() || !name.trim()) return;
+    if (!name.trim() || !slug) return;
     setBusy(true);
     setError(null);
     try {
-      await createOrg(slug.trim(), name.trim());
+      await createOrg(slug, name.trim(), description.trim() || null);
       notify(`Team « ${name.trim()} » créée.`);
-      setSlug("");
-      setName("");
       setOpen(false);
       await refresh();
     } catch (err) {
@@ -64,15 +87,11 @@ export function OrgsPage() {
         columns={columns}
         rows={orgs}
         getRowId={(o) => o.id}
-        searchText={(o) => `${o.slug} ${o.name}`}
+        searchText={(o) => `${o.slug} ${o.name} ${o.description ?? ""}`}
         emptyLabel="Aucune team."
+        error={loadError}
         headerAction={
-          <Button
-            onClick={() => {
-              setError(null);
-              setOpen(true);
-            }}
-          >
+          <Button onClick={openDrawer}>
             <MdAdd className="size-4" />
             Créer
           </Button>
@@ -89,19 +108,35 @@ export function OrgsPage() {
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Annuler
             </Button>
-            <Button type="submit" form="team-form" disabled={busy}>
+            <Button type="submit" form="team-form" disabled={busy || !slug}>
               {busy ? "Création…" : "Créer la team"}
             </Button>
           </>
         }
       >
         <form id="team-form" onSubmit={submit} className="space-y-4">
-          <Field label="Slug" htmlFor="org-slug">
-            <Input id="org-slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="acme" />
-          </Field>
           <Field label="Nom" htmlFor="org-name">
-            <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="ACME Corp" />
+            <Input
+              id="org-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="ACME Corp"
+              autoFocus
+            />
           </Field>
+          <Field label="Description" htmlFor="org-desc">
+            <textarea
+              id="org-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Rôle de cette team (optionnel)…"
+              rows={3}
+              className="w-full resize-y rounded border border-line bg-white px-3 py-1.5 text-sm text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-1 focus:ring-accent"
+            />
+          </Field>
+          <div className="rounded border border-line bg-page px-3 py-2 text-xs text-muted">
+            Slug généré : <span className="font-mono text-ink">{slug || "—"}</span>
+          </div>
           <ErrorText message={error} />
         </form>
       </Drawer>
