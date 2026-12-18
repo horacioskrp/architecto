@@ -67,5 +67,35 @@ export interface IngestResult {
   rejected: string[];
 }
 
+// Réponse 202 quand l'ingestion part en arrière-plan.
+export interface IngestionAccepted {
+  job_id: number;
+  status: string;
+}
+
+export type IngestionJobStatus = "pending" | "running" | "succeeded" | "failed";
+
+export interface IngestionJob {
+  id: number;
+  scope: string;
+  status: IngestionJobStatus;
+  created_by: string | null;
+  files: number;
+  processed: number;
+  skipped_unchanged: number;
+  skipped_empty: number;
+  chunks: number;
+  rejected: string[];
+  error: string | null;
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+// true si la réponse d'ingestion est un job asynchrone (202).
+export function isAccepted(r: IngestResult | IngestionAccepted): r is IngestionAccepted {
+  return (r as IngestionAccepted).job_id !== undefined;
+}
+
 // Portée partagée (entreprise). Doit matcher backend GLOBAL_SCOPE.
 export const GLOBAL_SCOPE = "__all__";

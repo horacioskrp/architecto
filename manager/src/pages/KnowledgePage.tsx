@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MdChevronLeft,
   MdChevronRight,
@@ -14,18 +14,32 @@ import {
   editKnowledgeSource,
   getKnowledgeSourceDetail,
   ingestKnowledge,
+  listIngestionJobs,
   listKnowledgeSources,
   listOrgs,
 } from "@/api/client";
-import { GLOBAL_SCOPE } from "@/api/types";
-import type { KnowledgeSource, KnowledgeSourceDetail, Org } from "@/api/types";
+import { GLOBAL_SCOPE, isAccepted } from "@/api/types";
+import type { IngestionJob, KnowledgeSource, KnowledgeSourceDetail, Org } from "@/api/types";
 import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
 import { Modal } from "@/components/radix/Modal";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
-import { Badge, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+
+function jobStatusBadge(status: IngestionJob["status"]) {
+  switch (status) {
+    case "pending":
+      return <Badge tone="slate">En attente</Badge>;
+    case "running":
+      return <Badge tone="teal">En cours…</Badge>;
+    case "succeeded":
+      return <Badge tone="teal">Terminé</Badge>;
+    case "failed":
+      return <Badge tone="red">Échec</Badge>;
+  }
+}
 
 const GLOBAL = "global"; // valeur d'API ; le backend la traduit en GLOBAL_SCOPE.
 const ALL = "__filter_all__"; // valeur du filtre « toutes les portées ».
@@ -47,6 +61,9 @@ export function KnowledgePage() {
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [scopeFilter, setScopeFilter] = useState(ALL);
+
+  // Jobs d'ingestion (traitement en arrière-plan)
+  const [jobs, setJobs] = useState<IngestionJob[]>([]);
 
   // Tiroir d'ingestion
   const [ingestOpen, setIngestOpen] = useState(false);
@@ -132,6 +149,37 @@ export function KnowledgePage() {
     void refresh();
   }, [refresh]);
 
+  const refreshJobs = useCallback(async () => {
+    try {
+      setJobs(await listIngestionJobs());
+    } catch {
+      // Les jobs sont optionnels (mode synchrone) : on n'alerte pas.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshJobs();
+  }, [refreshJobs]);
+
+  const activeJobs = useMemo(
+    () => jobs.filter((j) => j.status === "pending" || j.status === "running").length,
+    [jobs],
+  );
+
+  // Quand le dernier job actif se termine, on recharge la liste des sources.
+  const prevActive = useRef(0);
+  useEffect(() => {
+    if (prevActive.current > 0 && activeJobs === 0) void refresh();
+    prevActive.current = activeJobs;
+  }, [activeJobs, refresh]);
+
+  // Polling tant qu'une ingestion est en cours (sinon rien).
+  useEffect(() => {
+    if (activeJobs === 0) return;
+    const id = setInterval(() => void refreshJobs(), 2000);
+    return () => clearInterval(id);
+  }, [activeJobs, refreshJobs]);
+
   const openChunks = useCallback(async (s: KnowledgeSource) => {
     setChunkOf(s);
     setChunkDetail(null);
@@ -205,14 +253,20 @@ export function KnowledgePage() {
     setError(null);
     try {
       const res = await ingestKnowledge(ingestScope, files);
-      const parts = [`${res.processed} traité(s)`, `${res.chunks} chunks`];
-      if (res.skipped_unchanged) parts.push(`${res.skipped_unchanged} inchangé(s)`);
-      if (res.rejected.length) parts.push(`${res.rejected.length} rejeté(s)`);
-      notify(`Ingestion terminée : ${parts.join(", ")}.`);
-      if (res.rejected.length) notify(`Rejeté(s) : ${res.rejected.join(", ")}`, "error");
       setFiles([]);
       setIngestOpen(false);
-      await refresh();
+      if (isAccepted(res)) {
+        // Traitement en arrière-plan : on suit le job plutôt que d'attendre.
+        notify(`Ingestion lancée (job #${res.job_id}) — suivez l'avancement ci-dessous.`);
+        await refreshJobs();
+      } else {
+        const parts = [`${res.processed} traité(s)`, `${res.chunks} chunks`];
+        if (res.skipped_unchanged) parts.push(`${res.skipped_unchanged} inchangé(s)`);
+        if (res.rejected.length) parts.push(`${res.rejected.length} rejeté(s)`);
+        notify(`Ingestion terminée : ${parts.join(", ")}.`);
+        if (res.rejected.length) notify(`Rejeté(s) : ${res.rejected.join(", ")}`, "error");
+        await refresh();
+      }
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Ingestion impossible.";
       setError(msg);
@@ -306,6 +360,44 @@ export function KnowledgePage() {
         title="Connaissances"
         subtitle="Alimentez la base RAG utilisée par le copilote des employés (documents .md, .txt, .pdf)."
       />
+
+      {jobs.length > 0 && (
+        <Card
+          title="Ingestions récentes"
+          actions={
+            activeJobs > 0 ? (
+              <span className="text-xs text-muted">{activeJobs} en cours…</span>
+            ) : undefined
+          }
+        >
+          <ul className="divide-y divide-line">
+            {jobs.slice(0, 8).map((j) => (
+              <li key={j.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                {j.scope === GLOBAL_SCOPE ? (
+                  <Badge tone="teal">Entreprise</Badge>
+                ) : (
+                  <Badge tone="slate">{orgName(j.scope)}</Badge>
+                )}
+                <span className="text-muted">{j.files} fichier(s)</span>
+                {jobStatusBadge(j.status)}
+                {j.status === "succeeded" && (
+                  <span className="text-muted">
+                    {j.processed} traité(s), {j.chunks} chunks
+                    {j.skipped_unchanged ? `, ${j.skipped_unchanged} inchangé(s)` : ""}
+                  </span>
+                )}
+                {j.status === "failed" && j.error && (
+                  <span className="text-danger">{j.error}</span>
+                )}
+                {j.rejected.length > 0 && (
+                  <span className="text-danger">{j.rejected.length} rejeté(s)</span>
+                )}
+                <span className="ml-auto text-xs text-muted">{fmtDate(j.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <DataTable
         title="Sources"
