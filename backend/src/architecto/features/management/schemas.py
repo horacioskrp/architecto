@@ -71,3 +71,47 @@ class AuditOut(BaseModel):
 
 class AuditList(BaseModel):
     events: list[AuditOut]
+
+
+# --- base de connaissances (vue admin enrichie) -----------------------------
+
+
+class ManagedSourceOut(BaseModel):
+    """Une source ingérée, vue admin : porte sa portée, son auteur et sa date."""
+
+    source: str
+    title: str
+    chunk_count: int
+    scope: str  # org_id effectif ("__all__" = entreprise, sinon slug de team)
+    ingested_by: str | None = None
+    updated_at: str | None = None
+
+
+class ManagedSourcesList(BaseModel):
+    sources: list[ManagedSourceOut]
+
+
+class ChunkOut(BaseModel):
+    index: int
+    text: str
+
+
+class SourceDetail(BaseModel):
+    """Métadonnées complètes d'une source + le texte de ses chunks."""
+
+    source: str
+    title: str
+    scope: str
+    chunk_count: int
+    content_hash: str
+    ingested_by: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    chunks: list[ChunkOut]
+
+
+class SourceEditIn(BaseModel):
+    """Édition d'une source : nouveau titre et/ou nouvelle portée (déplacement)."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    scope: str | None = Field(default=None, min_length=1)

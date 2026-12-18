@@ -3,7 +3,15 @@
 import { getAccessToken } from "@/auth/service";
 import { config } from "@/config";
 
-import type { AuditEvent, Grant, IngestResult, KnowledgeSource, Org, User } from "./types";
+import type {
+  AuditEvent,
+  Grant,
+  IngestResult,
+  KnowledgeSource,
+  KnowledgeSourceDetail,
+  Org,
+  User,
+} from "./types";
 
 const BASE = `${config.apiBaseUrl}/api/v1/management`;
 
@@ -44,8 +52,8 @@ function messageForStatus(status: number): string {
   return `Erreur (${status}).`;
 }
 
-function jsonBody(data: unknown): RequestInit {
-  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+function jsonBody(data: unknown, method = "POST"): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
 }
 
 // --- Organisations ----------------------------------------------------------
@@ -102,11 +110,16 @@ export async function listAudit(limit = 100): Promise<AuditEvent[]> {
 
 // --- Base de connaissances (ingestion admin) --------------------------------
 
-export async function listKnowledgeSources(scope: string): Promise<KnowledgeSource[]> {
-  const data = await request<{ sources: KnowledgeSource[] }>(
-    `/knowledge/sources?scope=${encodeURIComponent(scope)}`,
-  );
+export async function listKnowledgeSources(): Promise<KnowledgeSource[]> {
+  // Sans scope → toutes les portées (vue admin).
+  const data = await request<{ sources: KnowledgeSource[] }>("/knowledge/sources");
   return data.sources;
+}
+
+export function getKnowledgeSourceDetail(scope: string, source: string): Promise<KnowledgeSourceDetail> {
+  return request<KnowledgeSourceDetail>(
+    `/knowledge/sources/detail?scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(source)}`,
+  );
 }
 
 export function ingestKnowledge(scope: string, files: File[]): Promise<IngestResult> {
@@ -115,6 +128,17 @@ export function ingestKnowledge(scope: string, files: File[]): Promise<IngestRes
   for (const file of files) body.append("files", file);
   // Pas de Content-Type manuel : le navigateur pose le boundary multipart.
   return request<IngestResult>("/knowledge/ingest", { method: "POST", body });
+}
+
+export function editKnowledgeSource(
+  scope: string,
+  source: string,
+  changes: { title?: string; scope?: string },
+): Promise<void> {
+  return request<void>(
+    `/knowledge/sources?scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(source)}`,
+    jsonBody(changes, "PATCH"),
+  );
 }
 
 export function deleteKnowledgeSource(scope: string, source: string): Promise<void> {

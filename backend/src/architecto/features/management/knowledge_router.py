@@ -1,12 +1,13 @@
-"""Ingestion de connaissances **côté admin** (console Manager).
+"""Gestion de la base de connaissances **côté admin** (console Manager).
 
-Un administrateur de plateforme alimente la base de connaissances pour le compte
-des employés : soit la **KB entreprise** partagée par tous (`scope=global`), soit
+Un administrateur de plateforme alimente et gère la base pour le compte des
+employés : soit la **KB entreprise** partagée par tous (`scope=global`), soit
 celle d'une **team** précise (`scope=<slug>`). Toutes les routes exigent un rôle
-`require_manager` et journalisent l'action (audit append-only).
+`require_manager` et journalisent les mutations (audit append-only).
 
-On réutilise l'ingestor de la feature `knowledge` (import intra-couche autorisé) ;
-seule la **résolution du scope** et l'**audit** passent par `ManagementService`.
+On réutilise l'ingestor et les stores de la feature `knowledge` (import
+intra-couche autorisé) ; la **résolution du scope** et l'**audit** passent par
+`ManagementService`.
 """
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -17,7 +18,20 @@ from architecto.features.knowledge.ingestion.adapters import PGVectorIndex, SqlD
 from architecto.features.knowledge.ingestion.chunking import chunk_id
 from architecto.features.knowledge.ingestion.ingestor import Ingestor
 from architecto.features.knowledge.ingestion.loaders import LoadedDocument, load_bytes
-from architecto.features.knowledge.schemas import IngestResult, SourceOut, SourcesList
+from architecto.features.knowledge.ingestion.revise import (
+    SourceNotFoundError,
+    TargetExistsError,
+    move_source,
+    retitle_source,
+)
+from architecto.features.knowledge.schemas import IngestResult
+from architecto.features.management.schemas import (
+    ChunkOut,
+    ManagedSourceOut,
+    ManagedSourcesList,
+    SourceDetail,
+    SourceEditIn,
+)
 from architecto.features.management.service import (
     ManagementService,
     OrganizationNotFoundError,
@@ -74,7 +88,7 @@ async def ingest(
             continue
         docs.append(doc)
 
-    summary = _make_ingestor().ingest_documents(docs, org_id=org_id)
+    summary = _make_ingestor().ingest_documents(docs, org_id=org_id, ingested_by=user.sub)
     service.audit_knowledge(
         actor_sub=user.sub,
         action="knowledge.ingest",
@@ -90,18 +104,102 @@ async def ingest(
     )
 
 
-@router.get("/sources", response_model=SourcesList)
+@router.get("/sources", response_model=ManagedSourcesList)
 async def list_sources(
+    scope: str | None = Query(None),
+    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> ManagedSourcesList:
+    """Liste les sources. Sans `scope` → **toutes les portées** (vue admin) ;
+    avec `scope` → la KB entreprise ou une team précise."""
+    store = SqlDocumentStore()
+    infos = store.list_every() if scope is None else store.list_all(org_id=_resolve_scope(service, scope))
+    return ManagedSourcesList(
+        sources=[
+            ManagedSourceOut(
+                source=i.source,
+                title=i.title,
+                chunk_count=i.chunk_count,
+                scope=i.org_id,
+                ingested_by=i.ingested_by,
+                updated_at=i.updated_at,
+            )
+            for i in infos
+        ]
+    )
+
+
+@router.get("/sources/detail", response_model=SourceDetail)
+async def source_detail(
+    source: str,
     scope: str = Query("global"),
     _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
-) -> SourcesList:
-    """Liste les sources d'un scope (KB entreprise ou d'une team)."""
+) -> SourceDetail:
+    """Métadonnées d'une source + le texte de ses chunks indexés."""
     org_id = _resolve_scope(service, scope)
-    infos = SqlDocumentStore().list_all(org_id=org_id)
-    return SourcesList(
-        sources=[SourceOut(source=i.source, title=i.title, chunk_count=i.chunk_count) for i in infos]
+    store = SqlDocumentStore()
+    detail = store.detail(source, org_id=org_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="Source inconnue.")
+    chunks = PGVectorIndex().fetch(source, org_id=org_id, chunk_count=detail.chunk_count)
+    return SourceDetail(
+        source=detail.source,
+        title=detail.title,
+        scope=detail.org_id,
+        chunk_count=detail.chunk_count,
+        content_hash=detail.content_hash,
+        ingested_by=detail.ingested_by,
+        created_at=detail.created_at,
+        updated_at=detail.updated_at,
+        chunks=[ChunkOut(index=c.index, text=c.text) for c in chunks],
     )
+
+
+@router.patch("/sources", status_code=204)
+async def edit_source(
+    payload: SourceEditIn,
+    source: str,
+    scope: str = Query("global"),
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Édite une source : renomme le titre et/ou **déplace** sa portée.
+
+    Les deux sont optionnels mais au moins un est requis. Le déplacement réindexe
+    les chunks dans la portée cible (409 si une source de même nom y existe déjà).
+    """
+    if payload.title is None and payload.scope is None:
+        raise HTTPException(status_code=400, detail="Rien à modifier (titre ou portée requis).")
+
+    org_id = _resolve_scope(service, scope)
+    store = SqlDocumentStore()
+    index = PGVectorIndex()
+    changes: list[str] = []
+
+    try:
+        if payload.title is not None:
+            retitle_source(store, index, source, org_id=org_id, title=payload.title)
+            changes.append(f"title={payload.title}")
+        if payload.scope is not None:
+            target = _resolve_scope(service, payload.scope)
+            if target != org_id:
+                move_source(store, index, source, from_org=org_id, to_org=target)
+                changes.append(f"scope={org_id}->{target}")
+    except SourceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Source inconnue.") from exc
+    except TargetExistsError as exc:
+        raise HTTPException(
+            status_code=409, detail="Une source de même nom existe déjà dans la portée cible."
+        ) from exc
+
+    if changes:
+        service.audit_knowledge(
+            actor_sub=user.sub,
+            action="knowledge.update",
+            scope=org_id,
+            detail=f"source={source} " + " ".join(changes),
+        )
 
 
 @router.delete("/sources", status_code=204)

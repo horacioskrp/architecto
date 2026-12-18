@@ -51,7 +51,9 @@ async def ingest(
             continue
         docs.append(doc)
 
-    summary = _make_ingestor().ingest_documents(docs, org_id=user.org_scope)
+    summary = _make_ingestor().ingest_documents(
+        docs, org_id=user.org_scope, ingested_by=user.sub
+    )
     return IngestResult(
         processed=summary.processed,
         skipped_unchanged=summary.skipped_unchanged,

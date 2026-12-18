@@ -102,10 +102,24 @@ RAG read is widened.
 **Endpoints** (all `require_manager`, always audited):
 
 - `POST /management/knowledge/ingest` — multipart (`files` + `scope`), reuses the
-  corp `Ingestor`, audit `knowledge.ingest`.
-- `GET /management/knowledge/sources?scope=` — sources of a scope.
+  corp `Ingestor`, records the author (`Document.ingested_by = user.sub`), audit
+  `knowledge.ingest`.
+- `GET /management/knowledge/sources` — **all scopes** (admin view); each source
+  carries its `scope`, `ingested_by` and date. `?scope=` filters one scope.
+- `GET /management/knowledge/sources/detail?scope=&source=` — metadata + indexed
+  **chunk text** (via `PGVectorIndex.fetch` → `get_by_ids`).
+- `PATCH /management/knowledge/sources?scope=&source=` — edit a source: new
+  **title** and/or **move scope**. A move re-indexes the chunks (new ids derived
+  from the target scope, see `chunk_id`); 409 if a same-named source already
+  exists in the target scope. Audit `knowledge.update`.
 - `DELETE /management/knowledge/sources?scope=&source=` — purge source + chunks,
   audit `knowledge.delete`.
+
+The Manager console (**Knowledge** page) lists all scopes with a scope badge, the
+author and the date, a scope filter, and the **View** (metadata only), **Edit**
+(title + scope) and **Delete** actions. The scope selector lives in the ingestion
+drawer (with its explanatory text). The chunk count is clickable → a **modal**
+that steps through the chunks one at a time (Previous/Next + arrow keys).
 
 > **Shipped**: multi-team read (union of slugs via `AccessGrant`) is in place —
 > see "Multi-team read scopes" above.
