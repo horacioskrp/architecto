@@ -48,6 +48,39 @@ through a dedicated **service account** (least privilege).
 
 ## Keycloak topology
 
+```mermaid
+flowchart LR
+    EL["Electron app<br/>(corp users)"]
+    MW["Manager console<br/>(React SPA)"]
+    BE["FastAPI backend<br/>/api/v1/*"]
+    DB[("Postgres<br/>orgs · grants · audit")]
+
+    subgraph KC["Keycloak"]
+        direction TB
+        subgraph RM["Realm architecto-manager"]
+            MWC["manager-web<br/>public · PKCE"]
+        end
+        subgraph RC["Realm architecto-corp"]
+            CD["architecto-desktop<br/>public · PKCE"]
+            CA["architecto-api<br/>bearer-only · aud"]
+            SA["architecto-admin-sa<br/>confidential · service account"]
+        end
+    end
+
+    EL -->|login PKCE| CD
+    MW -->|login PKCE| MWC
+    EL -->|"Bearer · iss=corp"| BE
+    MW -->|"Bearer · iss=manager"| BE
+    BE -->|"validate JWT · 2 issuers · aud=architecto-api"| CA
+    BE -->|"client_credentials"| SA
+    SA -.->|"manage-users (corp Admin API)"| RC
+    BE --> DB
+```
+
+> Two populations, two realms. Neither frontend talks to the Admin API directly:
+> only the backend holds the `architecto-admin-sa` service account and acts on the
+> corp realm on behalf of the Manager console.
+
 ### Realm `architecto-manager`
 
 | Client | Type | Purpose |
@@ -88,12 +121,81 @@ realm via the Manager console. Wiring the client's AD/LDAP or SAML/OIDC can be a
    already-present conversation persistence) and attaches it as `Bearer`.
 4. On `401`, silent refresh; on failure → re-login (gate before the shell).
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant R as Renderer (UI)
+    participant M as Main process
+    participant NAV as System browser
+    participant KC as Keycloak (corp realm)
+    participant API as Backend API
+
+    U->>M: Launch app (login required)
+    M->>NAV: Open Keycloak (Auth Code + PKCE)
+    NAV->>KC: Authenticate
+    KC-->>NAV: code (redirect loopback /callback)
+    NAV-->>M: code
+    M->>KC: Exchange code + code_verifier (PKCE)
+    KC-->>M: access / refresh / id tokens
+    M->>M: Store encrypted (safeStorage) — refresh never leaves
+    R->>M: Request access token (IPC)
+    M-->>R: access token
+    R->>API: Request + Authorization: Bearer
+    API->>KC: Validate signature / iss / aud (cached JWKS)
+    API-->>R: Response
+    Note over R,API: 401 → silent refresh, else re-login
+```
+
 ### Administrator (Manager console)
 
 1. React SPA + `keycloak-js` (PKCE) on the **manager** realm.
 2. Calls go to `/api/v1/management/*` as `Bearer`.
 3. The backend verifies `iss = manager` + required role, then acts on the corp realm
    **via the service account** and **writes an audit** record.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Administrator
+    participant SPA as Manager console (keycloak-js)
+    participant KC as Keycloak (manager realm)
+    participant API as Backend API
+
+    A->>SPA: Open the console
+    SPA->>KC: Auth Code + PKCE (manager realm)
+    KC-->>SPA: access token (iss=manager, aud=architecto-api)
+    SPA->>API: GET /api/v1/management/* + Bearer
+    API->>API: Verify iss=manager + role (user-manager, auditor…)
+    API-->>SPA: Data
+```
+
+### User invitation (service account)
+
+The Manager console (**manager** realm) creates a user in the **corp** realm: it
+never talks to the Admin API — the backend does, via the `architecto-admin-sa`
+service account, then writes an audit record.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SPA as Manager console
+    participant API as Backend (/management/users)
+    participant ADM as Keycloak Admin API (corp realm)
+    participant DB as Audit (append-only)
+
+    SPA->>API: POST /management/users (username, email) + Bearer(manager)
+    API->>API: require_manager(user-manager)
+    API->>ADM: client_credentials (architecto-admin-sa)
+    ADM-->>API: service-account token
+    API->>ADM: Create user in the corp realm
+    ADM-->>API: 201 Created
+    API->>DB: record(action="user.invite", actor, target)
+    API-->>SPA: 200 → toast “Invitation sent”
+```
+
+> Same pattern for the other management actions, each one audited:
+> `user.enable` / `user.disable`, `user.role`, `org.create`, `grant.create`.
 
 ## Backend design
 

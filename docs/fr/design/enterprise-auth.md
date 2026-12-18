@@ -49,6 +49,39 @@ users corp passe par un **service-account** dédié (moindre privilège).
 
 ## Topologie Keycloak
 
+```mermaid
+flowchart LR
+    EL["App Electron<br/>(utilisateurs corpo)"]
+    MW["Console Manager<br/>(React SPA)"]
+    BE["Backend FastAPI<br/>/api/v1/*"]
+    DB[("Postgres<br/>orgs · grants · audit")]
+
+    subgraph KC["Keycloak"]
+        direction TB
+        subgraph RM["Realm architecto-manager"]
+            MWC["manager-web<br/>public · PKCE"]
+        end
+        subgraph RC["Realm architecto-corp"]
+            CD["architecto-desktop<br/>public · PKCE"]
+            CA["architecto-api<br/>bearer-only · aud"]
+            SA["architecto-admin-sa<br/>confidential · service account"]
+        end
+    end
+
+    EL -->|login PKCE| CD
+    MW -->|login PKCE| MWC
+    EL -->|"Bearer · iss=corp"| BE
+    MW -->|"Bearer · iss=manager"| BE
+    BE -->|"valide JWT · 2 issuers · aud=architecto-api"| CA
+    BE -->|"client_credentials"| SA
+    SA -.->|"manage-users (Admin API corp)"| RC
+    BE --> DB
+```
+
+> Deux populations, deux realms. Les deux frontends ne parlent **jamais** à
+> l'Admin API directement : seul le backend détient le service-account
+> `architecto-admin-sa` et agit sur le realm corp pour le compte de la console Manager.
+
 ### Realm `architecto-manager`
 
 | Client | Type | Usage |
@@ -89,12 +122,81 @@ sera ajoutable **sans changement backend** (c'est tout l'intérêt du realm déd
    persistance des conversations déjà en place) et l'attache en `Bearer`.
 4. Sur `401`, refresh silencieux ; si échec → re-login (gate devant le shell).
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Utilisateur
+    participant R as Renderer (UI)
+    participant M as Main process
+    participant NAV as Navigateur système
+    participant KC as Keycloak (realm corp)
+    participant API as Backend API
+
+    U->>M: Lance l'app (login requis)
+    M->>NAV: Ouvre Keycloak (Auth Code + PKCE)
+    NAV->>KC: Authentification
+    KC-->>NAV: code (redirect loopback /callback)
+    NAV-->>M: code
+    M->>KC: Échange code + code_verifier (PKCE)
+    KC-->>M: access / refresh / id tokens
+    M->>M: Stocke chiffré (safeStorage) — refresh ne sort jamais
+    R->>M: Demande l'access token (IPC)
+    M-->>R: access token
+    R->>API: Requête + Authorization: Bearer
+    API->>KC: Valide signature / iss / aud (JWKS cachées)
+    API-->>R: Réponse
+    Note over R,API: 401 → refresh silencieux, sinon re-login
+```
+
 ### Administrateur (console Manager)
 
 1. SPA React + `keycloak-js` (PKCE) sur le realm **manager**.
 2. Les appels vont vers `/api/v1/management/*` en `Bearer`.
 3. Le backend vérifie `iss = manager` + rôle requis, puis agit sur Keycloak corp
    **via le service-account** et **journalise** (audit).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Administrateur
+    participant SPA as Console Manager (keycloak-js)
+    participant KC as Keycloak (realm manager)
+    participant API as Backend API
+
+    A->>SPA: Ouvre la console
+    SPA->>KC: Auth Code + PKCE (realm manager)
+    KC-->>SPA: access token (iss=manager, aud=architecto-api)
+    SPA->>API: GET /api/v1/management/* + Bearer
+    API->>API: Vérifie iss=manager + rôle (user-manager, auditor…)
+    API-->>SPA: Données
+```
+
+### Invitation d'un utilisateur (service-account)
+
+La console Manager (realm **manager**) crée un utilisateur dans le realm **corp** :
+elle ne parle jamais à l'Admin API, c'est le backend qui le fait via le
+service-account `architecto-admin-sa`, puis écrit une entrée d'audit.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SPA as Console Manager
+    participant API as Backend (/management/users)
+    participant ADM as Keycloak Admin API (realm corp)
+    participant DB as Audit (append-only)
+
+    SPA->>API: POST /management/users (username, email) + Bearer(manager)
+    API->>API: require_manager(user-manager)
+    API->>ADM: client_credentials (architecto-admin-sa)
+    ADM-->>API: token service-account
+    API->>ADM: Crée l'utilisateur dans le realm corp
+    ADM-->>API: 201 Created
+    API->>DB: record(action="user.invite", actor, target)
+    API-->>SPA: 200 → toast « Invitation envoyée »
+```
+
+> Mêmes patrons pour les autres actions de gestion, chacune journalisée :
+> `user.enable` / `user.disable`, `user.role`, `org.create`, `grant.create`.
 
 ## Backend — conception
 

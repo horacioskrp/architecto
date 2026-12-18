@@ -23,9 +23,9 @@ class FakeOrgStore:
         self.items: list[OrgRecord] = []
         self._id = 0
 
-    def create(self, slug: str, name: str) -> OrgRecord:
+    def create(self, slug: str, name: str, description: str | None = None) -> OrgRecord:
         self._id += 1
-        rec = OrgRecord(id=str(self._id), slug=slug, name=name)
+        rec = OrgRecord(id=str(self._id), slug=slug, name=name, description=description)
         self.items.append(rec)
         return rec
 
@@ -135,8 +135,9 @@ def _service_with_dir() -> tuple[ManagementService, FakeAuditStore, FakeUserDire
 
 def test_create_org_records_audit() -> None:
     svc, audit = _service()
-    org = svc.create_org(actor_sub="admin-1", slug="acme", name="ACME")
+    org = svc.create_org(actor_sub="admin-1", slug="acme", name="ACME", description="Team ACME")
     assert org.slug == "acme"
+    assert org.description == "Team ACME"
     assert [e.action for e in audit.events] == ["org.create"]
     assert audit.events[0].actor_sub == "admin-1"
     assert audit.events[0].target == "acme"

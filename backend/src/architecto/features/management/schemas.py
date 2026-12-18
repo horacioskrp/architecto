@@ -4,12 +4,14 @@ from pydantic import BaseModel, Field
 class OrgIn(BaseModel):
     slug: str = Field(min_length=1, max_length=255)
     name: str = Field(min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
 
 
 class OrgOut(BaseModel):
     id: str
     slug: str
     name: str
+    description: str | None = None
 
 
 class OrgsList(BaseModel):

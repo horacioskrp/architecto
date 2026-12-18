@@ -50,10 +50,12 @@ class ManagementService:
 
     # --- organisations ----------------------------------------------------------
 
-    def create_org(self, *, actor_sub: str, slug: str, name: str) -> OrgRecord:
+    def create_org(
+        self, *, actor_sub: str, slug: str, name: str, description: str | None = None
+    ) -> OrgRecord:
         if self._orgs.get_by_slug(slug) is not None:
             raise OrganizationExistsError(slug)
-        org = self._orgs.create(slug=slug, name=name)
+        org = self._orgs.create(slug=slug, name=name, description=description)
         self._audit.record(
             actor_sub=actor_sub,
             action="org.create",

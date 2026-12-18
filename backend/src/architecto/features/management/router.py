@@ -46,7 +46,10 @@ async def list_orgs(
 ) -> OrgsList:
     """Liste les organisations (les plus récentes d'abord)."""
     return OrgsList(
-        organizations=[OrgOut(id=o.id, slug=o.slug, name=o.name) for o in service.list_orgs()]
+        organizations=[
+            OrgOut(id=o.id, slug=o.slug, name=o.name, description=o.description)
+            for o in service.list_orgs()
+        ]
     )
 
 
@@ -58,10 +61,15 @@ async def create_org(
 ) -> OrgOut:
     """Crée une organisation (cloisonnement multi-tenant)."""
     try:
-        org = service.create_org(actor_sub=user.sub, slug=payload.slug, name=payload.name)
+        org = service.create_org(
+            actor_sub=user.sub,
+            slug=payload.slug,
+            name=payload.name,
+            description=payload.description,
+        )
     except OrganizationExistsError as exc:
         raise HTTPException(status_code=409, detail="Organisation déjà existante") from exc
-    return OrgOut(id=org.id, slug=org.slug, name=org.name)
+    return OrgOut(id=org.id, slug=org.slug, name=org.name, description=org.description)
 
 
 @router.get("/orgs/{slug}/grants", response_model=GrantsList)

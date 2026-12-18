@@ -1,0 +1,101 @@
+// Client HTTP de l'API management. Attache le Bearer (jeton manager) quand
+// l'auth est active ; sinon aucune en-tête (repli dev-admin du backend).
+import { getAccessToken } from "@/auth/service";
+import { config } from "@/config";
+
+import type { AuditEvent, Grant, Org, User } from "./types";
+
+const BASE = `${config.apiBaseUrl}/api/v1/management`;
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: { ...(init.headers ?? {}), ...(await authHeaders()) },
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, messageForStatus(res.status));
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+function messageForStatus(status: number): string {
+  if (status === 401) return "Session expirée ou non autorisée.";
+  if (status === 403) return "Accès refusé (rôle manager requis).";
+  if (status === 409) return "Existe déjà.";
+  if (status === 404) return "Introuvable.";
+  if (status === 503) return "Annuaire d'identité indisponible.";
+  if (status === 502) return "Erreur de l'annuaire d'identité.";
+  return `Erreur (${status}).`;
+}
+
+function jsonBody(data: unknown): RequestInit {
+  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+}
+
+// --- Organisations ----------------------------------------------------------
+
+export async function listOrgs(): Promise<Org[]> {
+  const data = await request<{ organizations: Org[] }>("/orgs");
+  return data.organizations;
+}
+
+export function createOrg(slug: string, name: string, description?: string | null): Promise<Org> {
+  return request<Org>("/orgs", jsonBody({ slug, name, description: description || null }));
+}
+
+// --- Rattachements (grants) -------------------------------------------------
+
+export async function listGrants(orgSlug: string): Promise<Grant[]> {
+  const data = await request<{ grants: Grant[] }>(`/orgs/${encodeURIComponent(orgSlug)}/grants`);
+  return data.grants;
+}
+
+export function grantAccess(orgSlug: string, subjectSub: string, role: string): Promise<Grant> {
+  return request<Grant>("/grants", jsonBody({ org_slug: orgSlug, subject_sub: subjectSub, role }));
+}
+
+// --- Utilisateurs (annuaire Keycloak) ---------------------------------------
+
+export async function listUsers(): Promise<User[]> {
+  const data = await request<{ users: User[] }>("/users");
+  return data.users;
+}
+
+export function inviteUser(username: string, email: string): Promise<User> {
+  return request<User>("/users", jsonBody({ username, email }));
+}
+
+export function setUserEnabled(userId: string, enabled: boolean): Promise<void> {
+  return request<void>(`/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function assignRole(userId: string, role: string): Promise<void> {
+  return request<void>(`/users/${encodeURIComponent(userId)}/roles`, jsonBody({ role }));
+}
+
+// --- Audit ------------------------------------------------------------------
+
+export async function listAudit(limit = 100): Promise<AuditEvent[]> {
+  const data = await request<{ events: AuditEvent[] }>(`/audit?limit=${limit}`);
+  return data.events;
+}
