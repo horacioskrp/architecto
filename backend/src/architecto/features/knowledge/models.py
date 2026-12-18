@@ -25,6 +25,9 @@ class Document(Base):
     title: Mapped[str] = mapped_column(String(255))
     content_hash: Mapped[str] = mapped_column(String(64))
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Sujet (sub Keycloak) qui a (ré)ingéré la source. Nullable : sources
+    # héritées (ingérées avant le suivi) ou via la CLI (pas d'utilisateur).
+    ingested_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

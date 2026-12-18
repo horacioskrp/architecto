@@ -35,7 +35,14 @@ class DocumentStore(Protocol):
 
     def get(self, source: str, *, org_id: str) -> SourceRecord | None: ...
     def save(
-        self, source: str, title: str, content_hash: str, chunk_count: int, *, org_id: str
+        self,
+        source: str,
+        title: str,
+        content_hash: str,
+        chunk_count: int,
+        *,
+        org_id: str,
+        ingested_by: str | None = None,
     ) -> None: ...
     def clear(self) -> None: ...
 
@@ -83,14 +90,19 @@ class Ingestor:
         return summary
 
     def ingest_documents(
-        self, docs: Iterable[LoadedDocument], *, org_id: str = DEFAULT_ORG, reset: bool = False
+        self,
+        docs: Iterable[LoadedDocument],
+        *,
+        org_id: str = DEFAULT_ORG,
+        reset: bool = False,
+        ingested_by: str | None = None,
     ) -> IngestSummary:
         """Ingère des documents déjà chargés (ex. téléversés depuis le client)."""
         summary = IngestSummary()
         if reset:
             self._reset()
         for doc in docs:
-            self._ingest_doc(doc, summary, org_id=org_id)
+            self._ingest_doc(doc, summary, org_id=org_id, ingested_by=ingested_by)
         return summary
 
     def _reset(self) -> None:
@@ -98,7 +110,12 @@ class Ingestor:
         self._store.clear()
 
     def _ingest_doc(
-        self, doc: LoadedDocument | None, summary: IngestSummary, *, org_id: str
+        self,
+        doc: LoadedDocument | None,
+        summary: IngestSummary,
+        *,
+        org_id: str,
+        ingested_by: str | None = None,
     ) -> None:
         if doc is None:  # format non supporté (déjà filtré) ou contenu vide
             summary.skipped_empty += 1
@@ -124,6 +141,8 @@ class Ingestor:
             chunk_overlap=self._chunk_overlap,
         )
         self._index.add(chunks)
-        self._store.save(doc.source, doc.title, new_hash, len(chunks), org_id=org_id)
+        self._store.save(
+            doc.source, doc.title, new_hash, len(chunks), org_id=org_id, ingested_by=ingested_by
+        )
         summary.processed += 1
         summary.chunks += len(chunks)

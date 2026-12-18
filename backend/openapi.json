@@ -144,6 +144,24 @@
         "title": "ChatResponse",
         "type": "object"
       },
+      "ChunkOut": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ],
+        "title": "ChunkOut",
+        "type": "object"
+      },
       "DecisionOut": {
         "properties": {
           "consequences": {
@@ -318,6 +336,73 @@
         "title": "IngestResult",
         "type": "object"
       },
+      "ManagedSourceOut": {
+        "description": "Une source ingérée, vue admin : porte sa portée, son auteur et sa date.",
+        "properties": {
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "ingested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingested By"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "source",
+          "title",
+          "chunk_count",
+          "scope"
+        ],
+        "title": "ManagedSourceOut",
+        "type": "object"
+      },
+      "ManagedSourcesList": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ManagedSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "title": "ManagedSourcesList",
+        "type": "object"
+      },
       "OrgIn": {
         "properties": {
           "description": {
@@ -439,6 +524,113 @@
           "projects"
         ],
         "title": "ProjectsList",
+        "type": "object"
+      },
+      "SourceDetail": {
+        "description": "Métadonnées complètes d'une source + le texte de ses chunks.",
+        "properties": {
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkOut"
+            },
+            "title": "Chunks",
+            "type": "array"
+          },
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "ingested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingested By"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "source",
+          "title",
+          "scope",
+          "chunk_count",
+          "content_hash",
+          "chunks"
+        ],
+        "title": "SourceDetail",
+        "type": "object"
+      },
+      "SourceEditIn": {
+        "description": "Édition d'une source : nouveau titre et/ou nouvelle portée (déplacement).",
+        "properties": {
+          "scope": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "SourceEditIn",
         "type": "object"
       },
       "SourceOut": {
@@ -1011,7 +1203,7 @@
         ]
       },
       "get": {
-        "description": "Liste les sources d'un scope (KB entreprise ou d'une team).",
+        "description": "Liste les sources. Sans `scope` → **toutes les portées** (vue admin) ;\navec `scope` → la KB entreprise ou une team précise.",
         "operationId": "list_sources_api_v1_management_knowledge_sources_get",
         "parameters": [
           {
@@ -1019,9 +1211,15 @@
             "name": "scope",
             "required": false,
             "schema": {
-              "default": "global",
-              "title": "Scope",
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
             }
           }
         ],
@@ -1030,7 +1228,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SourcesList"
+                  "$ref": "#/components/schemas/ManagedSourcesList"
                 }
               }
             },
@@ -1048,6 +1246,113 @@
           }
         },
         "summary": "List Sources",
+        "tags": [
+          "management"
+        ]
+      },
+      "patch": {
+        "description": "Édite une source : renomme le titre et/ou **déplace** sa portée.\n\nLes deux sont optionnels mais au moins un est requis. Le déplacement réindexe\nles chunks dans la portée cible (409 si une source de même nom y existe déjà).",
+        "operationId": "edit_source_api_v1_management_knowledge_sources_patch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Source",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/sources/detail": {
+      "get": {
+        "description": "Métadonnées d'une source + le texte de ses chunks indexés.",
+        "operationId": "source_detail_api_v1_management_knowledge_sources_detail_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Detail",
         "tags": [
           "management"
         ]

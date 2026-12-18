@@ -30,13 +30,15 @@ class _FakeSummary:
 
 
 class _FakeIngestor:
-    """Capture l'org_id reçu, sans toucher la base."""
+    """Capture l'org_id et l'auteur reçus, sans toucher la base."""
 
     def __init__(self) -> None:
         self.last_org_id: str | None = None
+        self.last_ingested_by: str | None = None
 
-    def ingest_documents(self, docs, *, org_id: str):
+    def ingest_documents(self, docs, *, org_id: str, ingested_by: str | None = None):
         self.last_org_id = org_id
+        self.last_ingested_by = ingested_by
         return _FakeSummary()
 
 
@@ -77,6 +79,18 @@ def test_ingest_team_vise_le_slug(ctx):
     res = _ingest(client, "acme")
     assert res.status_code == 200
     assert ingestor.last_org_id == "acme"
+
+
+def test_ingest_capture_l_auteur(ctx):
+    client, _svc, ingestor = ctx
+    _ingest(client, "global")
+    assert ingestor.last_ingested_by == "dev-admin"  # repli dev (auth off)
+
+
+def test_edit_sans_titre_ni_portee_est_400(ctx):
+    client, _svc, _ingestor = ctx
+    res = client.patch("/management/knowledge/sources?source=doc.md&scope=global", json={})
+    assert res.status_code == 400
 
 
 def test_ingest_team_inconnue_est_404(ctx):

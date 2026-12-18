@@ -16,7 +16,14 @@ class FakeStore:
         return self.records.get(source)
 
     def save(
-        self, source: str, title: str, content_hash: str, chunk_count: int, *, org_id: str
+        self,
+        source: str,
+        title: str,
+        content_hash: str,
+        chunk_count: int,
+        *,
+        org_id: str,
+        ingested_by: str | None = None,
     ) -> None:
         self.records[source] = SourceRecord(source, content_hash, chunk_count)
 

@@ -37,6 +37,26 @@ export interface KnowledgeSource {
   source: string;
   title: string;
   chunk_count: number;
+  scope: string; // "__all__" = entreprise, sinon slug de team
+  ingested_by: string | null;
+  updated_at: string | null;
+}
+
+export interface KnowledgeChunk {
+  index: number;
+  text: string;
+}
+
+export interface KnowledgeSourceDetail {
+  source: string;
+  title: string;
+  scope: string;
+  chunk_count: number;
+  content_hash: string;
+  ingested_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  chunks: KnowledgeChunk[];
 }
 
 export interface IngestResult {
@@ -46,3 +66,6 @@ export interface IngestResult {
   chunks: number;
   rejected: string[];
 }
+
+// Portée partagée (entreprise). Doit matcher backend GLOBAL_SCOPE.
+export const GLOBAL_SCOPE = "__all__";
