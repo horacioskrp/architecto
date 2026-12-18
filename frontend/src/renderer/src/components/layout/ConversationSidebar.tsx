@@ -2,6 +2,7 @@ import { observer } from "mobx-react-lite";
 import {
   FileText,
   Library,
+  LogOut,
   MessageSquarePlus,
   PanelLeftClose,
   Trash2,
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 
 export const ConversationSidebar = observer(function ConversationSidebar() {
-  const { chat, ui } = useStores();
+  const { auth, chat, ui } = useStores();
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-sidebar">
@@ -97,6 +98,17 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
           <FileText className="size-4" />
           Décisions
         </button>
+        {auth.enabled && auth.authenticated && (
+          <button
+            type="button"
+            onClick={() => void auth.logout()}
+            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            title="Se déconnecter"
+          >
+            <LogOut className="size-4" />
+            Se déconnecter
+          </button>
+        )}
         <ThemeToggle />
       </div>
     </aside>

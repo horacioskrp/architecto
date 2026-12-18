@@ -1,9 +1,44 @@
+import inspect
 import json
 
 import pytest
 
+from architecto.features.chat.ports import get_chat_agent
 from architecto.features.chat.router import chat_stream
 from architecto.features.chat.schemas import ChatRequest
+from architecto.features.identity import CurrentUser
+from architecto.main import app
+
+_USER = CurrentUser(sub="u", realm="corp", roles=(), email=None, org_id="org-x")
+
+
+class _FakeResolver:
+    """MembershipResolver de test : aucun rattachement de team."""
+
+    def team_slugs(self, subject_sub: str) -> list[str]:
+        return []
+
+
+def test_le_provider_chat_agent_est_une_factory_parameterless():
+    """Régression : la dépendance `get_chat_agent` injectée au composition root
+    doit être une factory *sans paramètres*.
+
+    Enregistrer la classe `GraphChatAgent` (Protocol concret sans `__init__`,
+    donc porteuse du `__init__(self, *args, **kwargs)` de `Protocol`) faisait voir
+    ce `*args/**kwargs` à FastAPI, qui le prenait pour des query params requis →
+    422 sur `/chat` et `/chat/stream`. Non détecté par les autres tests car ils
+    surchargent `get_chat_agent` par un faux agent propre.
+    """
+    provider = app.dependency_overrides[get_chat_agent]
+    bogus = [
+        p.name
+        for p in inspect.signature(provider).parameters.values()
+        if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
+    ]
+    assert not bogus, (
+        f"le provider de get_chat_agent expose {bogus} ; FastAPI en ferait des "
+        "query params requis (422)"
+    )
 
 
 async def _collect_sse(response) -> list[dict]:
@@ -38,6 +73,8 @@ async def test_stream_ne_fuit_pas_le_detail_de_l_erreur(caplog):
     response = await chat_stream(
         ChatRequest(message="salut", thread_id="t42", project="p"),
         agent=_BoomAgent(secret),
+        user=_USER,
+        resolver=_FakeResolver(),
     )
     with caplog.at_level("ERROR"):
         events = await _collect_sse(response)

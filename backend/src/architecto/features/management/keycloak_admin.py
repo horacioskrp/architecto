@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import time
+
+import httpx
+
+from architecto.core.config import settings as default_settings
+from architecto.core.config.auth import AuthSettings
+from architecto.features.management.ports import UserDirectory, UserRecord
+
+
+class UserDirectoryError(Exception):
+    """Échec d'un appel à l'Admin API Keycloak (détail confiné au serveur)."""
+
+
+class KeycloakUserDirectory(UserDirectory):
+    """Annuaire corp adossé à l'Admin REST API Keycloak.
+
+    S'authentifie en `client_credentials` avec le service-account confidentiel
+    (détenu par le backend), met en cache le token admin jusqu'à son expiration.
+    `transport` injectable (`httpx.MockTransport`) pour tester sans réseau.
+    """
+
+    def __init__(
+        self,
+        *,
+        auth: AuthSettings | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self._auth = auth or default_settings.auth
+        self._transport = transport
+        self._token: str | None = None
+        self._token_expiry: float = 0.0
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=self._transport, timeout=10.0)
+
+    async def _admin_token(self) -> str:
+        if self._token is not None and time.monotonic() < self._token_expiry:
+            return self._token
+        data = {
+            "grant_type": "client_credentials",
+            "client_id": self._auth.admin_sa_client_id,
+            "client_secret": self._auth.admin_sa_client_secret.get_secret_value(),
+        }
+        try:
+            async with self._client() as client:
+                resp = await client.post(self._auth.corp_token_endpoint, data=data)
+                resp.raise_for_status()
+                payload = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise UserDirectoryError("Authentification service-account échouée") from exc
+        self._token = payload["access_token"]
+        # marge de sécurité de 10 s avant l'expiration réelle
+        self._token_expiry = time.monotonic() + max(0, int(payload.get("expires_in", 60)) - 10)
+        return self._token
+
+    async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        token = await self._admin_token()
+        url = f"{self._auth.corp_admin_api}{path}"
+        headers = {"Authorization": f"Bearer {token}"}
+        try:
+            async with self._client() as client:
+                resp = await client.request(method, url, headers=headers, **kwargs)
+                resp.raise_for_status()
+                return resp
+        except httpx.HTTPError as exc:
+            raise UserDirectoryError(f"Admin API Keycloak : échec {method} {path}") from exc
+
+    async def list_users(self, max_results: int = 100) -> list[UserRecord]:
+        resp = await self._request("GET", f"/users?max={max_results}")
+        return [
+            UserRecord(
+                id=str(u.get("id", "")),
+                username=u.get("username", ""),
+                email=u.get("email"),
+                enabled=bool(u.get("enabled", False)),
+            )
+            for u in resp.json()
+        ]
+
+    async def create_user(self, *, username: str, email: str) -> UserRecord:
+        body = {"username": username, "email": email, "enabled": True, "emailVerified": False}
+        resp = await self._request("POST", "/users", json=body)
+        # Keycloak renvoie 201 + l'id dans l'en-tête Location (.../users/{id}).
+        location = resp.headers.get("Location", "")
+        user_id = location.rstrip("/").rsplit("/", 1)[-1]
+        return UserRecord(id=user_id, username=username, email=email, enabled=True)
+
+    async def set_enabled(self, user_id: str, enabled: bool) -> None:
+        await self._request("PUT", f"/users/{user_id}", json={"enabled": enabled})
+
+    async def assign_realm_role(self, user_id: str, role: str) -> None:
+        role_rep = (await self._request("GET", f"/roles/{role}")).json()
+        await self._request(
+            "POST",
+            f"/users/{user_id}/role-mappings/realm",
+            json=[{"id": role_rep["id"], "name": role_rep["name"]}],
+        )

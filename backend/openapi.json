@@ -1,6 +1,65 @@
 {
   "components": {
     "schemas": {
+      "AuditList": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AuditOut"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "AuditList",
+        "type": "object"
+      },
+      "AuditOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_sub": {
+            "title": "Actor Sub",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "realm": {
+            "title": "Realm",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor_sub",
+          "action",
+          "target",
+          "realm",
+          "detail",
+          "created_at"
+        ],
+        "title": "AuditOut",
+        "type": "object"
+      },
       "Body_ingest_api_v1_knowledge_ingest_post": {
         "properties": {
           "files": {
@@ -16,6 +75,28 @@
           "files"
         ],
         "title": "Body_ingest_api_v1_knowledge_ingest_post",
+        "type": "object"
+      },
+      "Body_ingest_api_v1_management_knowledge_ingest_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "scope": {
+            "default": "global",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_ingest_api_v1_management_knowledge_ingest_post",
         "type": "object"
       },
       "ChatRequest": {
@@ -61,6 +142,24 @@
           "answer"
         ],
         "title": "ChatResponse",
+        "type": "object"
+      },
+      "ChunkOut": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ],
+        "title": "ChunkOut",
         "type": "object"
       },
       "DecisionOut": {
@@ -117,6 +216,76 @@
         "title": "DecisionsList",
         "type": "object"
       },
+      "GrantIn": {
+        "properties": {
+          "org_slug": {
+            "minLength": 1,
+            "title": "Org Slug",
+            "type": "string"
+          },
+          "role": {
+            "default": "member",
+            "maxLength": 64,
+            "title": "Role",
+            "type": "string"
+          },
+          "subject_sub": {
+            "minLength": 1,
+            "title": "Subject Sub",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_slug",
+          "subject_sub"
+        ],
+        "title": "GrantIn",
+        "type": "object"
+      },
+      "GrantOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "org_slug": {
+            "title": "Org Slug",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "subject_sub": {
+            "title": "Subject Sub",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_slug",
+          "subject_sub",
+          "role"
+        ],
+        "title": "GrantOut",
+        "type": "object"
+      },
+      "GrantsList": {
+        "properties": {
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/GrantOut"
+            },
+            "title": "Grants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "grants"
+        ],
+        "title": "GrantsList",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -167,6 +336,157 @@
         "title": "IngestResult",
         "type": "object"
       },
+      "ManagedSourceOut": {
+        "description": "Une source ingérée, vue admin : porte sa portée, son auteur et sa date.",
+        "properties": {
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "ingested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingested By"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "source",
+          "title",
+          "chunk_count",
+          "scope"
+        ],
+        "title": "ManagedSourceOut",
+        "type": "object"
+      },
+      "ManagedSourcesList": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ManagedSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "title": "ManagedSourcesList",
+        "type": "object"
+      },
+      "OrgIn": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "OrgIn",
+        "type": "object"
+      },
+      "OrgOut": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "title": "OrgOut",
+        "type": "object"
+      },
+      "OrgsList": {
+        "properties": {
+          "organizations": {
+            "items": {
+              "$ref": "#/components/schemas/OrgOut"
+            },
+            "title": "Organizations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organizations"
+        ],
+        "title": "OrgsList",
+        "type": "object"
+      },
       "ProjectOut": {
         "properties": {
           "decision_count": {
@@ -204,6 +524,113 @@
           "projects"
         ],
         "title": "ProjectsList",
+        "type": "object"
+      },
+      "SourceDetail": {
+        "description": "Métadonnées complètes d'une source + le texte de ses chunks.",
+        "properties": {
+          "chunk_count": {
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkOut"
+            },
+            "title": "Chunks",
+            "type": "array"
+          },
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "ingested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingested By"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "source",
+          "title",
+          "scope",
+          "chunk_count",
+          "content_hash",
+          "chunks"
+        ],
+        "title": "SourceDetail",
+        "type": "object"
+      },
+      "SourceEditIn": {
+        "description": "Édition d'une source : nouveau titre et/ou nouvelle portée (déplacement).",
+        "properties": {
+          "scope": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "SourceEditIn",
         "type": "object"
       },
       "SourceOut": {
@@ -244,6 +671,107 @@
           "sources"
         ],
         "title": "SourcesList",
+        "type": "object"
+      },
+      "UserEnabledIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "UserEnabledIn",
+        "type": "object"
+      },
+      "UserInviteIn": {
+        "properties": {
+          "email": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "email"
+        ],
+        "title": "UserInviteIn",
+        "type": "object"
+      },
+      "UserOut": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "email",
+          "enabled"
+        ],
+        "title": "UserOut",
+        "type": "object"
+      },
+      "UserRoleIn": {
+        "properties": {
+          "role": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "UserRoleIn",
+        "type": "object"
+      },
+      "UsersList": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserOut"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "title": "UsersList",
         "type": "object"
       },
       "ValidationError": {
@@ -445,7 +973,7 @@
     },
     "/api/v1/knowledge/sources": {
       "delete": {
-        "description": "Supprime une source et ses chunks vectoriels.",
+        "description": "Supprime une source de l'organisation et ses chunks vectoriels.",
         "operationId": "delete_source_api_v1_knowledge_sources_delete",
         "parameters": [
           {
@@ -479,7 +1007,7 @@
         ]
       },
       "get": {
-        "description": "Liste les sources déjà ingérées (les plus récentes d'abord).",
+        "description": "Liste les sources de l'organisation (les plus récentes d'abord).",
         "operationId": "list_sources_api_v1_knowledge_sources_get",
         "responses": {
           "200": {
@@ -496,6 +1024,620 @@
         "summary": "List Sources",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/api/v1/management/audit": {
+      "get": {
+        "description": "Journal d'audit append-only (les évènements les plus récents d'abord).",
+        "operationId": "list_audit_api_v1_management_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/grants": {
+      "post": {
+        "description": "Rattache un utilisateur (sub Keycloak) à une organisation avec un rôle.",
+        "operationId": "grant_access_api_v1_management_grants_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Access",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/ingest": {
+      "post": {
+        "description": "Ingère des documents (`.md`, `.txt`, `.pdf`) dans le scope demandé.\n\n`scope` = `\"global\"` (KB entreprise, lue par tous) ou le slug d'une team.\nIdempotent par nom de fichier (contenu identique ignoré, modifié remplacé).",
+        "operationId": "ingest_api_v1_management_knowledge_ingest_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ingest_api_v1_management_knowledge_ingest_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/sources": {
+      "delete": {
+        "description": "Supprime une source d'un scope et ses chunks vectoriels.",
+        "operationId": "delete_source_api_v1_management_knowledge_sources_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Source",
+        "tags": [
+          "management"
+        ]
+      },
+      "get": {
+        "description": "Liste les sources. Sans `scope` → **toutes les portées** (vue admin) ;\navec `scope` → la KB entreprise ou une team précise.",
+        "operationId": "list_sources_api_v1_management_knowledge_sources_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedSourcesList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sources",
+        "tags": [
+          "management"
+        ]
+      },
+      "patch": {
+        "description": "Édite une source : renomme le titre et/ou **déplace** sa portée.\n\nLes deux sont optionnels mais au moins un est requis. Le déplacement réindexe\nles chunks dans la portée cible (409 si une source de même nom y existe déjà).",
+        "operationId": "edit_source_api_v1_management_knowledge_sources_patch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Source",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/sources/detail": {
+      "get": {
+        "description": "Métadonnées d'une source + le texte de ses chunks indexés.",
+        "operationId": "source_detail_api_v1_management_knowledge_sources_detail_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Detail",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/orgs": {
+      "get": {
+        "description": "Liste les organisations (les plus récentes d'abord).",
+        "operationId": "list_orgs_api_v1_management_orgs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgsList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Orgs",
+        "tags": [
+          "management"
+        ]
+      },
+      "post": {
+        "description": "Crée une organisation (cloisonnement multi-tenant).",
+        "operationId": "create_org_api_v1_management_orgs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Org",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/orgs/{slug}/grants": {
+      "get": {
+        "description": "Rattachements (utilisateurs → rôle) d'une organisation.",
+        "operationId": "list_grants_api_v1_management_orgs__slug__grants_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantsList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Grants",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/users": {
+      "get": {
+        "description": "Liste les utilisateurs du realm corp (via l'Admin API Keycloak).",
+        "operationId": "list_users_api_v1_management_users_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "max",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Max",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "management"
+        ]
+      },
+      "post": {
+        "description": "Crée (invite) un utilisateur corp.",
+        "operationId": "invite_user_api_v1_management_users_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserInviteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite User",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/users/{user_id}": {
+      "patch": {
+        "description": "Active ou désactive un utilisateur corp.",
+        "operationId": "set_user_enabled_api_v1_management_users__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserEnabledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set User Enabled",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/users/{user_id}/roles": {
+      "post": {
+        "description": "Attribue un rôle realm à un utilisateur corp (ex. `copilot-user`).",
+        "operationId": "assign_user_role_api_v1_management_users__user_id__roles_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign User Role",
+        "tags": [
+          "management"
         ]
       }
     },
@@ -545,7 +1687,7 @@
     },
     "/api/v1/memory/projects": {
       "get": {
-        "description": "Projets ayant des décisions enregistrées (les plus récents d'abord).",
+        "description": "Projets de l'organisation ayant des décisions (les plus récents d'abord).",
         "operationId": "list_projects_api_v1_memory_projects_get",
         "responses": {
           "200": {

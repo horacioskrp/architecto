@@ -8,10 +8,10 @@ class FakeStore:
         self.records: dict[str, SourceRecord] = {}
         self.cleared = False
 
-    def get(self, source):
+    def get(self, source, *, org_id):
         return self.records.get(source)
 
-    def save(self, source, title, content_hash, chunk_count) -> None:
+    def save(self, source, title, content_hash, chunk_count, *, org_id, ingested_by=None) -> None:
         self.records[source] = SourceRecord(source, content_hash, chunk_count)
 
     def clear(self) -> None:
@@ -103,7 +103,7 @@ def test_ingest_documents_source_modifiee_remplace_les_chunks():
 
     ingestor.ingest_documents([load_bytes("a.md", _long("# A\n\ncourt"))])
 
-    assert index.deleted_ids == [chunk_id("a.md", i) for i in range(old_count)]
+    assert index.deleted_ids == [chunk_id("a.md", i, org_id="default") for i in range(old_count)]
     assert store.records["a.md"].chunk_count == 1
 
 

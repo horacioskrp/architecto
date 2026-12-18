@@ -1,0 +1,149 @@
+// Client HTTP de l'API management. Attache le Bearer (jeton manager) quand
+// l'auth est active ; sinon aucune en-tête (repli dev-admin du backend).
+import { getAccessToken } from "@/auth/service";
+import { config } from "@/config";
+
+import type {
+  AuditEvent,
+  Grant,
+  IngestResult,
+  KnowledgeSource,
+  KnowledgeSourceDetail,
+  Org,
+  User,
+} from "./types";
+
+const BASE = `${config.apiBaseUrl}/api/v1/management`;
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: { ...(init.headers ?? {}), ...(await authHeaders()) },
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, messageForStatus(res.status));
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+function messageForStatus(status: number): string {
+  if (status === 401) return "Session expirée ou non autorisée.";
+  if (status === 403) return "Accès refusé (rôle manager requis).";
+  if (status === 409) return "Existe déjà.";
+  if (status === 404) return "Introuvable.";
+  if (status === 503) return "Annuaire d'identité indisponible.";
+  if (status === 502) return "Erreur de l'annuaire d'identité.";
+  return `Erreur (${status}).`;
+}
+
+function jsonBody(data: unknown, method = "POST"): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) };
+}
+
+// --- Organisations ----------------------------------------------------------
+
+export async function listOrgs(): Promise<Org[]> {
+  const data = await request<{ organizations: Org[] }>("/orgs");
+  return data.organizations;
+}
+
+export function createOrg(slug: string, name: string, description?: string | null): Promise<Org> {
+  return request<Org>("/orgs", jsonBody({ slug, name, description: description || null }));
+}
+
+// --- Rattachements (grants) -------------------------------------------------
+
+export async function listGrants(orgSlug: string): Promise<Grant[]> {
+  const data = await request<{ grants: Grant[] }>(`/orgs/${encodeURIComponent(orgSlug)}/grants`);
+  return data.grants;
+}
+
+export function grantAccess(orgSlug: string, subjectSub: string, role: string): Promise<Grant> {
+  return request<Grant>("/grants", jsonBody({ org_slug: orgSlug, subject_sub: subjectSub, role }));
+}
+
+// --- Utilisateurs (annuaire Keycloak) ---------------------------------------
+
+export async function listUsers(): Promise<User[]> {
+  const data = await request<{ users: User[] }>("/users");
+  return data.users;
+}
+
+export function inviteUser(username: string, email: string): Promise<User> {
+  return request<User>("/users", jsonBody({ username, email }));
+}
+
+export function setUserEnabled(userId: string, enabled: boolean): Promise<void> {
+  return request<void>(`/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function assignRole(userId: string, role: string): Promise<void> {
+  return request<void>(`/users/${encodeURIComponent(userId)}/roles`, jsonBody({ role }));
+}
+
+// --- Audit ------------------------------------------------------------------
+
+export async function listAudit(limit = 100): Promise<AuditEvent[]> {
+  const data = await request<{ events: AuditEvent[] }>(`/audit?limit=${limit}`);
+  return data.events;
+}
+
+// --- Base de connaissances (ingestion admin) --------------------------------
+
+export async function listKnowledgeSources(): Promise<KnowledgeSource[]> {
+  // Sans scope → toutes les portées (vue admin).
+  const data = await request<{ sources: KnowledgeSource[] }>("/knowledge/sources");
+  return data.sources;
+}
+
+export function getKnowledgeSourceDetail(scope: string, source: string): Promise<KnowledgeSourceDetail> {
+  return request<KnowledgeSourceDetail>(
+    `/knowledge/sources/detail?scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(source)}`,
+  );
+}
+
+export function ingestKnowledge(scope: string, files: File[]): Promise<IngestResult> {
+  const body = new FormData();
+  body.append("scope", scope);
+  for (const file of files) body.append("files", file);
+  // Pas de Content-Type manuel : le navigateur pose le boundary multipart.
+  return request<IngestResult>("/knowledge/ingest", { method: "POST", body });
+}
+
+export function editKnowledgeSource(
+  scope: string,
+  source: string,
+  changes: { title?: string; scope?: string },
+): Promise<void> {
+  return request<void>(
+    `/knowledge/sources?scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(source)}`,
+    jsonBody(changes, "PATCH"),
+  );
+}
+
+export function deleteKnowledgeSource(scope: string, source: string): Promise<void> {
+  return request<void>(
+    `/knowledge/sources?scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(source)}`,
+    { method: "DELETE" },
+  );
+}

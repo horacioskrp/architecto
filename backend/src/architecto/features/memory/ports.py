@@ -26,12 +26,13 @@ class ProjectSummary:
 
 
 class DecisionStore(Protocol):
-    """Persistance des décisions (source de vérité SQL)."""
+    """Persistance des décisions (source de vérité SQL), cloisonnée par `org_id`."""
 
     def add(
         self,
         project: str,
         *,
+        org_id: str,
         title: str,
         context: str,
         decision: str,
@@ -39,16 +40,16 @@ class DecisionStore(Protocol):
         status: str,
     ) -> str: ...
 
-    def list_by_project(self, project: str) -> list[StoredDecision]: ...
+    def list_by_project(self, project: str, *, org_id: str) -> list[StoredDecision]: ...
 
     def clear(self) -> None: ...
 
 
 class DecisionIndex(Protocol):
-    """Index vectoriel des décisions (recherche sémantique)."""
+    """Index vectoriel des décisions (recherche sémantique), cloisonné par `org_id`."""
 
-    def add(self, decision_id: str, project: str, text: str) -> None: ...
+    def add(self, decision_id: str, project: str, text: str, *, org_id: str) -> None: ...
 
-    def search(self, project: str, query: str, k: int) -> list[str]: ...
+    def search(self, project: str, query: str, k: int, *, org_id: str) -> list[str]: ...
 
     def clear(self) -> None: ...

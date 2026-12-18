@@ -71,6 +71,60 @@ uv run python scripts/ingest.py <fichier|dossier> [--reset] [--chunk-size N] [--
 
 Sortie récapitulative : fichiers traités / ignorés, chunks créés, durée.
 
+## Ingestion admin (console Manager)
+
+En plus de l'ingestion CLI et de l'endpoint corp (`/knowledge/ingest`, scope =
+l'org de l'utilisateur), un **administrateur de plateforme** alimente la base pour
+le compte des employés via `/management/knowledge/*` (rôles `require_manager`).
+
+**Modèle de scopes** (`org_id` = clé de cloisonnement pgvector) :
+
+| Scope demandé | `org_id` effectif | Qui le lit |
+|---------------|-------------------|------------|
+| `global` | `GLOBAL_SCOPE` (`__all__`) | **tous** les utilisateurs corp |
+| `<slug-team>` | le slug (team existante, sinon 404) | les employés dont l'org = ce slug |
+
+À la **lecture** (`search_knowledge_base`), un employé interroge
+`{"org_id": {"$in": [son_org, GLOBAL_SCOPE, ...ses teams]}}` : son organisation,
+la KB entreprise partagée **et toutes ses teams** (un employé peut appartenir à
+plusieurs teams). Le préfixe `__` de `GLOBAL_SCOPE` est réservé (incompatible
+avec un slug) → aucune collision possible.
+
+**Scopes de lecture multi-team** : le serveur compose la liste côté `chat` —
+`identity.knowledge_read_scopes(user, resolver)` = `[org_scope, GLOBAL_SCOPE,
+*teams]` dédupliqué, où les teams viennent du port `MembershipResolver`
+(`SqlMembershipResolver` sur `access_grants`, injecté au composition root). La
+liste voyage dans `config.configurable["knowledge_scopes"]` (comme `org_id`),
+jusqu'à l'outil ; hors chemin chat (CLI, tests) l'outil retombe sur
+`[org, global]`. Les **écritures** (ingestion, mémoire) gardent le seul
+`org_scope` — seule la lecture RAG est élargie.
+
+**Endpoints** (tous `require_manager`, audit systématique) :
+
+- `POST /management/knowledge/ingest` — multipart (`files` + `scope`), réutilise
+  l'`Ingestor` corp, trace l'auteur (`Document.ingested_by = user.sub`), audit
+  `knowledge.ingest`.
+- `GET /management/knowledge/sources` — **toutes les portées** (vue admin) ; chaque
+  source porte sa `scope`, son `ingested_by` et sa date. `?scope=` filtre une portée.
+- `GET /management/knowledge/sources/detail?scope=&source=` — métadonnées + **texte
+  des chunks** indexés (via `PGVectorIndex.fetch` → `get_by_ids`).
+- `PATCH /management/knowledge/sources?scope=&source=` — édite une source :
+  nouveau **titre** et/ou **déplacement de portée**. Le déplacement réindexe les
+  chunks (nouveaux ids dérivés de la portée cible, cf. `chunk_id`) ; 409 si une
+  source de même nom existe déjà dans la portée cible. Audit `knowledge.update`.
+- `DELETE /management/knowledge/sources?scope=&source=` — purge source + chunks,
+  audit `knowledge.delete`.
+
+La console Manager (page **Connaissances**) liste toutes les portées avec un badge
+de portée, l'auteur et la date, un filtre par portée, et les actions **Afficher**
+(métadonnées seules), **Éditer** (titre + portée) et **Supprimer**. Le sélecteur
+de portée est dans le tiroir d'ingestion (avec son texte explicatif). Le compteur
+de chunks est cliquable → **modal** qui parcourt les chunks un par un
+(Précédent/Suivant + flèches clavier).
+
+> **Livré** : la lecture multi-team (union des slugs via `AccessGrant`) est en
+> place — voir « Scopes de lecture multi-team » ci-dessus.
+
 ## Tests (sans base de données)
 
 - **chunking** : texte → chunks + métadonnées attendues (pur).

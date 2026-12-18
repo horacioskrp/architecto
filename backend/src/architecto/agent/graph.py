@@ -8,6 +8,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from architecto.agent.nodes import agent_node, clarify_node, route_after_triage, triage_node
 from architecto.agent.state import AgentState
 from architecto.agent.tools import TOOLS
+from architecto.features.identity import DEFAULT_ORG
 
 
 def build_graph_with(checkpointer):
@@ -59,8 +60,19 @@ def get_graph():
     return _active_graph if _active_graph is not None else build_graph()
 
 
-def _configize(thread_id: str, project: str) -> dict:
-    return {"configurable": {"thread_id": thread_id, "project": project}}
+def _configize(
+    thread_id: str, project: str, org_id: str, knowledge_scopes: list[str] | None = None
+) -> dict:
+    return {
+        "configurable": {
+            "thread_id": thread_id,
+            "project": project,
+            "org_id": org_id,
+            # Scopes de lecture RAG (org + global + teams), composés serveur. None
+            # hors chemin chat (CLI, tests) → l'outil retombe sur [org, global].
+            "knowledge_scopes": knowledge_scopes,
+        }
+    }
 
 
 def _text(content: object) -> str:
@@ -78,21 +90,34 @@ def _text(content: object) -> str:
     return str(content)
 
 
-async def run_agent(message: str, thread_id: str = "default", project: str = "") -> str:
+async def run_agent(
+    message: str,
+    thread_id: str = "default",
+    project: str = "",
+    org_id: str = DEFAULT_ORG,
+    knowledge_scopes: list[str] | None = None,
+) -> str:
     """Exécute un tour de conversation et renvoie la réponse texte de l'agent.
 
-    `project` (optionnel) scope la mémoire long terme (save/recall_decisions).
+    `project` (optionnel) scope la mémoire long terme (save/recall_decisions) ;
+    `org_id` cloisonne cette mémoire par organisation (injecté serveur).
+    `knowledge_scopes` (optionnel) élargit la **lecture** RAG (org + global +
+    teams de l'utilisateur) ; None → l'outil retombe sur [org, global].
     """
     app = get_graph()
     result = await app.ainvoke(
         {"messages": [HumanMessage(content=message)], "context": ""},
-        config=_configize(thread_id, project),
+        config=_configize(thread_id, project, org_id, knowledge_scopes),
     )
     return result["messages"][-1].content
 
 
 async def stream_agent(
-    message: str, thread_id: str = "default", project: str = ""
+    message: str,
+    thread_id: str = "default",
+    project: str = "",
+    org_id: str = DEFAULT_ORG,
+    knowledge_scopes: list[str] | None = None,
 ) -> AsyncIterator[dict]:
     """Diffuse la réponse de l'agent en flux d'évènements structurés.
 
@@ -106,7 +131,7 @@ async def stream_agent(
     ou tour purement outillé — on émet le contenu final en une fois.
     """
     app = get_graph()
-    config = _configize(thread_id, project)
+    config = _configize(thread_id, project, org_id, knowledge_scopes)
     inputs = {"messages": [HumanMessage(content=message)], "context": ""}
 
     streamed = False

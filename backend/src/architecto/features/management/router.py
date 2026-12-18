@@ -1,0 +1,199 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from architecto.features.identity import CurrentUser, require_manager
+from architecto.features.management.keycloak_admin import UserDirectoryError
+from architecto.features.management.schemas import (
+    AuditList,
+    AuditOut,
+    GrantIn,
+    GrantOut,
+    GrantsList,
+    OrgIn,
+    OrgOut,
+    OrgsList,
+    UserEnabledIn,
+    UserInviteIn,
+    UserOut,
+    UserRoleIn,
+    UsersList,
+)
+from architecto.features.management.service import (
+    DirectoryUnavailableError,
+    ManagementService,
+    OrganizationExistsError,
+    OrganizationNotFoundError,
+    get_management_service,
+)
+
+
+def _directory_error(exc: Exception) -> HTTPException:
+    """Traduit un échec d'annuaire en HTTP (détail confiné au serveur)."""
+    if isinstance(exc, DirectoryUnavailableError):
+        return HTTPException(status_code=503, detail="Annuaire indisponible")
+    return HTTPException(status_code=502, detail="Erreur de l'annuaire d'identité")
+
+# Rôles autorisés : gestion (users/orgs) vs lecture du journal d'audit.
+MANAGE_ROLES = ("user-manager", "platform-admin")
+AUDIT_ROLES = ("auditor", "platform-admin")
+
+router = APIRouter(prefix="/management", tags=["management"])
+
+
+@router.get("/orgs", response_model=OrgsList)
+async def list_orgs(
+    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> OrgsList:
+    """Liste les organisations (les plus récentes d'abord)."""
+    return OrgsList(
+        organizations=[
+            OrgOut(id=o.id, slug=o.slug, name=o.name, description=o.description)
+            for o in service.list_orgs()
+        ]
+    )
+
+
+@router.post("/orgs", response_model=OrgOut, status_code=201)
+async def create_org(
+    payload: OrgIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> OrgOut:
+    """Crée une organisation (cloisonnement multi-tenant)."""
+    try:
+        org = service.create_org(
+            actor_sub=user.sub,
+            slug=payload.slug,
+            name=payload.name,
+            description=payload.description,
+        )
+    except OrganizationExistsError as exc:
+        raise HTTPException(status_code=409, detail="Organisation déjà existante") from exc
+    return OrgOut(id=org.id, slug=org.slug, name=org.name, description=org.description)
+
+
+@router.get("/orgs/{slug}/grants", response_model=GrantsList)
+async def list_grants(
+    slug: str,
+    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> GrantsList:
+    """Rattachements (utilisateurs → rôle) d'une organisation."""
+    grants = service.list_grants(slug)
+    return GrantsList(
+        grants=[
+            GrantOut(id=g.id, org_slug=g.org_slug, subject_sub=g.subject_sub, role=g.role)
+            for g in grants
+        ]
+    )
+
+
+@router.post("/grants", response_model=GrantOut, status_code=201)
+async def grant_access(
+    payload: GrantIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> GrantOut:
+    """Rattache un utilisateur (sub Keycloak) à une organisation avec un rôle."""
+    try:
+        grant = service.grant_access(
+            actor_sub=user.sub,
+            org_slug=payload.org_slug,
+            subject_sub=payload.subject_sub,
+            role=payload.role,
+        )
+    except OrganizationNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Organisation inconnue") from exc
+    return GrantOut(
+        id=grant.id, org_slug=grant.org_slug, subject_sub=grant.subject_sub, role=grant.role
+    )
+
+
+@router.get("/users", response_model=UsersList)
+async def list_users(
+    max_results: int = Query(default=100, ge=1, le=500, alias="max"),
+    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> UsersList:
+    """Liste les utilisateurs du realm corp (via l'Admin API Keycloak)."""
+    try:
+        users = await service.list_users(max_results)
+    except (DirectoryUnavailableError, UserDirectoryError) as exc:
+        raise _directory_error(exc) from exc
+    return UsersList(
+        users=[
+            UserOut(id=u.id, username=u.username, email=u.email, enabled=u.enabled)
+            for u in users
+        ]
+    )
+
+
+@router.post("/users", response_model=UserOut, status_code=201)
+async def invite_user(
+    payload: UserInviteIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> UserOut:
+    """Crée (invite) un utilisateur corp."""
+    try:
+        created = await service.invite_user(
+            actor_sub=user.sub, username=payload.username, email=payload.email
+        )
+    except (DirectoryUnavailableError, UserDirectoryError) as exc:
+        raise _directory_error(exc) from exc
+    return UserOut(
+        id=created.id, username=created.username, email=created.email, enabled=created.enabled
+    )
+
+
+@router.patch("/users/{user_id}", status_code=204)
+async def set_user_enabled(
+    user_id: str,
+    payload: UserEnabledIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Active ou désactive un utilisateur corp."""
+    try:
+        await service.set_user_enabled(
+            actor_sub=user.sub, user_id=user_id, enabled=payload.enabled
+        )
+    except (DirectoryUnavailableError, UserDirectoryError) as exc:
+        raise _directory_error(exc) from exc
+
+
+@router.post("/users/{user_id}/roles", status_code=204)
+async def assign_user_role(
+    user_id: str,
+    payload: UserRoleIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Attribue un rôle realm à un utilisateur corp (ex. `copilot-user`)."""
+    try:
+        await service.assign_role(actor_sub=user.sub, user_id=user_id, role=payload.role)
+    except (DirectoryUnavailableError, UserDirectoryError) as exc:
+        raise _directory_error(exc) from exc
+
+
+@router.get("/audit", response_model=AuditList)
+async def list_audit(
+    limit: int = Query(default=100, ge=1, le=500),
+    _user: CurrentUser = Depends(require_manager(*AUDIT_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> AuditList:
+    """Journal d'audit append-only (les évènements les plus récents d'abord)."""
+    return AuditList(
+        events=[
+            AuditOut(
+                id=e.id,
+                actor_sub=e.actor_sub,
+                action=e.action,
+                target=e.target,
+                realm=e.realm,
+                detail=e.detail,
+                created_at=e.created_at,
+            )
+            for e in service.list_audit(limit)
+        ]
+    )

@@ -11,6 +11,7 @@ from architecto_sdk._common import (
     DEFAULT_BASE_URL,
     DEFAULT_MAX_RETRIES,
     DEFAULT_TIMEOUT,
+    _build_headers,
     raise_for_status,
 )
 from architecto_sdk.errors import ArchitectoConnectionError
@@ -42,13 +43,14 @@ class ArchitectoClient:
         timeout: float = DEFAULT_TIMEOUT,
         max_retries: int = DEFAULT_MAX_RETRIES,
         headers: Mapping[str, str] | None = None,
+        token: str | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._api_prefix = api_prefix.rstrip("/")
         self._client = httpx.Client(
             base_url=base_url.rstrip("/"),
             timeout=timeout,
-            headers=dict(headers or {}),
+            headers=_build_headers(headers, token),
             transport=transport or httpx.HTTPTransport(retries=max_retries),
         )
 

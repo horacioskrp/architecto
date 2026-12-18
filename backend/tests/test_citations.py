@@ -31,8 +31,10 @@ def test_format_results_metadonnees_manquantes():
 class _FakeStore:
     def __init__(self, docs):
         self._docs = docs
+        self.last_filter = None
 
-    def similarity_search(self, query, k=4):
+    def similarity_search(self, query, k=4, filter=None):
+        self.last_filter = filter
         return self._docs[:k]
 
 
@@ -49,3 +51,45 @@ def test_search_sans_resultat(monkeypatch):
     monkeypatch.setattr(tools, "get_vectorstore", lambda: _FakeStore([]))
     result = search_knowledge_base.invoke({"query": "rien"})
     assert result == "Aucun document pertinent trouvé."
+
+
+def test_search_cloisonne_par_org_et_inclut_le_scope_global(monkeypatch):
+    store = _FakeStore([_Doc("Extrait", {"title": "Doc", "source": "/x.md"})])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke(
+        {"query": "q"}, config={"configurable": {"org_id": "org-42"}}
+    )
+    # L'org de l'utilisateur ET la KB entreprise partagée.
+    assert store.last_filter == {"org_id": {"$in": ["org-42", "__all__"]}}
+
+
+def test_search_org_defaut_si_config_absente(monkeypatch):
+    store = _FakeStore([])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke({"query": "q"})
+    assert store.last_filter == {"org_id": {"$in": ["default", "__all__"]}}
+
+
+def test_search_scope_global_non_duplique(monkeypatch):
+    store = _FakeStore([])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke(
+        {"query": "q"}, config={"configurable": {"org_id": "__all__"}}
+    )
+    assert store.last_filter == {"org_id": {"$in": ["__all__"]}}
+
+
+def test_search_utilise_knowledge_scopes_multi_team(monkeypatch):
+    """Si le serveur injecte `knowledge_scopes` (org + global + teams), on les
+    utilise tels quels (chemin chat multi-team)."""
+    store = _FakeStore([])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke(
+        {"query": "q"},
+        config={"configurable": {"org_id": "org-x", "knowledge_scopes": ["org-x", "__all__", "team-a", "team-b"]}},
+    )
+    assert store.last_filter == {"org_id": {"$in": ["org-x", "__all__", "team-a", "team-b"]}}

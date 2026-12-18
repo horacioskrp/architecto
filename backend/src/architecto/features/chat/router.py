@@ -7,19 +7,37 @@ from fastapi.responses import StreamingResponse
 
 from architecto.features.chat.ports import ChatAgent, get_chat_agent
 from architecto.features.chat.schemas import ChatRequest, ChatResponse
+from architecto.features.identity import (
+    CurrentUser,
+    MembershipResolver,
+    get_membership_resolver,
+    knowledge_read_scopes,
+    require_corp_user,
+)
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/chat", tags=["chat"])
+# Mur d'authentification : toutes les routes du chat exigent un utilisateur corp
+# (sans effet tant que AUTH_ENABLED=false — repli utilisateur de dev).
+router = APIRouter(
+    prefix="/chat",
+    tags=["chat"],
+    dependencies=[Depends(require_corp_user)],
+)
 
 
 @router.post("", response_model=ChatResponse)
 async def chat(
     payload: ChatRequest,
     agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
+    user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
+    resolver: MembershipResolver = Depends(get_membership_resolver),  # noqa: B008
 ) -> ChatResponse:
     """Point d'entrée de conversation avec l'agent Architecto (réponse complète)."""
-    answer = await agent.run(payload.message, payload.thread_id, payload.project)
+    scopes = knowledge_read_scopes(user, resolver)
+    answer = await agent.run(
+        payload.message, payload.thread_id, payload.project, user.org_scope, scopes
+    )
     return ChatResponse(thread_id=payload.thread_id, answer=answer)
 
 
@@ -32,6 +50,8 @@ def _sse(event: dict) -> str:
 async def chat_stream(
     payload: ChatRequest,
     agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
+    user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
+    resolver: MembershipResolver = Depends(get_membership_resolver),  # noqa: B008
 ) -> StreamingResponse:
     """Diffuse la réponse de l'agent (Server-Sent Events).
 
@@ -40,10 +60,12 @@ async def chat_stream(
     ou `{type:"error", message}` en cas d'échec.
     """
 
+    scopes = knowledge_read_scopes(user, resolver)
+
     async def event_source() -> AsyncIterator[str]:
         try:
             async for event in agent.stream(
-                payload.message, payload.thread_id, payload.project
+                payload.message, payload.thread_id, payload.project, user.org_scope, scopes
             ):
                 yield _sse(event)
             yield _sse({"type": "done", "thread_id": payload.thread_id})

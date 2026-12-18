@@ -110,6 +110,39 @@ Per-IP sliding window, in process memory (defense in depth; `/health` is exempt)
 | `RATELIMIT_REQUESTS` | `120` | Requests allowed per window and per client |
 | `RATELIMIT_WINDOW_SECONDS` | `60` | Window duration (s) |
 
+### `AUTH_` — OIDC / Keycloak authentication
+
+Two isolated realms (`corp` = enterprise users, `manager` = administrators). Disabled
+by default (opt-in): in dev/tests the API stays reachable without a token. The
+issuer/JWKS URLs are **derived** from the base URL and realms. See the design:
+[`design/enterprise-auth.md`](design/enterprise-auth.md) and [`infra/keycloak`](../../infra/keycloak/README.md).
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `AUTH_ENABLED` | `false` | Enable JWT validation (opt-in) |
+| `AUTH_KEYCLOAK_BASE_URL` | `http://localhost:8080` | Keycloak base (internal: `http://keycloak:8080`) |
+| `AUTH_CORP_REALM` | `architecto-corp` | Enterprise users realm |
+| `AUTH_MANAGER_REALM` | `architecto-manager` | Platform administrators realm |
+| `AUTH_API_AUDIENCE` | `architecto-api` | Expected token audience |
+| `AUTH_ADMIN_SA_CLIENT_ID` | `architecto-admin-sa` | Service-account client (corp Admin API) |
+| `AUTH_ADMIN_SA_CLIENT_SECRET` | `""` | Service-account secret (never commit in prod) |
+
+### Electron client — OIDC/PKCE login
+
+The desktop client opens the system browser (Authorization Code + PKCE, public
+client `architecto-desktop`, loopback redirect `http://127.0.0.1:<port>/callback`).
+The flow and tokens live in the *main process*; the renderer only receives an
+access token (Bearer). Disabled by default (no login gate, no Bearer). Variables
+read by the *main process* (`ARCHITECTO_` prefix):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ARCHITECTO_AUTH_ENABLED` | `false` | Enables the login gate + Bearer (opt-in) |
+| `ARCHITECTO_KEYCLOAK_URL` | `http://localhost:8080` | Keycloak base |
+| `ARCHITECTO_CORP_REALM` | `architecto-corp` | Enterprise users realm |
+| `ARCHITECTO_DESKTOP_CLIENT_ID` | `architecto-desktop` | Public PKCE client |
+| `ARCHITECTO_AUTH_SCOPE` | `openid profile email` | Requested scopes |
+
 ## Overriding the `.env` file
 
 The `ENV_FILE` variable points to a different file:

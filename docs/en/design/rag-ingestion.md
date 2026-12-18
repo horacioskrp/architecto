@@ -71,6 +71,59 @@ uv run python scripts/ingest.py <file|dir> [--reset] [--chunk-size N] [--chunk-o
 
 Summary output: files processed / skipped, chunks created, duration.
 
+## Admin ingestion (Manager console)
+
+Beyond CLI ingestion and the corp endpoint (`/knowledge/ingest`, scope = the
+user's own org), a **platform admin** feeds the knowledge base on behalf of
+employees via `/management/knowledge/*` (`require_manager` roles).
+
+**Scope model** (`org_id` = pgvector partition key):
+
+| Requested scope | Effective `org_id` | Who reads it |
+|-----------------|--------------------|--------------|
+| `global` | `GLOBAL_SCOPE` (`__all__`) | **all** corp users |
+| `<team-slug>` | the slug (existing team, else 404) | employees whose org = that slug |
+
+On **read** (`search_knowledge_base`), an employee queries
+`{"org_id": {"$in": [their_org, GLOBAL_SCOPE, ...their teams]}}`: their
+organization, the shared company KB **and all their teams** (an employee may
+belong to several teams). `GLOBAL_SCOPE`'s `__` prefix is reserved (cannot collide
+with a slug) → no collision possible.
+
+**Multi-team read scopes**: the server composes the list in `chat` —
+`identity.knowledge_read_scopes(user, resolver)` = `[org_scope, GLOBAL_SCOPE,
+*teams]` deduplicated, where teams come from the `MembershipResolver` port
+(`SqlMembershipResolver` over `access_grants`, injected at the composition root).
+The list travels in `config.configurable["knowledge_scopes"]` (like `org_id`),
+down to the tool; off the chat path (CLI, tests) the tool falls back to
+`[org, global]`. **Writes** (ingestion, memory) keep the single `org_scope` — only
+RAG read is widened.
+
+**Endpoints** (all `require_manager`, always audited):
+
+- `POST /management/knowledge/ingest` — multipart (`files` + `scope`), reuses the
+  corp `Ingestor`, records the author (`Document.ingested_by = user.sub`), audit
+  `knowledge.ingest`.
+- `GET /management/knowledge/sources` — **all scopes** (admin view); each source
+  carries its `scope`, `ingested_by` and date. `?scope=` filters one scope.
+- `GET /management/knowledge/sources/detail?scope=&source=` — metadata + indexed
+  **chunk text** (via `PGVectorIndex.fetch` → `get_by_ids`).
+- `PATCH /management/knowledge/sources?scope=&source=` — edit a source: new
+  **title** and/or **move scope**. A move re-indexes the chunks (new ids derived
+  from the target scope, see `chunk_id`); 409 if a same-named source already
+  exists in the target scope. Audit `knowledge.update`.
+- `DELETE /management/knowledge/sources?scope=&source=` — purge source + chunks,
+  audit `knowledge.delete`.
+
+The Manager console (**Knowledge** page) lists all scopes with a scope badge, the
+author and the date, a scope filter, and the **View** (metadata only), **Edit**
+(title + scope) and **Delete** actions. The scope selector lives in the ingestion
+drawer (with its explanatory text). The chunk count is clickable → a **modal**
+that steps through the chunks one at a time (Previous/Next + arrow keys).
+
+> **Shipped**: multi-team read (union of slugs via `AccessGrant`) is in place —
+> see "Multi-team read scopes" above.
+
 ## Tests (no database)
 
 - **chunking**: text → chunks + expected metadata (pure).

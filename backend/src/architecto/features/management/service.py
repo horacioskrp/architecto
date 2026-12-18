@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+from architecto.features.identity import GLOBAL_SCOPE
+from architecto.features.management.ports import (
+    AuditRecord,
+    AuditStore,
+    GrantRecord,
+    GrantStore,
+    OrgRecord,
+    OrgStore,
+    UserDirectory,
+    UserRecord,
+)
+
+
+class OrganizationNotFoundError(Exception):
+    """L'organisation visée (slug) n'existe pas."""
+
+
+class OrganizationExistsError(Exception):
+    """Une organisation porte déjà ce slug."""
+
+
+class DirectoryUnavailableError(Exception):
+    """Aucun annuaire d'utilisateurs n'est configuré (Keycloak requis)."""
+
+
+class ManagementService:
+    """Orchestration des opérations de gestion, avec **audit systématique**.
+
+    Chaque mutation (création d'org, octroi d'accès) écrit un évènement d'audit
+    append-only : on ne peut pas administrer sans laisser de trace.
+    """
+
+    def __init__(
+        self,
+        orgs: OrgStore,
+        grants: GrantStore,
+        audit: AuditStore,
+        directory: UserDirectory | None = None,
+    ) -> None:
+        self._orgs = orgs
+        self._grants = grants
+        self._audit = audit
+        self._directory = directory
+
+    def _require_directory(self) -> UserDirectory:
+        if self._directory is None:
+            raise DirectoryUnavailableError
+        return self._directory
+
+    # --- organisations ----------------------------------------------------------
+
+    def create_org(
+        self, *, actor_sub: str, slug: str, name: str, description: str | None = None
+    ) -> OrgRecord:
+        if self._orgs.get_by_slug(slug) is not None:
+            raise OrganizationExistsError(slug)
+        org = self._orgs.create(slug=slug, name=name, description=description)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="org.create",
+            target=slug,
+            realm="manager",
+            detail=f"name={name}",
+        )
+        return org
+
+    def list_orgs(self) -> list[OrgRecord]:
+        return self._orgs.list_all()
+
+    # --- rattachements (grants) -------------------------------------------------
+
+    def grant_access(
+        self, *, actor_sub: str, org_slug: str, subject_sub: str, role: str
+    ) -> GrantRecord:
+        org = self._orgs.get_by_slug(org_slug)
+        if org is None:
+            raise OrganizationNotFoundError(org_slug)
+        grant = self._grants.grant(org_id=org.id, subject_sub=subject_sub, role=role)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="grant.create",
+            target=f"{org_slug}:{subject_sub}",
+            realm="manager",
+            detail=f"role={role}",
+        )
+        return grant
+
+    def list_grants(self, org_slug: str) -> list[GrantRecord]:
+        return self._grants.list_by_org(org_slug)
+
+    # --- utilisateurs (annuaire Keycloak) ---------------------------------------
+
+    async def list_users(self, max_results: int = 100) -> list[UserRecord]:
+        return await self._require_directory().list_users(max_results)
+
+    async def invite_user(self, *, actor_sub: str, username: str, email: str) -> UserRecord:
+        user = await self._require_directory().create_user(username=username, email=email)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="user.invite",
+            target=user.id,
+            realm="corp",
+            detail=f"username={username} email={email}",
+        )
+        return user
+
+    async def set_user_enabled(self, *, actor_sub: str, user_id: str, enabled: bool) -> None:
+        await self._require_directory().set_enabled(user_id, enabled)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="user.enable" if enabled else "user.disable",
+            target=user_id,
+            realm="corp",
+            detail="",
+        )
+
+    async def assign_role(self, *, actor_sub: str, user_id: str, role: str) -> None:
+        await self._require_directory().assign_realm_role(user_id, role)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="user.role",
+            target=user_id,
+            realm="corp",
+            detail=f"role={role}",
+        )
+
+    # --- base de connaissances (ingestion admin) --------------------------------
+
+    def resolve_knowledge_scope(self, scope: str) -> str:
+        """Traduit le scope demandé en `org_id` effectif pour l'ingestion.
+
+        `"global"` → scope entreprise partagé ; sinon le slug doit désigner une
+        team existante (sinon `OrganizationNotFoundError`). Empêche d'ingérer dans
+        un scope arbitraire inexistant.
+        """
+        if scope in ("global", GLOBAL_SCOPE):
+            return GLOBAL_SCOPE
+        if self._orgs.get_by_slug(scope) is None:
+            raise OrganizationNotFoundError(scope)
+        return scope
+
+    def audit_knowledge(
+        self, *, actor_sub: str, action: str, scope: str, detail: str = ""
+    ) -> None:
+        """Journalise une action d'ingestion/suppression de connaissances (corp)."""
+        self._audit.record(
+            actor_sub=actor_sub,
+            action=action,
+            target=scope,
+            realm="corp",
+            detail=detail,
+        )
+
+    # --- audit ------------------------------------------------------------------
+
+    def list_audit(self, limit: int = 100) -> list[AuditRecord]:
+        return self._audit.list_recent(limit)
+
+
+def get_management_service() -> ManagementService:
+    """Dépendance FastAPI — surchargée au composition root (`main.py`).
+
+    Lève si aucun service n'est injecté (pas de repli silencieux), comme les autres
+    ports du projet.
+    """
+    raise RuntimeError(
+        "ManagementService non injecté : définir "
+        "app.dependency_overrides[get_management_service]"
+    )
