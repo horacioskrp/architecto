@@ -115,3 +115,33 @@ class SourceEditIn(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=255)
     scope: str | None = Field(default=None, min_length=1)
+
+
+class IngestionJobOut(BaseModel):
+    """État d'une tâche d'ingestion asynchrone."""
+
+    id: int
+    scope: str  # org_id effectif
+    status: str  # pending | running | succeeded | failed
+    created_by: str | None = None
+    files: int
+    processed: int
+    skipped_unchanged: int
+    skipped_empty: int
+    chunks: int
+    rejected: list[str] = []
+    error: str | None = None
+    created_at: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+
+
+class IngestionJobsList(BaseModel):
+    jobs: list[IngestionJobOut]
+
+
+class IngestionAccepted(BaseModel):
+    """Réponse `202` : l'ingestion a été enfilée."""
+
+    job_id: int
+    status: str

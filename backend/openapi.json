@@ -336,6 +336,153 @@
         "title": "IngestResult",
         "type": "object"
       },
+      "IngestionAccepted": {
+        "description": "Réponse `202` : l'ingestion a été enfilée.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "title": "IngestionAccepted",
+        "type": "object"
+      },
+      "IngestionJobOut": {
+        "description": "État d'une tâche d'ingestion asynchrone.",
+        "properties": {
+          "chunks": {
+            "title": "Chunks",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "rejected": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "skipped_empty": {
+            "title": "Skipped Empty",
+            "type": "integer"
+          },
+          "skipped_unchanged": {
+            "title": "Skipped Unchanged",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "status",
+          "files",
+          "processed",
+          "skipped_unchanged",
+          "skipped_empty",
+          "chunks"
+        ],
+        "title": "IngestionJobOut",
+        "type": "object"
+      },
+      "IngestionJobsList": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/IngestionJobOut"
+            },
+            "title": "Jobs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "title": "IngestionJobsList",
+        "type": "object"
+      },
       "ManagedSourceOut": {
         "description": "Une source ingérée, vue admin : porte sa portée, son auteur et sa date.",
         "properties": {
@@ -1117,7 +1264,7 @@
     },
     "/api/v1/management/knowledge/ingest": {
       "post": {
-        "description": "Ingère des documents (`.md`, `.txt`, `.pdf`) dans le scope demandé.\n\n`scope` = `\"global\"` (KB entreprise, lue par tous) ou le slug d'une team.\nIdempotent par nom de fichier (contenu identique ignoré, modifié remplacé).",
+        "description": "Ingère des documents (`.md`, `.txt`, `.pdf`) dans le scope demandé.\n\n`scope` = `\"global\"` (KB entreprise, lue par tous) ou le slug d'une team.\nPar défaut (`KNOWLEDGE_ASYNC_INGEST=true`) le traitement part en **arrière-plan**\n(worker arq) : réponse `202` avec un `job_id` à suivre via `/ingest/jobs/{id}`.\nEn mode synchrone, répond `200` avec le bilan complet. Idempotent par nom de\nfichier (contenu identique ignoré, modifié remplacé).",
         "operationId": "ingest_api_v1_management_knowledge_ingest_post",
         "requestBody": {
           "content": {
@@ -1134,7 +1281,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IngestResult"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/IngestResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/IngestionAccepted"
+                    }
+                  ],
+                  "title": "Response Ingest Api V1 Management Knowledge Ingest Post"
                 }
               }
             },
@@ -1152,6 +1307,99 @@
           }
         },
         "summary": "Ingest",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/ingest/jobs": {
+      "get": {
+        "description": "Jobs d'ingestion, toutes portées (ou filtrés par `scope`).",
+        "operationId": "list_jobs_api_v1_management_knowledge_ingest_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionJobsList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Jobs",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/ingest/jobs/{job_id}": {
+      "get": {
+        "description": "État d'un job d'ingestion.",
+        "operationId": "get_job_api_v1_management_knowledge_ingest_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job",
         "tags": [
           "management"
         ]

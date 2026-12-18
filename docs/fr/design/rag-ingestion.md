@@ -125,6 +125,36 @@ de chunks est cliquable → **modal** qui parcourt les chunks un par un
 > **Livré** : la lecture multi-team (union des slugs via `AccessGrant`) est en
 > place — voir « Scopes de lecture multi-team » ci-dessus.
 
+## Ingestion asynchrone (worker arq)
+
+L'embedding (CPU-bound, fastembed) rendait `POST /ingest` bloquant. Par défaut
+(`KNOWLEDGE_ASYNC_INGEST=true`) le traitement part en **arrière-plan** :
+
+```
+POST /ingest ─stage bytes→ Postgres (ingestion_jobs + ingestion_job_files)
+     └─enqueue(job_id)→ Redis → worker arq (conteneur dédié)
+                               load → chunk → embed → pgvector → MAJ du job
+GET /ingest/jobs[/{id}] ← polling console (badge d'état)
+```
+
+- **`POST …/ingest`** valide le nombre/la taille, stage les octets, crée un job
+  `pending`, enfile `run_ingestion(job_id)`, répond **`202 {job_id}`** (audit
+  `knowledge.ingest` à l'enfilement). `org_id` est déjà résolu à la création.
+- **Worker** (`worker.py`, `arq …WorkerSettings`) : `running` → charge les
+  fichiers stagés (tout le travail lourd ici), ingère via l'`Ingestor` existant,
+  renseigne les compteurs, `succeeded|failed`, purge les octets. L'embedding
+  tourne dans un thread (`asyncio.to_thread`) pour garder le worker réactif ;
+  les jobs restés `running` (crash) sont repassés `failed` au démarrage.
+- **Statut** : `GET …/ingest/jobs` (toutes portées) + `/ingest/jobs/{id}`.
+- **Repli synchrone** (`KNOWLEDGE_ASYNC_INGEST=false`) : ingestion inline, `200`
+  avec le bilan — utilisé par les tests/CI (aucun Redis requis).
+- **Infra** : services compose `redis` + `worker` (même image backend) ; section
+  `QueueSettings` (`QUEUE_REDIS_URL`). La file (`queue.py`) ouvre le pool Redis
+  paresseusement (aucune connexion en mode synchrone).
+
+Côté Manager, l'upload n'attend plus : une section « Ingestions récentes » suit
+les jobs (polling ~2 s) et recharge les sources à la fin.
+
 ## Tests (sans base de données)
 
 - **chunking** : texte → chunks + métadonnées attendues (pur).

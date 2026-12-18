@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_management_service import FakeAuditStore, FakeGrantStore, FakeOrgStore
 
+from architecto.core.config import settings
 from architecto.features.identity import GLOBAL_SCOPE
 from architecto.features.identity.ports import get_token_verifier
 from architecto.features.management import knowledge_router as kr
@@ -50,6 +51,8 @@ def ctx(monkeypatch):
 
     ingestor = _FakeIngestor()
     monkeypatch.setattr(kr, "_make_ingestor", lambda: ingestor)
+    # Ces tests portent sur le chemin **synchrone** (ingestor factice, pas de DB).
+    monkeypatch.setattr(settings.knowledge, "async_ingest", False)
 
     app = FastAPI()
     app.include_router(kr.router)
