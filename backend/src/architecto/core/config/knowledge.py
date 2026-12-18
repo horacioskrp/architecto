@@ -13,6 +13,9 @@ class KnowledgeSettings(SectionSettings):
 
     max_upload_mb: int = 20  # taille max par fichier
     max_files: int = 20  # nombre max de fichiers par requête
+    # Ingestion en arrière-plan (worker arq) ; `false` = ingestion inline
+    # synchrone (repli + tests/CI sans Redis).
+    async_ingest: bool = True
 
     @property
     def max_upload_bytes(self) -> int:

@@ -6,6 +6,8 @@ import { config } from "@/config";
 import type {
   AuditEvent,
   Grant,
+  IngestionAccepted,
+  IngestionJob,
   IngestResult,
   KnowledgeSource,
   KnowledgeSourceDetail,
@@ -122,12 +124,21 @@ export function getKnowledgeSourceDetail(scope: string, source: string): Promise
   );
 }
 
-export function ingestKnowledge(scope: string, files: File[]): Promise<IngestResult> {
+export function ingestKnowledge(
+  scope: string,
+  files: File[],
+): Promise<IngestResult | IngestionAccepted> {
   const body = new FormData();
   body.append("scope", scope);
   for (const file of files) body.append("files", file);
   // Pas de Content-Type manuel : le navigateur pose le boundary multipart.
-  return request<IngestResult>("/knowledge/ingest", { method: "POST", body });
+  // Réponse : 202 { job_id } (async) ou 200 IngestResult (mode synchrone).
+  return request<IngestResult | IngestionAccepted>("/knowledge/ingest", { method: "POST", body });
+}
+
+export async function listIngestionJobs(): Promise<IngestionJob[]> {
+  const data = await request<{ jobs: IngestionJob[] }>("/knowledge/ingest/jobs");
+  return data.jobs;
 }
 
 export function editKnowledgeSource(

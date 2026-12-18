@@ -27,6 +27,7 @@ dependencies = [
     "python-multipart>=0.0.18",
     "sqlglot>=26",
     "pyjwt[crypto]>=2.9",
+    "arq>=0.26",
 ]
 
 [project.optional-dependencies]
