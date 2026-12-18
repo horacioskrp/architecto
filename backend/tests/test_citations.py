@@ -80,3 +80,16 @@ def test_search_scope_global_non_duplique(monkeypatch):
         {"query": "q"}, config={"configurable": {"org_id": "__all__"}}
     )
     assert store.last_filter == {"org_id": {"$in": ["__all__"]}}
+
+
+def test_search_utilise_knowledge_scopes_multi_team(monkeypatch):
+    """Si le serveur injecte `knowledge_scopes` (org + global + teams), on les
+    utilise tels quels (chemin chat multi-team)."""
+    store = _FakeStore([])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke(
+        {"query": "q"},
+        config={"configurable": {"org_id": "org-x", "knowledge_scopes": ["org-x", "__all__", "team-a", "team-b"]}},
+    )
+    assert store.last_filter == {"org_id": {"$in": ["org-x", "__all__", "team-a", "team-b"]}}

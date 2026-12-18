@@ -14,10 +14,22 @@ class ChatAgent(Protocol):
     composition (`main.py`), jamais importée ici.
     """
 
-    async def run(self, message: str, thread_id: str, project: str, org_id: str) -> str: ...
+    async def run(
+        self,
+        message: str,
+        thread_id: str,
+        project: str,
+        org_id: str,
+        knowledge_scopes: list[str],
+    ) -> str: ...
 
     def stream(
-        self, message: str, thread_id: str, project: str, org_id: str
+        self,
+        message: str,
+        thread_id: str,
+        project: str,
+        org_id: str,
+        knowledge_scopes: list[str],
     ) -> AsyncIterator[dict]: ...
 
 

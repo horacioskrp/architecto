@@ -84,10 +84,20 @@ le compte des employés via `/management/knowledge/*` (rôles `require_manager`)
 | `global` | `GLOBAL_SCOPE` (`__all__`) | **tous** les utilisateurs corp |
 | `<slug-team>` | le slug (team existante, sinon 404) | les employés dont l'org = ce slug |
 
-À la **lecture** (`search_knowledge_base`), un employé interroge toujours
-`{"org_id": {"$in": [son_org, GLOBAL_SCOPE]}}` : son organisation **plus** la KB
-entreprise partagée. Le préfixe `__` de `GLOBAL_SCOPE` est réservé (incompatible
+À la **lecture** (`search_knowledge_base`), un employé interroge
+`{"org_id": {"$in": [son_org, GLOBAL_SCOPE, ...ses teams]}}` : son organisation,
+la KB entreprise partagée **et toutes ses teams** (un employé peut appartenir à
+plusieurs teams). Le préfixe `__` de `GLOBAL_SCOPE` est réservé (incompatible
 avec un slug) → aucune collision possible.
+
+**Scopes de lecture multi-team** : le serveur compose la liste côté `chat` —
+`identity.knowledge_read_scopes(user, resolver)` = `[org_scope, GLOBAL_SCOPE,
+*teams]` dédupliqué, où les teams viennent du port `MembershipResolver`
+(`SqlMembershipResolver` sur `access_grants`, injecté au composition root). La
+liste voyage dans `config.configurable["knowledge_scopes"]` (comme `org_id`),
+jusqu'à l'outil ; hors chemin chat (CLI, tests) l'outil retombe sur
+`[org, global]`. Les **écritures** (ingestion, mémoire) gardent le seul
+`org_scope` — seule la lecture RAG est élargie.
 
 **Endpoints** (tous `require_manager`, audit systématique) :
 
@@ -97,9 +107,8 @@ avec un slug) → aucune collision possible.
 - `DELETE /management/knowledge/sources?scope=&source=` — purge source + chunks,
   audit `knowledge.delete`.
 
-> **Plus tard** : un employé rattaché à **plusieurs** teams ne lit pour l'instant
-> que son org principale (claim token) + global. La lecture multi-team (union des
-> slugs via les `AccessGrant`) est une évolution ultérieure.
+> **Livré** : la lecture multi-team (union des slugs via `AccessGrant`) est en
+> place — voir « Scopes de lecture multi-team » ci-dessus.
 
 ## Tests (sans base de données)
 

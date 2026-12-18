@@ -12,6 +12,13 @@ from architecto.main import app
 _USER = CurrentUser(sub="u", realm="corp", roles=(), email=None, org_id="org-x")
 
 
+class _FakeResolver:
+    """MembershipResolver de test : aucun rattachement de team."""
+
+    def team_slugs(self, subject_sub: str) -> list[str]:
+        return []
+
+
 def test_le_provider_chat_agent_est_une_factory_parameterless():
     """Régression : la dépendance `get_chat_agent` injectée au composition root
     doit être une factory *sans paramètres*.
@@ -67,6 +74,7 @@ async def test_stream_ne_fuit_pas_le_detail_de_l_erreur(caplog):
         ChatRequest(message="salut", thread_id="t42", project="p"),
         agent=_BoomAgent(secret),
         user=_USER,
+        resolver=_FakeResolver(),
     )
     with caplog.at_level("ERROR"):
         events = await _collect_sse(response)

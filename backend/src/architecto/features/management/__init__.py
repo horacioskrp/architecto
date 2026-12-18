@@ -1,4 +1,7 @@
-from architecto.features.management.adapters import build_default_service
+from architecto.features.management.adapters import (
+    SqlMembershipResolver,
+    build_default_service,
+)
 from architecto.features.management.keycloak_admin import (
     KeycloakUserDirectory,
     UserDirectoryError,
@@ -17,6 +20,7 @@ __all__ = [
     "ManagementService",
     "OrganizationExistsError",
     "OrganizationNotFoundError",
+    "SqlMembershipResolver",
     "UserDirectoryError",
     "build_default_service",
     "get_management_service",

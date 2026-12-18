@@ -49,6 +49,41 @@ class CurrentUser:
         return self.org_id or DEFAULT_ORG
 
 
+class MembershipResolver(Protocol):
+    """Résout les **teams** auxquelles un sujet est rattaché (via les grants).
+
+    Abstraction consommée par la feature `chat` pour composer les scopes de
+    lecture RAG. L'implémentation SQL (adossée à `AccessGrant`) vit dans
+    `features/management` et est injectée au composition root (comme les autres
+    ports), afin que `chat` ne dépende pas d'une couche concrète.
+    """
+
+    def team_slugs(self, subject_sub: str) -> list[str]: ...
+
+
+def get_membership_resolver() -> MembershipResolver:
+    """Dépendance FastAPI — surchargée au composition root (`main.py`).
+
+    Lève si aucun resolver n'est injecté (pas de repli silencieux), comme les
+    autres ports du projet.
+    """
+    raise RuntimeError(
+        "MembershipResolver non injecté : définir "
+        "app.dependency_overrides[get_membership_resolver]"
+    )
+
+
+def knowledge_read_scopes(user: CurrentUser, resolver: MembershipResolver) -> list[str]:
+    """Scopes de lecture de la base de connaissances pour `user`.
+
+    = son organisation (`org_scope`) + la **KB entreprise** partagée
+    (`GLOBAL_SCOPE`) + **toutes** ses teams (un employé peut appartenir à
+    plusieurs teams). Dédupliqué en préservant l'ordre.
+    """
+    scopes = [user.org_scope, GLOBAL_SCOPE, *resolver.team_slugs(user.sub)]
+    return list(dict.fromkeys(scopes))
+
+
 @runtime_checkable
 class TokenVerifier(Protocol):
     """Vérifie un JWT Keycloak pour un realm donné et renvoie ses claims.

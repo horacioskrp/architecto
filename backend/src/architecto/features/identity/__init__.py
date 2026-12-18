@@ -9,9 +9,12 @@ from architecto.features.identity.ports import (
     GLOBAL_SCOPE,
     CurrentUser,
     InvalidTokenError,
+    MembershipResolver,
     Realm,
     TokenVerifier,
+    get_membership_resolver,
     get_token_verifier,
+    knowledge_read_scopes,
 )
 
 __all__ = [
@@ -20,10 +23,13 @@ __all__ = [
     "CurrentUser",
     "InvalidTokenError",
     "KeycloakTokenVerifier",
+    "MembershipResolver",
     "Realm",
     "TokenVerifier",
     "get_keycloak_verifier",
+    "get_membership_resolver",
     "get_token_verifier",
+    "knowledge_read_scopes",
     "require_corp_user",
     "require_manager",
 ]
