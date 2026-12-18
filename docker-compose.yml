@@ -58,11 +58,26 @@ services:
       # console + endpoints OIDC, publiés uniquement sur la loopback de l'hôte
       - "127.0.0.1:8080:8080"
 
+  # ── Redis : broker de la file d'ingestion (arq) ─────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: architecto-redis
+    ports:
+      # publié uniquement sur la loopback de l'hôte
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   backend:
     build: ./backend
     container_name: architecto-backend
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     env_file:
       - path: ./backend/.env
@@ -71,6 +86,8 @@ services:
       # Surcharge la connexion pour le réseau docker (db:5432 en interne)
       DB_HOST: db
       DB_PORT: "5432"
+      # File d'ingestion (worker arq) joignable en interne
+      QUEUE_REDIS_URL: redis://redis:6379
       # Keycloak joignable en interne (effectif seulement si AUTH_ENABLED=true).
       # Le secret doit correspondre à celui du realm corp importé.
       AUTH_KEYCLOAK_BASE_URL: http://keycloak:8080
@@ -83,6 +100,24 @@ services:
       # l'API n'est pas authentifiée : publiée seulement sur la loopback de l'hôte,
       # jamais exposée au réseau local (le conteneur écoute 0.0.0.0 en interne)
       - "127.0.0.1:8000:8000"
+
+  # ── Worker arq : ingestion de connaissances en arrière-plan ─────────────────
+  worker:
+    build: ./backend
+    container_name: architecto-worker
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      QUEUE_REDIS_URL: redis://redis:6379
+    command: ["arq", "architecto.features.knowledge.ingestion.worker.WorkerSettings"]
 
 # L'app desktop (Electron) se lance en local (npm run dev) et pointe sur le backend.
 # docker-compose n'orchestre donc que la base et l'API.
