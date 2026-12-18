@@ -30,3 +30,19 @@ export interface AuditEvent {
   detail: string;
   created_at: string;
 }
+
+// Base de connaissances (ingestion admin).
+
+export interface KnowledgeSource {
+  source: string;
+  title: string;
+  chunk_count: number;
+}
+
+export interface IngestResult {
+  processed: number;
+  skipped_unchanged: number;
+  skipped_empty: number;
+  chunks: number;
+  rejected: string[];
+}

@@ -3,7 +3,7 @@
 import { getAccessToken } from "@/auth/service";
 import { config } from "@/config";
 
-import type { AuditEvent, Grant, Org, User } from "./types";
+import type { AuditEvent, Grant, IngestResult, KnowledgeSource, Org, User } from "./types";
 
 const BASE = `${config.apiBaseUrl}/api/v1/management`;
 
@@ -98,4 +98,28 @@ export function assignRole(userId: string, role: string): Promise<void> {
 export async function listAudit(limit = 100): Promise<AuditEvent[]> {
   const data = await request<{ events: AuditEvent[] }>(`/audit?limit=${limit}`);
   return data.events;
+}
+
+// --- Base de connaissances (ingestion admin) --------------------------------
+
+export async function listKnowledgeSources(scope: string): Promise<KnowledgeSource[]> {
+  const data = await request<{ sources: KnowledgeSource[] }>(
+    `/knowledge/sources?scope=${encodeURIComponent(scope)}`,
+  );
+  return data.sources;
+}
+
+export function ingestKnowledge(scope: string, files: File[]): Promise<IngestResult> {
+  const body = new FormData();
+  body.append("scope", scope);
+  for (const file of files) body.append("files", file);
+  // Pas de Content-Type manuel : le navigateur pose le boundary multipart.
+  return request<IngestResult>("/knowledge/ingest", { method: "POST", body });
+}
+
+export function deleteKnowledgeSource(scope: string, source: string): Promise<void> {
+  return request<void>(
+    `/knowledge/sources?scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(source)}`,
+    { method: "DELETE" },
+  );
 }
