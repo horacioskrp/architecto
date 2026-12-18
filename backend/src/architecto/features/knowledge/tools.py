@@ -30,12 +30,17 @@ def _org(config: RunnableConfig | None) -> str:
 
 
 def _read_scopes(config: RunnableConfig | None) -> list[str]:
-    """Scopes de lecture : le scope de l'utilisateur **plus** la KB entreprise.
+    """Scopes de lecture de la base de connaissances.
 
-    L'employé voit toujours les documents de son organisation ET ceux ingérés par
-    un admin sous le scope global partagé (`GLOBAL_SCOPE`). Dédupliqué pour le cas
-    où le scope de l'utilisateur serait déjà le scope global.
+    Si le serveur a injecté `knowledge_scopes` (org + global + **teams** de
+    l'utilisateur, chemin chat), on les utilise tels quels. Sinon (CLI, tests)
+    on retombe sur le scope de l'utilisateur **plus** la KB entreprise partagée
+    (`GLOBAL_SCOPE`), dédupliqué si le scope est déjà le scope global.
     """
+    configurable = (config.get("configurable") or {}) if config else {}
+    scopes = configurable.get("knowledge_scopes")
+    if scopes:
+        return list(scopes)
     org = _org(config)
     return [org] if org == GLOBAL_SCOPE else [org, GLOBAL_SCOPE]
 

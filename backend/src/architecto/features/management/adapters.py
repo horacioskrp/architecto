@@ -89,6 +89,28 @@ class SqlGrantStore:
             session.commit()
 
 
+class SqlMembershipResolver:
+    """Résout les teams (slugs) d'un sujet via la table `access_grants`.
+
+    Implémente le port `identity.MembershipResolver` ; injecté au composition
+    root pour que la feature `chat` compose les scopes de lecture RAG multi-team
+    sans dépendre de `management`.
+    """
+
+    def __init__(self) -> None:
+        self._engine = create_engine(settings.db.url, future=True)
+
+    def team_slugs(self, subject_sub: str) -> list[str]:
+        with Session(self._engine) as session:
+            rows = session.scalars(
+                select(Organization.slug)
+                .join(AccessGrant, AccessGrant.org_id == Organization.id)
+                .where(AccessGrant.subject_sub == subject_sub)
+                .order_by(Organization.slug)
+            ).all()
+            return list(rows)
+
+
 class SqlAuditStore:
     """Journal d'audit append-only (table `audit_events`)."""
 

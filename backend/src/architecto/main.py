@@ -12,8 +12,16 @@ from architecto.api.ratelimit import RateLimitMiddleware
 from architecto.api.v1.router import api_router
 from architecto.core.config import settings
 from architecto.features.chat.ports import get_chat_agent
-from architecto.features.identity import get_keycloak_verifier, get_token_verifier
-from architecto.features.management import build_default_service, get_management_service
+from architecto.features.identity import (
+    get_keycloak_verifier,
+    get_membership_resolver,
+    get_token_verifier,
+)
+from architecto.features.management import (
+    SqlMembershipResolver,
+    build_default_service,
+    get_management_service,
+)
 
 
 @asynccontextmanager
@@ -89,6 +97,10 @@ def create_app() -> FastAPI:
 
     # Service de gestion (orgs/grants/audit) adossé aux stores SQL.
     app.dependency_overrides[get_management_service] = build_default_service
+
+    # Résolveur d'appartenance (teams d'un sujet via les grants) : compose les
+    # scopes de lecture RAG multi-team côté chat, sans couplage chat → management.
+    app.dependency_overrides[get_membership_resolver] = SqlMembershipResolver
 
     app.include_router(api_router, prefix=settings.app.api_v1_prefix)
     return app

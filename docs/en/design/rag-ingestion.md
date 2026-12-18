@@ -84,10 +84,20 @@ employees via `/management/knowledge/*` (`require_manager` roles).
 | `global` | `GLOBAL_SCOPE` (`__all__`) | **all** corp users |
 | `<team-slug>` | the slug (existing team, else 404) | employees whose org = that slug |
 
-On **read** (`search_knowledge_base`), an employee always queries
-`{"org_id": {"$in": [their_org, GLOBAL_SCOPE]}}`: their organization **plus** the
-shared company KB. `GLOBAL_SCOPE`'s `__` prefix is reserved (cannot collide with a
-slug) → no collision possible.
+On **read** (`search_knowledge_base`), an employee queries
+`{"org_id": {"$in": [their_org, GLOBAL_SCOPE, ...their teams]}}`: their
+organization, the shared company KB **and all their teams** (an employee may
+belong to several teams). `GLOBAL_SCOPE`'s `__` prefix is reserved (cannot collide
+with a slug) → no collision possible.
+
+**Multi-team read scopes**: the server composes the list in `chat` —
+`identity.knowledge_read_scopes(user, resolver)` = `[org_scope, GLOBAL_SCOPE,
+*teams]` deduplicated, where teams come from the `MembershipResolver` port
+(`SqlMembershipResolver` over `access_grants`, injected at the composition root).
+The list travels in `config.configurable["knowledge_scopes"]` (like `org_id`),
+down to the tool; off the chat path (CLI, tests) the tool falls back to
+`[org, global]`. **Writes** (ingestion, memory) keep the single `org_scope` — only
+RAG read is widened.
 
 **Endpoints** (all `require_manager`, always audited):
 
@@ -97,9 +107,8 @@ slug) → no collision possible.
 - `DELETE /management/knowledge/sources?scope=&source=` — purge source + chunks,
   audit `knowledge.delete`.
 
-> **Later**: an employee attached to **several** teams currently only reads their
-> primary org (token claim) + global. Multi-team read (union of slugs via
-> `AccessGrant`) is a future enhancement.
+> **Shipped**: multi-team read (union of slugs via `AccessGrant`) is in place —
+> see "Multi-team read scopes" above.
 
 ## Tests (no database)
 

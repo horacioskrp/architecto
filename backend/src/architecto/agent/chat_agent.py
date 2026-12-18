@@ -14,10 +14,22 @@ class GraphChatAgent(ChatAgent):
     feature ne remonte jamais vers la couche `agent`.
     """
 
-    async def run(self, message: str, thread_id: str, project: str, org_id: str) -> str:
-        return await run_agent(message, thread_id, project, org_id)
+    async def run(
+        self,
+        message: str,
+        thread_id: str,
+        project: str,
+        org_id: str,
+        knowledge_scopes: list[str],
+    ) -> str:
+        return await run_agent(message, thread_id, project, org_id, knowledge_scopes)
 
     def stream(
-        self, message: str, thread_id: str, project: str, org_id: str
+        self,
+        message: str,
+        thread_id: str,
+        project: str,
+        org_id: str,
+        knowledge_scopes: list[str],
     ) -> AsyncIterator[dict]:
-        return stream_agent(message, thread_id, project, org_id)
+        return stream_agent(message, thread_id, project, org_id, knowledge_scopes)
