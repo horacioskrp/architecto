@@ -74,7 +74,8 @@ asyncio.run(main())
 | `api_prefix` | `/api/v1` | Préfixe des routes |
 | `timeout` | `60.0` | Timeout HTTP (s) |
 | `max_retries` | `2` | Retries transport (erreurs réseau) |
-| `headers` | `None` | En-têtes additionnels (ex. auth) |
+| `token` | `None` | Jeton OIDC → `Authorization: Bearer …` (prime sur `headers`) |
+| `headers` | `None` | En-têtes additionnels |
 | `transport` | `None` | Transport httpx custom (tests via `httpx.MockTransport`) |
 
 ## Gestion d'erreurs
