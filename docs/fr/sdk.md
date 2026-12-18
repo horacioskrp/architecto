@@ -41,6 +41,20 @@ with ArchitectoClient("http://localhost:8000") as client:
 `list_projects` · `list_decisions` · `health` — voir le tableau des méthodes et
 des modèles dans [`sdk/python/README.md`](../../sdk/python/README.md).
 
+## Authentification
+
+Quand l'API tourne avec `AUTH_ENABLED=true`, passe un jeton OIDC via `token=` : il
+est injecté en `Authorization: Bearer …` sur toutes les requêtes (clients synchrone
+et asynchrone).
+
+```python
+with ArchitectoClient("http://localhost:8000", token=access_token) as client:
+    client.chat("...")
+```
+
+`token=` a priorité sur un éventuel `Authorization` passé dans `headers=`. En dev
+(`AUTH_ENABLED=false`), aucun jeton n'est requis.
+
 ## Asynchrone
 
 ```python
@@ -63,5 +77,5 @@ asyncio.run(main())
 ## Configuration
 
 `base_url`, `api_prefix` (`/api/v1`), `timeout` (60 s), `max_retries` (2),
-`headers` (auth), `transport` (httpx custom, tests). Détails complets :
+`token` (Bearer OIDC), `headers`, `transport` (httpx custom, tests). Détails complets :
 [`sdk/python/README.md`](../../sdk/python/README.md).

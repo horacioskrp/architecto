@@ -26,6 +26,7 @@ def _handler(captured: dict):
         captured["path"] = request.url.path
         captured["params"] = dict(request.url.params)
         captured["method"] = request.method
+        captured["auth"] = request.headers.get("authorization")
         body = request.content
         is_json = "application/json" in request.headers.get("content-type", "")
         captured["json"] = json.loads(body) if body and is_json else None
@@ -136,6 +137,48 @@ def test_list_projects_et_decisions():
     assert projects[0].slug == "erp" and projects[0].decision_count == 3
     assert cap["params"] == {"project": "erp"}
     assert decisions[0].decision == "d" and decisions[0].title == "pgvector"
+
+
+def test_token_injecte_un_bearer():
+    cap: dict = {}
+    client = ArchitectoClient(
+        token="jwt-123", transport=httpx.MockTransport(_handler(cap))
+    )
+    with client as c:
+        c.chat("salut")
+    assert cap["auth"] == "Bearer jwt-123"
+
+
+def test_token_a_priorite_sur_un_header_authorization():
+    cap: dict = {}
+    client = ArchitectoClient(
+        headers={"Authorization": "Bearer ancien"},
+        token="jwt-neuf",
+        transport=httpx.MockTransport(_handler(cap)),
+    )
+    with client as c:
+        c.chat("salut")
+    assert cap["auth"] == "Bearer jwt-neuf"
+
+
+def test_sans_token_aucun_authorization():
+    cap: dict = {}
+    with _client(cap) as c:
+        c.chat("salut")
+    assert cap["auth"] is None
+
+
+def test_async_token_injecte_un_bearer():
+    cap: dict = {}
+
+    async def run():
+        async with AsyncArchitectoClient(
+            token="jwt-async", transport=httpx.MockTransport(_handler(cap))
+        ) as c:
+            await c.chat("salut")
+
+    asyncio.run(run())
+    assert cap["auth"] == "Bearer jwt-async"
 
 
 def test_erreur_api_levee_avec_le_detail():
