@@ -53,14 +53,15 @@ def test_search_sans_resultat(monkeypatch):
     assert result == "Aucun document pertinent trouvé."
 
 
-def test_search_cloisonne_par_org_de_la_config(monkeypatch):
+def test_search_cloisonne_par_org_et_inclut_le_scope_global(monkeypatch):
     store = _FakeStore([_Doc("Extrait", {"title": "Doc", "source": "/x.md"})])
     monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
 
     search_knowledge_base.invoke(
         {"query": "q"}, config={"configurable": {"org_id": "org-42"}}
     )
-    assert store.last_filter == {"org_id": "org-42"}
+    # L'org de l'utilisateur ET la KB entreprise partagée.
+    assert store.last_filter == {"org_id": {"$in": ["org-42", "__all__"]}}
 
 
 def test_search_org_defaut_si_config_absente(monkeypatch):
@@ -68,4 +69,14 @@ def test_search_org_defaut_si_config_absente(monkeypatch):
     monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
 
     search_knowledge_base.invoke({"query": "q"})
-    assert store.last_filter == {"org_id": "default"}
+    assert store.last_filter == {"org_id": {"$in": ["default", "__all__"]}}
+
+
+def test_search_scope_global_non_duplique(monkeypatch):
+    store = _FakeStore([])
+    monkeypatch.setattr(tools, "get_vectorstore", lambda: store)
+
+    search_knowledge_base.invoke(
+        {"query": "q"}, config={"configurable": {"org_id": "__all__"}}
+    )
+    assert store.last_filter == {"org_id": {"$in": ["__all__"]}}

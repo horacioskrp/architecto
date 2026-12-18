@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from architecto.features.identity import GLOBAL_SCOPE
 from architecto.features.management.ports import (
     AuditRecord,
     AuditStore,
@@ -123,6 +124,33 @@ class ManagementService:
             target=user_id,
             realm="corp",
             detail=f"role={role}",
+        )
+
+    # --- base de connaissances (ingestion admin) --------------------------------
+
+    def resolve_knowledge_scope(self, scope: str) -> str:
+        """Traduit le scope demandé en `org_id` effectif pour l'ingestion.
+
+        `"global"` → scope entreprise partagé ; sinon le slug doit désigner une
+        team existante (sinon `OrganizationNotFoundError`). Empêche d'ingérer dans
+        un scope arbitraire inexistant.
+        """
+        if scope in ("global", GLOBAL_SCOPE):
+            return GLOBAL_SCOPE
+        if self._orgs.get_by_slug(scope) is None:
+            raise OrganizationNotFoundError(scope)
+        return scope
+
+    def audit_knowledge(
+        self, *, actor_sub: str, action: str, scope: str, detail: str = ""
+    ) -> None:
+        """Journalise une action d'ingestion/suppression de connaissances (corp)."""
+        self._audit.record(
+            actor_sub=actor_sub,
+            action=action,
+            target=scope,
+            realm="corp",
+            detail=detail,
         )
 
     # --- audit ------------------------------------------------------------------

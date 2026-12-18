@@ -4,7 +4,7 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
-from architecto.features.identity import DEFAULT_ORG
+from architecto.features.identity import DEFAULT_ORG, GLOBAL_SCOPE
 from architecto.features.knowledge.vectorstore import get_vectorstore
 
 
@@ -29,6 +29,17 @@ def _org(config: RunnableConfig | None) -> str:
     return (config.get("configurable") or {}).get("org_id") or DEFAULT_ORG
 
 
+def _read_scopes(config: RunnableConfig | None) -> list[str]:
+    """Scopes de lecture : le scope de l'utilisateur **plus** la KB entreprise.
+
+    L'employé voit toujours les documents de son organisation ET ceux ingérés par
+    un admin sous le scope global partagé (`GLOBAL_SCOPE`). Dédupliqué pour le cas
+    où le scope de l'utilisateur serait déjà le scope global.
+    """
+    org = _org(config)
+    return [org] if org == GLOBAL_SCOPE else [org, GLOBAL_SCOPE]
+
+
 @tool
 def search_knowledge_base(
     query: str,
@@ -41,8 +52,8 @@ def search_knowledge_base(
     Renvoie des extraits numérotés avec leur source, à citer dans la réponse.
     """
     store = get_vectorstore()
-    # Cloisonnement multi-tenant : ne cherche que dans les documents de l'org.
-    docs = store.similarity_search(query, k=k, filter={"org_id": _org(config)})
+    # Cloisonnement multi-tenant : documents de l'org de l'utilisateur + KB entreprise.
+    docs = store.similarity_search(query, k=k, filter={"org_id": {"$in": _read_scopes(config)}})
     if not docs:
         return "Aucun document pertinent trouvé."
     return format_results(docs)

@@ -77,6 +77,28 @@
         "title": "Body_ingest_api_v1_knowledge_ingest_post",
         "type": "object"
       },
+      "Body_ingest_api_v1_management_knowledge_ingest_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "scope": {
+            "default": "global",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_ingest_api_v1_management_knowledge_ingest_post",
+        "type": "object"
+      },
       "ChatRequest": {
         "properties": {
           "message": {
@@ -896,6 +918,136 @@
           }
         },
         "summary": "Grant Access",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/ingest": {
+      "post": {
+        "description": "Ingère des documents (`.md`, `.txt`, `.pdf`) dans le scope demandé.\n\n`scope` = `\"global\"` (KB entreprise, lue par tous) ou le slug d'une team.\nIdempotent par nom de fichier (contenu identique ignoré, modifié remplacé).",
+        "operationId": "ingest_api_v1_management_knowledge_ingest_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ingest_api_v1_management_knowledge_ingest_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/knowledge/sources": {
+      "delete": {
+        "description": "Supprime une source d'un scope et ses chunks vectoriels.",
+        "operationId": "delete_source_api_v1_management_knowledge_sources_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Source",
+        "tags": [
+          "management"
+        ]
+      },
+      "get": {
+        "description": "Liste les sources d'un scope (KB entreprise ou d'une team).",
+        "operationId": "list_sources_api_v1_management_knowledge_sources_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "global",
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sources",
         "tags": [
           "management"
         ]

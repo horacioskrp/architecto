@@ -71,6 +71,36 @@ uv run python scripts/ingest.py <fichier|dossier> [--reset] [--chunk-size N] [--
 
 Sortie récapitulative : fichiers traités / ignorés, chunks créés, durée.
 
+## Ingestion admin (console Manager)
+
+En plus de l'ingestion CLI et de l'endpoint corp (`/knowledge/ingest`, scope =
+l'org de l'utilisateur), un **administrateur de plateforme** alimente la base pour
+le compte des employés via `/management/knowledge/*` (rôles `require_manager`).
+
+**Modèle de scopes** (`org_id` = clé de cloisonnement pgvector) :
+
+| Scope demandé | `org_id` effectif | Qui le lit |
+|---------------|-------------------|------------|
+| `global` | `GLOBAL_SCOPE` (`__all__`) | **tous** les utilisateurs corp |
+| `<slug-team>` | le slug (team existante, sinon 404) | les employés dont l'org = ce slug |
+
+À la **lecture** (`search_knowledge_base`), un employé interroge toujours
+`{"org_id": {"$in": [son_org, GLOBAL_SCOPE]}}` : son organisation **plus** la KB
+entreprise partagée. Le préfixe `__` de `GLOBAL_SCOPE` est réservé (incompatible
+avec un slug) → aucune collision possible.
+
+**Endpoints** (tous `require_manager`, audit systématique) :
+
+- `POST /management/knowledge/ingest` — multipart (`files` + `scope`), réutilise
+  l'`Ingestor` corp, audit `knowledge.ingest`.
+- `GET /management/knowledge/sources?scope=` — sources d'un scope.
+- `DELETE /management/knowledge/sources?scope=&source=` — purge source + chunks,
+  audit `knowledge.delete`.
+
+> **Plus tard** : un employé rattaché à **plusieurs** teams ne lit pour l'instant
+> que son org principale (claim token) + global. La lecture multi-team (union des
+> slugs via les `AccessGrant`) est une évolution ultérieure.
+
 ## Tests (sans base de données)
 
 - **chunking** : texte → chunks + métadonnées attendues (pur).

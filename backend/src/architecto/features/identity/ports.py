@@ -11,6 +11,12 @@ Realm = Literal["corp", "manager"]
 # mono-tenant cohérent sans jamais mélanger deux organisations réelles.
 DEFAULT_ORG = "default"
 
+# Scope de connaissances **partagé par toute l'entreprise** : les documents ingérés
+# sous ce scope (par un admin, via la console Manager) sont lisibles par tous les
+# utilisateurs corp, en plus de leur propre scope. Préfixe `__` réservé : ne peut
+# pas entrer en collision avec un slug de team (slugify interdit les underscores).
+GLOBAL_SCOPE = "__all__"
+
 
 class InvalidTokenError(Exception):
     """Token absent, mal formé, expiré, de mauvais issuer/audience ou mal signé.

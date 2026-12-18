@@ -71,6 +71,36 @@ uv run python scripts/ingest.py <file|dir> [--reset] [--chunk-size N] [--chunk-o
 
 Summary output: files processed / skipped, chunks created, duration.
 
+## Admin ingestion (Manager console)
+
+Beyond CLI ingestion and the corp endpoint (`/knowledge/ingest`, scope = the
+user's own org), a **platform admin** feeds the knowledge base on behalf of
+employees via `/management/knowledge/*` (`require_manager` roles).
+
+**Scope model** (`org_id` = pgvector partition key):
+
+| Requested scope | Effective `org_id` | Who reads it |
+|-----------------|--------------------|--------------|
+| `global` | `GLOBAL_SCOPE` (`__all__`) | **all** corp users |
+| `<team-slug>` | the slug (existing team, else 404) | employees whose org = that slug |
+
+On **read** (`search_knowledge_base`), an employee always queries
+`{"org_id": {"$in": [their_org, GLOBAL_SCOPE]}}`: their organization **plus** the
+shared company KB. `GLOBAL_SCOPE`'s `__` prefix is reserved (cannot collide with a
+slug) → no collision possible.
+
+**Endpoints** (all `require_manager`, always audited):
+
+- `POST /management/knowledge/ingest` — multipart (`files` + `scope`), reuses the
+  corp `Ingestor`, audit `knowledge.ingest`.
+- `GET /management/knowledge/sources?scope=` — sources of a scope.
+- `DELETE /management/knowledge/sources?scope=&source=` — purge source + chunks,
+  audit `knowledge.delete`.
+
+> **Later**: an employee attached to **several** teams currently only reads their
+> primary org (token claim) + global. Multi-team read (union of slugs via
+> `AccessGrant`) is a future enhancement.
+
 ## Tests (no database)
 
 - **chunking**: text → chunks + expected metadata (pure).
