@@ -7,6 +7,7 @@ import {
   MdHistory,
   MdLogout,
   MdOutlineBusiness,
+  MdOutlineMenuBook,
   MdOutlinePeople,
   MdOutlineVerifiedUser,
 } from "react-icons/md";
@@ -35,6 +36,7 @@ const SECTIONS = [
     label: "Gérer",
     items: [
       { to: "/users", label: "Utilisateurs", icon: MdOutlinePeople },
+      { to: "/knowledge", label: "Connaissances", icon: MdOutlineMenuBook },
       { to: "/audit", label: "Audit", icon: MdHistory },
     ],
   },
