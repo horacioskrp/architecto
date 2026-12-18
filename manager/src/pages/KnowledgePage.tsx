@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MdDeleteOutline, MdEdit, MdUploadFile, MdVisibility } from "react-icons/md";
+import {
+  MdChevronLeft,
+  MdChevronRight,
+  MdDeleteOutline,
+  MdEdit,
+  MdUploadFile,
+  MdVisibility,
+} from "react-icons/md";
 
 import {
   ApiError,
@@ -15,6 +22,7 @@ import type { KnowledgeSource, KnowledgeSourceDetail, Org } from "@/api/types";
 import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
+import { Modal } from "@/components/radix/Modal";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
@@ -54,10 +62,16 @@ export function KnowledgePage() {
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  // Tiroir d'affichage
+  // Tiroir d'affichage (métadonnées)
   const [viewing, setViewing] = useState<KnowledgeSource | null>(null);
   const [detail, setDetail] = useState<KnowledgeSourceDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+
+  // Modal de navigation dans les chunks
+  const [chunkOf, setChunkOf] = useState<KnowledgeSource | null>(null);
+  const [chunkDetail, setChunkDetail] = useState<KnowledgeSourceDetail | null>(null);
+  const [chunkIdx, setChunkIdx] = useState(0);
+  const [chunkError, setChunkError] = useState<string | null>(null);
 
   const [toDelete, setToDelete] = useState<KnowledgeSource | null>(null);
 
@@ -118,6 +132,18 @@ export function KnowledgePage() {
     void refresh();
   }, [refresh]);
 
+  const openChunks = useCallback(async (s: KnowledgeSource) => {
+    setChunkOf(s);
+    setChunkDetail(null);
+    setChunkIdx(0);
+    setChunkError(null);
+    try {
+      setChunkDetail(await getKnowledgeSourceDetail(apiScope(s.scope), s.source));
+    } catch (err) {
+      setChunkError(err instanceof ApiError ? err.message : "Chargement impossible.");
+    }
+  }, []);
+
   const columns: Column<KnowledgeSource>[] = useMemo(
     () => [
       {
@@ -154,10 +180,22 @@ export function KnowledgePage() {
         key: "chunks",
         header: "Chunks",
         align: "right",
-        render: (s) => <Badge>{s.chunk_count}</Badge>,
+        render: (s) =>
+          s.chunk_count > 0 ? (
+            <button
+              type="button"
+              onClick={() => void openChunks(s)}
+              title="Parcourir les chunks"
+              className="rounded outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Badge tone="teal">{s.chunk_count}</Badge>
+            </button>
+          ) : (
+            <Badge>{s.chunk_count}</Badge>
+          ),
       },
     ],
-    [orgName],
+    [orgName, openChunks],
   );
 
   async function submitIngest(e: React.FormEvent): Promise<void> {
@@ -231,6 +269,23 @@ export function KnowledgePage() {
     },
     [],
   );
+
+  const chunkTotal = chunkDetail?.chunks.length ?? 0;
+  const stepChunk = useCallback(
+    (delta: number) => setChunkIdx((i) => Math.min(Math.max(i + delta, 0), Math.max(chunkTotal - 1, 0))),
+    [chunkTotal],
+  );
+
+  // Flèches gauche/droite pour naviguer dans les chunks quand le modal est ouvert.
+  useEffect(() => {
+    if (chunkOf === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") stepChunk(-1);
+      else if (e.key === "ArrowRight") stepChunk(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [chunkOf, stepChunk]);
 
   const remove = useCallback(
     async (s: KnowledgeSource) => {
@@ -423,18 +478,61 @@ export function KnowledgePage() {
               <dt className="text-muted">Empreinte</dt>
               <dd className="font-mono text-xs text-muted">{detail.content_hash.slice(0, 16)}…</dd>
             </dl>
-            <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-ink">Contenu indexé ({detail.chunks.length})</h4>
-              {detail.chunks.map((c) => (
-                <div key={c.index} className="rounded border border-line bg-surface p-3">
-                  <div className="mb-1 text-xs font-medium text-muted">Chunk #{c.index}</div>
-                  <p className="whitespace-pre-wrap text-sm text-ink">{c.text}</p>
-                </div>
-              ))}
-            </div>
+            {detail.chunk_count > 0 && (
+              <Button variant="secondary" onClick={() => viewing && void openChunks(viewing)}>
+                Parcourir les {detail.chunk_count} chunks
+              </Button>
+            )}
           </div>
         )}
       </Drawer>
+
+      {/* --- Navigation dans les chunks --- */}
+      <Modal
+        open={chunkOf !== null}
+        onOpenChange={(o) => {
+          if (!o) {
+            setChunkOf(null);
+            setChunkDetail(null);
+          }
+        }}
+        title={chunkOf ? chunkOf.title || chunkOf.source : "Chunks"}
+        description={chunkOf ? chunkOf.source : ""}
+        footer={
+          chunkTotal > 0 ? (
+            <>
+              <Button variant="secondary" onClick={() => stepChunk(-1)} disabled={chunkIdx === 0}>
+                <MdChevronLeft className="size-4" />
+                Précédent
+              </Button>
+              <span className="text-sm text-muted">
+                Chunk {chunkIdx + 1} / {chunkTotal}
+              </span>
+              <Button
+                variant="secondary"
+                onClick={() => stepChunk(1)}
+                disabled={chunkIdx >= chunkTotal - 1}
+              >
+                Suivant
+                <MdChevronRight className="size-4" />
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {chunkError && <ErrorText message={chunkError} />}
+        {!chunkDetail && !chunkError && <p className="text-sm text-muted">Chargement…</p>}
+        {chunkDetail && chunkDetail.chunks[chunkIdx] && (
+          <div className="rounded border border-line bg-surface p-4">
+            <div className="mb-2 text-xs font-medium text-muted">
+              Chunk #{chunkDetail.chunks[chunkIdx].index}
+            </div>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+              {chunkDetail.chunks[chunkIdx].text}
+            </p>
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         open={toDelete !== null}
