@@ -75,7 +75,13 @@ def create_app() -> FastAPI:
 
     # Racine de composition : on injecte l'implémentation concrète du port
     # ChatAgent (agent LangGraph) que la feature chat consomme via abstraction.
-    app.dependency_overrides[get_chat_agent] = GraphChatAgent
+    # On passe par une factory *parameterless* (pas la classe directement) :
+    # `ChatAgent` est un `Protocol` et `GraphChatAgent` n'a pas d'`__init__`, donc
+    # elle hérite du `__init__(self, *args, **kwargs)` de `Protocol`. Enregistrer
+    # la classe ferait voir ce `*args/**kwargs` à FastAPI, qui le prendrait pour
+    # des query params requis → 422 sur /chat et /chat/stream.
+    chat_agent = GraphChatAgent()
+    app.dependency_overrides[get_chat_agent] = lambda: chat_agent
 
     # Vérificateur de token (Keycloak/JWKS) injecté de même. Sans effet tant que
     # AUTH_ENABLED=false et qu'aucun endpoint n'exige d'auth (protection en P2).
