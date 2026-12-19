@@ -25,6 +25,10 @@ class GrantNotFoundError(Exception):
     """Le rattachement visé (id) n'existe pas."""
 
 
+class OrganizationActiveError(Exception):
+    """La team est encore active : la désactiver avant de la supprimer."""
+
+
 class DirectoryUnavailableError(Exception):
     """Aucun annuaire d'utilisateurs n'est configuré (Keycloak requis)."""
 
@@ -74,15 +78,22 @@ class ManagementService:
         return self._orgs.list_all()
 
     def update_org(
-        self, *, actor_sub: str, slug: str, name: str | None = None, description: str | None = None
+        self,
+        *,
+        actor_sub: str,
+        slug: str,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
     ) -> OrgRecord:
-        org = self._orgs.update(slug, name=name, description=description)
+        org = self._orgs.update(slug, name=name, description=description, enabled=enabled)
         if org is None:
             raise OrganizationNotFoundError(slug)
-        changed = ",".join(k for k, v in (("name", name), ("description", description)) if v is not None)
+        fields = (("name", name), ("description", description), ("enabled", enabled))
+        changed = ",".join(k for k, v in fields if v is not None)
         self._audit.record(
             actor_sub=actor_sub,
-            action="org.update",
+            action="org.disable" if enabled is False else "org.update",
             target=slug,
             realm="manager",
             detail=f"fields={changed}" if changed else "",
@@ -90,8 +101,12 @@ class ManagementService:
         return org
 
     def delete_org(self, *, actor_sub: str, slug: str) -> None:
-        if not self._orgs.delete(slug):
+        org = self._orgs.get_by_slug(slug)
+        if org is None:
             raise OrganizationNotFoundError(slug)
+        if org.enabled:
+            raise OrganizationActiveError(slug)
+        self._orgs.delete(slug)
         self._audit.record(
             actor_sub=actor_sub,
             action="org.delete",

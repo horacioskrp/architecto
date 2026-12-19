@@ -12,6 +12,7 @@ class OrgOut(BaseModel):
     slug: str
     name: str
     description: str | None = None
+    enabled: bool = True
 
 
 class OrgsList(BaseModel):
@@ -19,10 +20,11 @@ class OrgsList(BaseModel):
 
 
 class OrgEditIn(BaseModel):
-    """Édition d'une team : nouveau nom et/ou nouvelle description (partiel)."""
+    """Édition d'une team : nom, description et/ou état actif (partiel)."""
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=2000)
+    enabled: bool | None = None
 
 
 class GrantIn(BaseModel):

@@ -14,6 +14,7 @@ from architecto.features.management.service import (
     DirectoryUnavailableError,
     GrantNotFoundError,
     ManagementService,
+    OrganizationActiveError,
     OrganizationExistsError,
     OrganizationNotFoundError,
 )
@@ -37,7 +38,12 @@ class FakeOrgStore:
         return list(reversed(self.items))
 
     def update(
-        self, slug: str, *, name: str | None = None, description: str | None = None
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
     ) -> OrgRecord | None:
         org = self.get_by_slug(slug)
         if org is None:
@@ -46,6 +52,8 @@ class FakeOrgStore:
             org.name = name
         if description is not None:
             org.description = description or None
+        if enabled is not None:
+            org.enabled = enabled
         return org
 
     def delete(self, slug: str) -> bool:
@@ -218,9 +226,21 @@ def test_update_missing_org_raises() -> None:
         svc.update_org(actor_sub="a", slug="ghost", name="X")
 
 
-def test_delete_org_records_audit() -> None:
+def test_disable_org_records_audit() -> None:
     svc, audit = _service()
     svc.create_org(actor_sub="a", slug="acme", name="ACME")
+    org = svc.update_org(actor_sub="a", slug="acme", enabled=False)
+    assert org.enabled is False
+    assert audit.events[-1].action == "org.disable"
+
+
+def test_delete_requires_disabled_then_records_audit() -> None:
+    svc, audit = _service()
+    svc.create_org(actor_sub="a", slug="acme", name="ACME")
+    # Une team active ne peut pas être supprimée directement.
+    with pytest.raises(OrganizationActiveError):
+        svc.delete_org(actor_sub="a", slug="acme")
+    svc.update_org(actor_sub="a", slug="acme", enabled=False)
     svc.delete_org(actor_sub="a", slug="acme")
     assert svc.list_orgs() == []
     assert audit.events[-1].action == "org.delete"

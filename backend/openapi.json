@@ -551,7 +551,7 @@
         "type": "object"
       },
       "OrgEditIn": {
-        "description": "Édition d'une team : nouveau nom et/ou nouvelle description (partiel).",
+        "description": "Édition d'une team : nom, description et/ou état actif (partiel).",
         "properties": {
           "description": {
             "anyOf": [
@@ -564,6 +564,17 @@
               }
             ],
             "title": "Description"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
           },
           "name": {
             "anyOf": [
@@ -628,6 +639,11 @@
               }
             ],
             "title": "Description"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -1738,7 +1754,7 @@
     },
     "/api/v1/management/orgs/{slug}": {
       "delete": {
-        "description": "Supprime une team et ses rattachements (action destructive).",
+        "description": "Supprime une team désactivée et ses rattachements (action destructive).",
         "operationId": "delete_org_api_v1_management_orgs__slug__delete",
         "parameters": [
           {
@@ -1772,7 +1788,7 @@
         ]
       },
       "patch": {
-        "description": "Édite une team (nom et/ou description).",
+        "description": "Édite une team (nom, description et/ou état actif).",
         "operationId": "update_org_api_v1_management_orgs__slug__patch",
         "parameters": [
           {

@@ -12,6 +12,7 @@ class OrgRecord:
     slug: str
     name: str
     description: str | None = None
+    enabled: bool = True
 
 
 @dataclass
@@ -57,9 +58,14 @@ class OrgStore(Protocol):
     def list_all(self) -> list[OrgRecord]: ...
 
     def update(
-        self, slug: str, *, name: str | None = None, description: str | None = None
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
     ) -> OrgRecord | None:
-        """Met à jour nom/description (partiel). `None` si le slug n'existe pas."""
+        """Met à jour nom/description/état (partiel). `None` si le slug n'existe pas."""
         ...
 
     def delete(self, slug: str) -> bool:

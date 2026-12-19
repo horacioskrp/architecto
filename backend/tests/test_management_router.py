@@ -91,8 +91,16 @@ def test_update_missing_org_is_404(client: TestClient) -> None:
     assert client.patch("/management/orgs/ghost", json={"name": "X"}).status_code == 404
 
 
-def test_delete_org(client: TestClient) -> None:
+def test_delete_active_org_is_409(client: TestClient) -> None:
     client.post("/management/orgs", json={"slug": "acme", "name": "ACME"})
+    assert client.delete("/management/orgs/acme").status_code == 409
+
+
+def test_disable_then_delete_org(client: TestClient) -> None:
+    client.post("/management/orgs", json={"slug": "acme", "name": "ACME"})
+    disabled = client.patch("/management/orgs/acme", json={"enabled": False})
+    assert disabled.status_code == 200
+    assert disabled.json()["enabled"] is False
     assert client.delete("/management/orgs/acme").status_code == 204
     assert client.get("/management/orgs").json()["organizations"] == []
 

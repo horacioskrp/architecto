@@ -21,7 +21,7 @@ class SqlOrgStore:
             org = Organization(slug=slug, name=name, description=description)
             session.add(org)
             session.commit()
-            return OrgRecord(id=str(org.id), slug=org.slug, name=org.name, description=org.description)
+            return OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
 
     def get_by_slug(self, slug: str) -> OrgRecord | None:
         with Session(self._engine) as session:
@@ -29,7 +29,7 @@ class SqlOrgStore:
             return (
                 None
                 if org is None
-                else OrgRecord(str(org.id), org.slug, org.name, org.description)
+                else OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
             )
 
     def list_all(self) -> list[OrgRecord]:
@@ -37,10 +37,17 @@ class SqlOrgStore:
             rows = session.scalars(
                 select(Organization).order_by(Organization.created_at.desc())
             ).all()
-            return [OrgRecord(str(o.id), o.slug, o.name, o.description) for o in rows]
+            return [
+                OrgRecord(str(o.id), o.slug, o.name, o.description, o.enabled) for o in rows
+            ]
 
     def update(
-        self, slug: str, *, name: str | None = None, description: str | None = None
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
     ) -> OrgRecord | None:
         with Session(self._engine) as session:
             org = session.scalar(select(Organization).where(Organization.slug == slug))
@@ -50,8 +57,10 @@ class SqlOrgStore:
                 org.name = name
             if description is not None:
                 org.description = description or None
+            if enabled is not None:
+                org.enabled = enabled
             session.commit()
-            return OrgRecord(str(org.id), org.slug, org.name, org.description)
+            return OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
 
     def delete(self, slug: str) -> bool:
         with Session(self._engine) as session:
