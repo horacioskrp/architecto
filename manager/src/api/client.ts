@@ -71,7 +71,7 @@ export function createOrg(slug: string, name: string, description?: string | nul
 
 export function updateOrg(
   slug: string,
-  changes: { name?: string; description?: string | null },
+  changes: { name?: string; description?: string | null; enabled?: boolean },
 ): Promise<Org> {
   return request<Org>(`/orgs/${encodeURIComponent(slug)}`, jsonBody(changes, "PATCH"));
 }
