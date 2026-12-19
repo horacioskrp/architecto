@@ -9,7 +9,6 @@ import {
   MdOutlineBusiness,
   MdOutlineMenuBook,
   MdOutlinePeople,
-  MdOutlineVerifiedUser,
 } from "react-icons/md";
 import { NavLink, Outlet } from "react-router-dom";
 
@@ -27,10 +26,7 @@ import { cn } from "@/lib/cn";
 const SECTIONS = [
   {
     label: "Configurer",
-    items: [
-      { to: "/orgs", label: "Teams", icon: MdOutlineBusiness },
-      { to: "/grants", label: "Accès", icon: MdOutlineVerifiedUser },
-    ],
+    items: [{ to: "/orgs", label: "Teams", icon: MdOutlineBusiness }],
   },
   {
     label: "Gérer",
