@@ -80,6 +80,40 @@ def test_grant_and_list(client: TestClient) -> None:
     assert grants[0]["subject_sub"] == "u1"
 
 
+def test_update_org(client: TestClient) -> None:
+    client.post("/management/orgs", json={"slug": "acme", "name": "ACME"})
+    res = client.patch("/management/orgs/acme", json={"name": "ACME Inc", "description": "d"})
+    assert res.status_code == 200
+    assert res.json()["name"] == "ACME Inc"
+
+
+def test_update_missing_org_is_404(client: TestClient) -> None:
+    assert client.patch("/management/orgs/ghost", json={"name": "X"}).status_code == 404
+
+
+def test_delete_org(client: TestClient) -> None:
+    client.post("/management/orgs", json={"slug": "acme", "name": "ACME"})
+    assert client.delete("/management/orgs/acme").status_code == 204
+    assert client.get("/management/orgs").json()["organizations"] == []
+
+
+def test_delete_missing_org_is_404(client: TestClient) -> None:
+    assert client.delete("/management/orgs/ghost").status_code == 404
+
+
+def test_revoke_grant(client: TestClient) -> None:
+    client.post("/management/orgs", json={"slug": "acme", "name": "ACME"})
+    grant = client.post(
+        "/management/grants", json={"org_slug": "acme", "subject_sub": "u1", "role": "member"}
+    ).json()
+    assert client.delete(f"/management/grants/{grant['id']}").status_code == 204
+    assert client.get("/management/orgs/acme/grants").json()["grants"] == []
+
+
+def test_revoke_missing_grant_is_404(client: TestClient) -> None:
+    assert client.delete("/management/grants/999").status_code == 404
+
+
 def test_audit_trail_records_actions(client: TestClient) -> None:
     client.post("/management/orgs", json={"slug": "acme", "name": "ACME"})
     client.post(

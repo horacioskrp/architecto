@@ -8,6 +8,7 @@ from architecto.features.management.schemas import (
     GrantIn,
     GrantOut,
     GrantsList,
+    OrgEditIn,
     OrgIn,
     OrgOut,
     OrgsList,
@@ -19,6 +20,7 @@ from architecto.features.management.schemas import (
 )
 from architecto.features.management.service import (
     DirectoryUnavailableError,
+    GrantNotFoundError,
     ManagementService,
     OrganizationExistsError,
     OrganizationNotFoundError,
@@ -72,6 +74,36 @@ async def create_org(
     return OrgOut(id=org.id, slug=org.slug, name=org.name, description=org.description)
 
 
+@router.patch("/orgs/{slug}", response_model=OrgOut)
+async def update_org(
+    slug: str,
+    payload: OrgEditIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> OrgOut:
+    """Édite une team (nom et/ou description)."""
+    try:
+        org = service.update_org(
+            actor_sub=user.sub, slug=slug, name=payload.name, description=payload.description
+        )
+    except OrganizationNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Organisation inconnue") from exc
+    return OrgOut(id=org.id, slug=org.slug, name=org.name, description=org.description)
+
+
+@router.delete("/orgs/{slug}", status_code=204)
+async def delete_org(
+    slug: str,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Supprime une team et ses rattachements (action destructive)."""
+    try:
+        service.delete_org(actor_sub=user.sub, slug=slug)
+    except OrganizationNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Organisation inconnue") from exc
+
+
 @router.get("/orgs/{slug}/grants", response_model=GrantsList)
 async def list_grants(
     slug: str,
@@ -107,6 +139,19 @@ async def grant_access(
     return GrantOut(
         id=grant.id, org_slug=grant.org_slug, subject_sub=grant.subject_sub, role=grant.role
     )
+
+
+@router.delete("/grants/{grant_id}", status_code=204)
+async def revoke_grant(
+    grant_id: str,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Détache un utilisateur d'une team (supprime le rattachement)."""
+    try:
+        service.revoke_access(actor_sub=user.sub, grant_id=grant_id)
+    except GrantNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Rattachement inconnu") from exc
 
 
 @router.get("/users", response_model=UsersList)

@@ -550,6 +550,38 @@
         "title": "ManagedSourcesList",
         "type": "object"
       },
+      "OrgEditIn": {
+        "description": "Édition d'une team : nouveau nom et/ou nouvelle description (partiel).",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "OrgEditIn",
+        "type": "object"
+      },
       "OrgIn": {
         "properties": {
           "description": {
@@ -1262,6 +1294,42 @@
         ]
       }
     },
+    "/api/v1/management/grants/{grant_id}": {
+      "delete": {
+        "description": "Détache un utilisateur d'une team (supprime le rattachement).",
+        "operationId": "revoke_grant_api_v1_management_grants__grant_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grant_id",
+            "required": true,
+            "schema": {
+              "title": "Grant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Grant",
+        "tags": [
+          "management"
+        ]
+      }
+    },
     "/api/v1/management/knowledge/ingest": {
       "post": {
         "description": "Ingère des documents (`.md`, `.txt`, `.pdf`) dans le scope demandé.\n\n`scope` = `\"global\"` (KB entreprise, lue par tous) ou le slug d'une team.\nPar défaut (`KNOWLEDGE_ASYNC_INGEST=true`) le traitement part en **arrière-plan**\n(worker arq) : réponse `202` avec un `job_id` à suivre via `/ingest/jobs/{id}`.\nEn mode synchrone, répond `200` avec le bilan complet. Idempotent par nom de\nfichier (contenu identique ignoré, modifié remplacé).",
@@ -1663,6 +1731,93 @@
           }
         },
         "summary": "Create Org",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/orgs/{slug}": {
+      "delete": {
+        "description": "Supprime une team et ses rattachements (action destructive).",
+        "operationId": "delete_org_api_v1_management_orgs__slug__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Org",
+        "tags": [
+          "management"
+        ]
+      },
+      "patch": {
+        "description": "Édite une team (nom et/ou description).",
+        "operationId": "update_org_api_v1_management_orgs__slug__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Org",
         "tags": [
           "management"
         ]

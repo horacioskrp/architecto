@@ -18,6 +18,13 @@ class OrgsList(BaseModel):
     organizations: list[OrgOut]
 
 
+class OrgEditIn(BaseModel):
+    """Édition d'une team : nouveau nom et/ou nouvelle description (partiel)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+
+
 class GrantIn(BaseModel):
     org_slug: str = Field(min_length=1)
     subject_sub: str = Field(min_length=1)

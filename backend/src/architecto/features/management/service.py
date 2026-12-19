@@ -21,6 +21,10 @@ class OrganizationExistsError(Exception):
     """Une organisation porte déjà ce slug."""
 
 
+class GrantNotFoundError(Exception):
+    """Le rattachement visé (id) n'existe pas."""
+
+
 class DirectoryUnavailableError(Exception):
     """Aucun annuaire d'utilisateurs n'est configuré (Keycloak requis)."""
 
@@ -69,6 +73,33 @@ class ManagementService:
     def list_orgs(self) -> list[OrgRecord]:
         return self._orgs.list_all()
 
+    def update_org(
+        self, *, actor_sub: str, slug: str, name: str | None = None, description: str | None = None
+    ) -> OrgRecord:
+        org = self._orgs.update(slug, name=name, description=description)
+        if org is None:
+            raise OrganizationNotFoundError(slug)
+        changed = ",".join(k for k, v in (("name", name), ("description", description)) if v is not None)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="org.update",
+            target=slug,
+            realm="manager",
+            detail=f"fields={changed}" if changed else "",
+        )
+        return org
+
+    def delete_org(self, *, actor_sub: str, slug: str) -> None:
+        if not self._orgs.delete(slug):
+            raise OrganizationNotFoundError(slug)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="org.delete",
+            target=slug,
+            realm="manager",
+            detail="rattachements supprimés",
+        )
+
     # --- rattachements (grants) -------------------------------------------------
 
     def grant_access(
@@ -89,6 +120,19 @@ class ManagementService:
 
     def list_grants(self, org_slug: str) -> list[GrantRecord]:
         return self._grants.list_by_org(org_slug)
+
+    def revoke_access(self, *, actor_sub: str, grant_id: str) -> GrantRecord:
+        removed = self._grants.revoke(grant_id)
+        if removed is None:
+            raise GrantNotFoundError(grant_id)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="grant.revoke",
+            target=f"{removed.org_slug}:{removed.subject_sub}",
+            realm="manager",
+            detail=f"role={removed.role}",
+        )
+        return removed
 
     # --- utilisateurs (annuaire Keycloak) ---------------------------------------
 
