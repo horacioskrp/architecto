@@ -32,6 +32,29 @@ export interface AuditEvent {
   created_at: string;
 }
 
+// Rôles & permissions (groupés par realm).
+
+export interface Permission {
+  key: string;
+  label: string;
+}
+
+export interface Role {
+  realm: string;
+  name: string;
+  description: string;
+  permissions: Permission[];
+  source: "builtin" | "keycloak";
+  editable: boolean;
+}
+
+export interface RealmRoles {
+  realm: string;
+  label: string;
+  managed: boolean; // création/suppression possibles via l'API ?
+  roles: Role[];
+}
+
 // Base de connaissances (ingestion admin).
 
 export interface KnowledgeSource {
