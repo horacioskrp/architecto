@@ -12,8 +12,14 @@
   "ssoSessionMaxLifespan": 36000,
   "roles": {
     "realm": [
-      { "name": "copilot-user", "description": "Acces a l'app Architecto (utilisateur entreprise)" },
-      { "name": "project-owner", "description": "Peut administrer ses propres projets" }
+      {
+        "name": "copilot-user",
+        "description": "Acces a l'app Architecto (utilisateur entreprise)"
+      },
+      {
+        "name": "project-owner",
+        "description": "Peut administrer ses propres projets"
+      }
     ]
   },
   "clients": [
@@ -32,7 +38,9 @@
         "http://localhost/*",
         "http://localhost:5173/*"
       ],
-      "webOrigins": ["+"],
+      "webOrigins": [
+        "+"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://127.0.0.1/*##http://localhost/*"
@@ -80,8 +88,14 @@
       "enabled": true,
       "serviceAccountClientId": "architecto-admin-sa",
       "clientRoles": {
-        "realm-management": ["manage-users", "view-users", "query-users", "query-groups"]
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "query-groups"
+        ]
       }
     }
-  ]
+  ],
+  "loginTheme": "architecto"
 }

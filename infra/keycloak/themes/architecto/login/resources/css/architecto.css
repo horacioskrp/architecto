@@ -1,0 +1,353 @@
+/* =========================================================================
+   Thème de connexion Architecto — maquette split-screen, palette noir.
+   Gauche : formulaire sur fond clair. Droite : panneau de marque noir + motif.
+   Cible les ids/attributs stables émis par les pages Keycloak héritées.
+   ========================================================================= */
+
+:root {
+  --ac-ink: #101010;          /* noir de marque (texte fort, boutons) */
+  --ac-ink-hover: #262626;
+  --ac-panel: #0b0b0c;        /* fond du panneau droit */
+  --ac-panel-2: #16171a;
+  --ac-text: #1c1c1e;
+  --ac-muted: #6b7280;
+  --ac-line: #e3e4e8;
+  --ac-field-bg: #fff;
+  --ac-field-focus: #101010;
+  --ac-danger: #c0392b;
+  --ac-danger-bg: #fdecea;
+  --ac-success: #1e7e4f;
+  --ac-success-bg: #e8f5ee;
+  --ac-info: #2f6f9f;
+  --ac-info-bg: #e9f2f9;
+  --ac-warning: #9a6b00;
+  --ac-warning-bg: #fdf3e2;
+  --ac-radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+html.ac-html, body.ac-body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body.ac-body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  color: var(--ac-text);
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ───────────────────────── Shell split-screen ───────────────────────── */
+.ac-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ───────────────────────── Panneau gauche ───────────────────────── */
+.ac-left {
+  display: flex;
+  justify-content: center;
+  padding: 2.5rem;
+}
+.ac-left-inner {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.ac-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  margin: 1.5rem 0 auto;
+}
+.ac-brand--ink { color: var(--ac-ink); }
+.ac-brand .ac-logo { display: block; }
+.ac-brand-name {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ac-ink);
+}
+
+/* Carte formulaire centrée verticalement */
+.ac-card {
+  margin: auto 0;
+  padding: 1.5rem 0;
+}
+
+.ac-head { margin-bottom: 1.5rem; }
+.ac-title {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ac-ink);
+  line-height: 1.15;
+}
+
+/* ───────────────────────── Formulaire ───────────────────────── */
+.ac-form form { margin: 0; }
+
+.ac-form label,
+.ac-form .pf-c-form__label,
+#kc-form-login label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ac-text);
+  margin: 0 0 0.4rem;
+}
+
+.ac-form input[type="text"],
+.ac-form input[type="email"],
+.ac-form input[type="password"],
+.ac-form input[type="tel"],
+.ac-form input[type="number"],
+.ac-form select,
+#kc-form-login input[type="text"],
+#kc-form-login input[type="password"] {
+  width: 100%;
+  height: 44px;
+  padding: 0 0.85rem;
+  font-size: 0.92rem;
+  color: var(--ac-text);
+  background: var(--ac-field-bg);
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ac-form input::placeholder { color: #a6abb3; }
+.ac-form input:focus,
+.ac-form select:focus,
+#kc-form-login input:focus {
+  border-color: var(--ac-field-focus);
+  box-shadow: 0 0 0 3px rgba(16, 16, 16, 0.12);
+}
+
+/* Espacement entre groupes de champs */
+.ac-form .pf-c-form__group,
+#kc-form-login > div {
+  margin-bottom: 1.1rem;
+}
+
+/* Groupe mot de passe + bouton œil */
+.ac-form .pf-c-input-group,
+.ac-form .pf-v5-c-input-group,
+.ac-form [class*="InputGroup"] {
+  position: relative;
+  display: block;
+}
+.ac-form button[data-password-toggle] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 44px;
+  width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ac-muted);
+}
+.ac-form button[data-password-toggle] i { display: none; }  /* icône FA non chargée */
+.ac-form button[data-password-toggle]::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: center / contain no-repeat
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="black" d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8zm0-2a2 2 0 100-4 2 2 0 000 4z"/></svg>');
+  mask: center / contain no-repeat
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="black" d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8zm0-2a2 2 0 100-4 2 2 0 000 4z"/></svg>');
+}
+.ac-form button[data-password-toggle].is-visible,
+.ac-form button[data-password-toggle][aria-label*="Hide"],
+.ac-form button[data-password-toggle][aria-label*="Masquer"] { color: var(--ac-ink); }
+
+/* Ligne options : remember-me (gauche) + mot de passe oublié (droite) */
+#kc-form-options {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ac-form #kc-form-login .pf-c-form__group:has(#kc-form-options),
+#kc-form-login #kc-form-options {
+  margin-bottom: 1.25rem;
+}
+#kc-form-options .checkbox label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-weight: 500;
+  color: var(--ac-muted);
+  cursor: pointer;
+}
+#kc-form-options input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ac-ink); }
+
+/* Liens (mot de passe oublié, inscription, retour) */
+.ac-card a {
+  color: var(--ac-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ac-card a:hover { color: var(--ac-ink-hover); }
+
+/* Place le lien "mot de passe oublié" à droite de la ligne d'options */
+.pf-c-login__main-footer-band,
+#kc-form-options + .ac-options-right { margin-left: auto; }
+
+/* ───────────────────────── Bouton principal ───────────────────────── */
+.ac-form input[type="submit"],
+.ac-form button[type="submit"],
+#kc-login,
+#kc-form-buttons input[type="submit"] {
+  width: 100%;
+  height: 46px;
+  margin-top: 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--ac-ink);
+  border: 0;
+  border-radius: var(--ac-radius);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.02s ease;
+}
+.ac-form input[type="submit"]:hover,
+.ac-form button[type="submit"]:hover,
+#kc-login:hover { background: var(--ac-ink-hover); }
+.ac-form input[type="submit"]:active,
+#kc-login:active { transform: translateY(1px); }
+
+/* Bouton secondaire (annuler / retour) éventuel */
+.ac-form button.pf-m-secondary,
+.ac-form input.pf-m-secondary,
+.ac-form a.pf-c-button {
+  width: 100%;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: var(--ac-ink);
+  background: #fff;
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
+  text-decoration: none;
+  margin-top: 0.6rem;
+}
+
+/* ───────────────────────── Zone info / inscription ───────────────────────── */
+.ac-info {
+  margin-top: 1.4rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--ac-line);
+  font-size: 0.9rem;
+  color: var(--ac-muted);
+  text-align: center;
+}
+#kc-registration, #kc-registration-container { text-align: center; }
+
+/* ───────────────────────── Alertes ───────────────────────── */
+.ac-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 1.1rem;
+  border-radius: var(--ac-radius);
+  font-size: 0.87rem;
+  line-height: 1.35;
+  border: 1px solid transparent;
+}
+.ac-alert--error   { background: var(--ac-danger-bg);  color: var(--ac-danger);  border-color: #f3c6c0; }
+.ac-alert--success { background: var(--ac-success-bg); color: var(--ac-success); border-color: #bfe3cf; }
+.ac-alert--info    { background: var(--ac-info-bg);    color: var(--ac-info);    border-color: #c6ddee; }
+.ac-alert--warning { background: var(--ac-warning-bg); color: var(--ac-warning); border-color: #eedab0; }
+
+/* Erreurs par champ (Keycloak émet #input-error / .pf-m-error) */
+#input-error, .pf-c-form__helper-text.pf-m-error, .kc-feedback-text,
+.ac-form .pf-m-error {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--ac-danger);
+}
+.ac-required-note { font-size: 0.8rem; color: var(--ac-muted); margin-bottom: 0.9rem; }
+.ac-req { color: var(--ac-danger); }
+
+/* ───────────────────────── Pied gauche ───────────────────────── */
+.ac-foot {
+  margin-top: auto;
+  padding-top: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--ac-muted);
+}
+.ac-locale { display: flex; gap: 0.75rem; }
+.ac-locale-link { color: var(--ac-muted); text-decoration: none; font-weight: 500; }
+.ac-locale-link.is-active { color: var(--ac-ink); text-decoration: underline; }
+
+/* ───────────────────────── Panneau droit (marque) ───────────────────────── */
+.ac-right {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(120% 120% at 70% 20%, var(--ac-panel-2) 0%, var(--ac-panel) 60%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Motif géométrique subtil (grille de carrés dispersés) */
+.ac-right-pattern {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><g fill="none" stroke="white" stroke-opacity="0.07" stroke-width="1"><path d="M0 20h80M0 40h80M0 60h80M20 0v80M40 0v80M60 0v80"/></g><g fill="white" fill-opacity="0.05"><rect x="20" y="20" width="20" height="20"/><rect x="60" y="40" width="20" height="20"/><rect x="0" y="60" width="20" height="20"/></g></svg>');
+  background-size: 80px 80px;
+  -webkit-mask-image: radial-gradient(130% 100% at 50% 50%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(130% 100% at 50% 50%, #000 55%, transparent 100%);
+}
+.ac-right-brand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  color: #fff;
+}
+.ac-right-brand .ac-logo { width: 64px; height: 64px; margin-bottom: 0.75rem; }
+.ac-right-name { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; }
+.ac-right-sub {
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ───────────────────────── Responsive : masque le panneau droit ───────────────────────── */
+@media (max-width: 860px) {
+  .ac-shell { grid-template-columns: 1fr; }
+  .ac-right { display: none; }
+  .ac-left { padding: 1.5rem; }
+  .ac-left-inner { max-width: 400px; }
+}

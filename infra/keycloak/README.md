@@ -37,6 +37,31 @@ uniquement** (défini dans le realm importé et dans `docker-compose.yml`). En
 staging/prod : régénérer le secret côté Keycloak et l'injecter via
 `AUTH_ADMIN_SA_CLIENT_SECRET` (jamais commité).
 
+## Thème de connexion `architecto`
+
+Thème de login maison (split-screen, palette noir, logo Architecto), appliqué aux
+pages de connexion **et associées** (mot de passe oublié, mise à jour, OTP…).
+
+- Source : [`themes/architecto/login/`](themes/architecto/login/) — `template.ftl`
+  (gabarit split-screen), `resources/css/architecto.css`, `resources/img/`.
+- Monté dans le conteneur : `./infra/keycloak/themes:/opt/keycloak/themes:ro`
+  (cf. `docker-compose.yml`).
+- Activé par realm via `"loginTheme": "architecto"` dans `realms/*.json`
+  (appliqué **à l'import** d'un realm neuf).
+
+> L'import de realm est idempotent **à la création** : si le realm existe déjà,
+> modifier le JSON ne suffit pas. Appliquer le thème à chaud :
+>
+> ```bash
+> docker exec architecto-keycloak /opt/keycloak/bin/kcadm.sh config credentials \
+>   --server http://localhost:8080 --realm master --user admin --password admin
+> docker exec architecto-keycloak /opt/keycloak/bin/kcadm.sh \
+>   update realms/architecto-manager -s loginTheme=architecto
+> ```
+>
+> En `start-dev`, le cache de thèmes est désactivé : un rechargement suffit pour
+> voir les modifications du template/CSS.
+
 ## Production (notes)
 
 - `start` (pas `start-dev`) derrière TLS, `KC_HOSTNAME` défini, `sslRequired`
