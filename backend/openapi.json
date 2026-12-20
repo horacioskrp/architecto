@@ -839,8 +839,49 @@
         "title": "RoleOut",
         "type": "object"
       },
+      "RoleUpdateIn": {
+        "description": "Édition d'un rôle corp personnalisé : description et/ou permissions (partiel).",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          }
+        },
+        "title": "RoleUpdateIn",
+        "type": "object"
+      },
       "RolesByRealm": {
         "properties": {
+          "catalog": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PermissionOut"
+            },
+            "title": "Catalog",
+            "type": "array"
+          },
           "realms": {
             "items": {
               "$ref": "#/components/schemas/RealmRolesOut"
@@ -2109,6 +2150,50 @@
           }
         },
         "summary": "Delete Role",
+        "tags": [
+          "management"
+        ]
+      },
+      "put": {
+        "description": "Édite un rôle **personnalisé** du realm corp (description et/ou permissions).",
+        "operationId": "update_role_api_v1_management_roles__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Role",
         "tags": [
           "management"
         ]

@@ -102,6 +102,36 @@ _CORP_ROLES: list[RoleView] = [
     ),
 ]
 
+# Catalogue des permissions attribuables (clés stables). Les rôles corp
+# personnalisés portent leurs permissions dans l'attribut Keycloak `permissions`
+# (descriptif : l'application n'applique que les rôles builtin en code).
+ALL_PERMISSIONS: list[Permission] = [
+    P_USE_APP,
+    P_MANAGE_TEAMS,
+    P_MANAGE_USERS,
+    P_MANAGE_KNOWLEDGE,
+    P_MANAGE_ROLES,
+    P_READ_AUDIT,
+]
+_PERMISSION_BY_KEY: dict[str, Permission] = {p.key: p for p in ALL_PERMISSIONS}
+
+
+def valid_permission_keys() -> frozenset[str]:
+    return frozenset(_PERMISSION_BY_KEY)
+
+
+def permissions_from_keys(keys: list[str]) -> list[Permission]:
+    """Mappe des clés de permission vers le catalogue (clé inconnue → libellé = clé)."""
+    seen: set[str] = set()
+    out: list[Permission] = []
+    for key in keys:
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(_PERMISSION_BY_KEY.get(key, Permission(key, key)))
+    return out
+
+
 REALM_LABELS = {
     MANAGER_REALM: "Administration (realm manager)",
     CORP_REALM: "Application (realm corp)",
@@ -135,18 +165,18 @@ def builtin_corp_role_names() -> frozenset[str]:
     return frozenset(r.name for r in _CORP_ROLES)
 
 
-def merge_corp_live_roles(live: list[tuple[str, str | None]]) -> list[RoleView]:
+def merge_corp_live_roles(live: list[tuple[str, str | None, list[str]]]) -> list[RoleView]:
     """Fusionne les rôles builtin corp avec les rôles live de Keycloak.
 
     - un rôle builtin présent en live garde sa description/permissions riches ;
-    - un rôle live inconnu du catalogue est ajouté (source Keycloak, éditable,
-      permissions inconnues) ;
+    - un rôle live inconnu du catalogue est ajouté (source Keycloak, éditable),
+      ses permissions proviennent de l'attribut `permissions` du rôle ;
     - les rôles techniques Keycloak sont ignorés.
     """
     builtin = builtin_corp_roles()
     known = {r.name for r in builtin}
     extra: list[RoleView] = []
-    for name, description in live:
+    for name, description, perm_keys in live:
         if name in known or _is_reserved(name):
             continue
         extra.append(
@@ -154,7 +184,7 @@ def merge_corp_live_roles(live: list[tuple[str, str | None]]) -> list[RoleView]:
                 realm=CORP_REALM,
                 name=name,
                 description=description or "Rôle personnalisé (Keycloak).",
-                permissions=[],
+                permissions=permissions_from_keys(perm_keys),
                 source=SOURCE_KEYCLOAK,
                 editable=True,
             )

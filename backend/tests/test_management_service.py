@@ -18,6 +18,7 @@ from architecto.features.management.service import (
     OrganizationExistsError,
     OrganizationNotFoundError,
     RoleExistsError,
+    RoleInvalidPermissionError,
     RoleNotFoundError,
     RoleProtectedError,
 )
@@ -147,6 +148,8 @@ class FakeUserDirectory:
             "default-roles-architecto-corp": "technique",
             "beta-tester": "Accès anticipé",
         }
+        # permissions attachées (attribut Keycloak `permissions`) par rôle
+        self.realm_role_perms: dict[str, list[str]] = {}
 
     async def list_users(self, max_results: int = 100) -> list[UserRecord]:
         return list(self.users)
@@ -165,14 +168,30 @@ class FakeUserDirectory:
     async def assign_realm_role(self, user_id: str, role: str) -> None:
         self.roles.append((user_id, role))
 
-    async def list_realm_roles(self) -> list[tuple[str, str | None]]:
-        return list(self.realm_roles.items())
+    async def list_realm_roles(self) -> list[tuple[str, str | None, list[str]]]:
+        return [
+            (name, desc, list(self.realm_role_perms.get(name, [])))
+            for name, desc in self.realm_roles.items()
+        ]
 
     async def create_realm_role(self, name: str, description: str | None = None) -> None:
         self.realm_roles[name] = description
 
+    async def update_realm_role(
+        self,
+        name: str,
+        *,
+        description: str | None = None,
+        permissions: list[str] | None = None,
+    ) -> None:
+        if description is not None:
+            self.realm_roles[name] = description
+        if permissions is not None:
+            self.realm_role_perms[name] = list(permissions)
+
     async def delete_realm_role(self, name: str) -> None:
         self.realm_roles.pop(name, None)
+        self.realm_role_perms.pop(name, None)
 
 
 def _service() -> tuple[ManagementService, FakeAuditStore]:
@@ -389,3 +408,39 @@ async def test_delete_custom_corp_role_records_audit() -> None:
     await svc.delete_corp_role(actor_sub="a", name="beta-tester")
     assert "beta-tester" not in directory.realm_roles
     assert audit.events[-1].action == "role.delete"
+
+
+async def test_update_custom_corp_role_sets_permissions_and_audits() -> None:
+    svc, audit, directory = _service_with_dir()
+    await svc.update_corp_role(
+        actor_sub="a",
+        name="beta-tester",
+        description="Accès beta",
+        permissions=["use:app", "read:audit"],
+    )
+    assert directory.realm_roles["beta-tester"] == "Accès beta"
+    assert directory.realm_role_perms["beta-tester"] == ["use:app", "read:audit"]
+    assert audit.events[-1].action == "role.update"
+    # les permissions ressortent dans la vue
+    groups = await svc.list_roles()
+    corp = next(g for g in groups if g.realm == "architecto-corp")
+    beta = next(r for r in corp.roles if r.name == "beta-tester")
+    assert {p.key for p in beta.permissions} == {"use:app", "read:audit"}
+
+
+async def test_update_builtin_corp_role_is_protected() -> None:
+    svc, _, _ = _service_with_dir()
+    with pytest.raises(RoleProtectedError):
+        await svc.update_corp_role(actor_sub="a", name="copilot-user", description="x")
+
+
+async def test_update_unknown_corp_role_raises() -> None:
+    svc, _, _ = _service_with_dir()
+    with pytest.raises(RoleNotFoundError):
+        await svc.update_corp_role(actor_sub="a", name="ghost", description="x")
+
+
+async def test_update_corp_role_rejects_unknown_permission() -> None:
+    svc, _, _ = _service_with_dir()
+    with pytest.raises(RoleInvalidPermissionError):
+        await svc.update_corp_role(actor_sub="a", name="beta-tester", permissions=["use:app", "bogus"])

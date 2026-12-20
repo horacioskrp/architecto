@@ -186,6 +186,8 @@ def test_list_roles_grouped_by_realm(client_with_dir: TestClient) -> None:
     assert {"copilot-user", "beta-tester"} <= corp_names
     pa = next(r for r in realms["architecto-manager"]["roles"] if r["name"] == "platform-admin")
     assert {p["key"] for p in pa["permissions"]} >= {"manage:teams", "read:audit"}
+    # catalogue de permissions attribuables exposé pour l'UI
+    assert {p["key"] for p in data["catalog"]} >= {"use:app", "manage:teams", "read:audit"}
 
 
 def test_list_roles_without_directory_builtin_only(client: TestClient) -> None:
@@ -225,3 +227,33 @@ def test_delete_custom_role_is_204(client_with_dir: TestClient) -> None:
 
 def test_roles_create_without_directory_is_503(client: TestClient) -> None:
     assert client.post("/management/roles", json={"name": "qa"}).status_code == 503
+
+
+def test_update_custom_role_permissions_is_204(client_with_dir: TestClient) -> None:
+    res = client_with_dir.put(
+        "/management/roles/beta-tester",
+        json={"description": "Accès beta", "permissions": ["use:app", "read:audit"]},
+    )
+    assert res.status_code == 204
+    # la vue reflète les nouvelles permissions
+    data = client_with_dir.get("/management/roles").json()
+    corp = next(g for g in data["realms"] if g["realm"] == "architecto-corp")
+    beta = next(r for r in corp["roles"] if r["name"] == "beta-tester")
+    assert {p["key"] for p in beta["permissions"]} == {"use:app", "read:audit"}
+    actions = [e["action"] for e in client_with_dir.get("/management/audit").json()["events"]]
+    assert "role.update" in actions
+
+
+def test_update_builtin_role_is_409(client_with_dir: TestClient) -> None:
+    res = client_with_dir.put("/management/roles/copilot-user", json={"description": "x"})
+    assert res.status_code == 409
+
+
+def test_update_unknown_role_is_404(client_with_dir: TestClient) -> None:
+    res = client_with_dir.put("/management/roles/ghost", json={"description": "x"})
+    assert res.status_code == 404
+
+
+def test_update_role_invalid_permission_is_422(client_with_dir: TestClient) -> None:
+    res = client_with_dir.put("/management/roles/beta-tester", json={"permissions": ["bogus"]})
+    assert res.status_code == 422

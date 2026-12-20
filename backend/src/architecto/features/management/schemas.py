@@ -91,11 +91,20 @@ class RealmRolesOut(BaseModel):
 
 class RolesByRealm(BaseModel):
     realms: list[RealmRolesOut]
+    # Permissions attribuables (pour l'UI « Ajouter des permissions »).
+    catalog: list[PermissionOut] = []
 
 
 class RoleCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$")
     description: str | None = Field(default=None, max_length=255)
+
+
+class RoleUpdateIn(BaseModel):
+    """Édition d'un rôle corp personnalisé : description et/ou permissions (partiel)."""
+
+    description: str | None = Field(default=None, max_length=255)
+    permissions: list[str] | None = Field(default=None)
 
 
 class AuditOut(BaseModel):

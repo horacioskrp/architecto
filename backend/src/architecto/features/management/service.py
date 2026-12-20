@@ -21,6 +21,7 @@ from architecto.features.management.roles_catalog import (
     builtin_corp_roles,
     builtin_manager_roles,
     merge_corp_live_roles,
+    valid_permission_keys,
 )
 
 
@@ -53,7 +54,11 @@ class RoleNotFoundError(Exception):
 
 
 class RoleProtectedError(Exception):
-    """Rôle builtin : non supprimable via l'API."""
+    """Rôle builtin : non modifiable/supprimable via l'API (catalogue en code)."""
+
+
+class RoleInvalidPermissionError(Exception):
+    """Une clé de permission demandée n'existe pas dans le catalogue."""
 
 
 class ManagementService:
@@ -243,7 +248,7 @@ class ManagementService:
     ) -> None:
         """Crée un rôle dans le realm corp (le seul administrable par le compte)."""
         directory = self._require_directory()
-        existing = {n for n, _ in await directory.list_realm_roles()}
+        existing = {n for n, _, _ in await directory.list_realm_roles()}
         if name in existing:
             raise RoleExistsError(name)
         await directory.create_realm_role(name, description)
@@ -255,12 +260,47 @@ class ManagementService:
             detail=f"description={description}" if description else "",
         )
 
+    async def update_corp_role(
+        self,
+        *,
+        actor_sub: str,
+        name: str,
+        description: str | None = None,
+        permissions: list[str] | None = None,
+    ) -> None:
+        """Édite un rôle **personnalisé** du realm corp (description et/ou permissions).
+
+        Les rôles builtin sont protégés : leur description et leurs permissions
+        sont la source de vérité du catalogue (en code), jamais éditables ici.
+        """
+        if name in builtin_corp_role_names():
+            raise RoleProtectedError(name)
+        if permissions is not None:
+            unknown = set(permissions) - valid_permission_keys()
+            if unknown:
+                raise RoleInvalidPermissionError(", ".join(sorted(unknown)))
+        directory = self._require_directory()
+        existing = {n for n, _, _ in await directory.list_realm_roles()}
+        if name not in existing:
+            raise RoleNotFoundError(name)
+        await directory.update_realm_role(name, description=description, permissions=permissions)
+        changed = ",".join(
+            k for k, v in (("description", description), ("permissions", permissions)) if v is not None
+        )
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="role.update",
+            target=name,
+            realm="corp",
+            detail=f"fields={changed}" if changed else "",
+        )
+
     async def delete_corp_role(self, *, actor_sub: str, name: str) -> None:
         """Supprime un rôle personnalisé du realm corp (jamais un rôle builtin)."""
         if name in builtin_corp_role_names():
             raise RoleProtectedError(name)
         directory = self._require_directory()
-        existing = {n for n, _ in await directory.list_realm_roles()}
+        existing = {n for n, _, _ in await directory.list_realm_roles()}
         if name not in existing:
             raise RoleNotFoundError(name)
         await directory.delete_realm_role(name)

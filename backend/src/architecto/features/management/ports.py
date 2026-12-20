@@ -116,12 +116,25 @@ class UserDirectory(Protocol):
 
     async def assign_realm_role(self, user_id: str, role: str) -> None: ...
 
-    async def list_realm_roles(self) -> list[tuple[str, str | None]]:
-        """Rôles realm (corp) : liste de `(nom, description)`."""
+    async def list_realm_roles(self) -> list[tuple[str, str | None, list[str]]]:
+        """Rôles realm (corp) : liste de `(nom, description, clés de permission)`.
+
+        Les permissions sont portées par l'attribut Keycloak `permissions` du rôle.
+        """
         ...
 
     async def create_realm_role(self, name: str, description: str | None = None) -> None:
         """Crée un rôle dans le realm corp."""
+        ...
+
+    async def update_realm_role(
+        self,
+        name: str,
+        *,
+        description: str | None = None,
+        permissions: list[str] | None = None,
+    ) -> None:
+        """Met à jour un rôle corp (description et/ou permissions). Partiel : `None` = inchangé."""
         ...
 
     async def delete_realm_role(self, name: str) -> None:

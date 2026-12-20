@@ -4,6 +4,7 @@ from architecto.features.identity import CurrentUser, require_manager
 from architecto.features.management.keycloak_admin import UserDirectoryError
 from architecto.features.management.ports import OrgRecord
 from architecto.features.management.roles_catalog import (
+    ALL_PERMISSIONS,
     CORP_REALM,
     SOURCE_KEYCLOAK,
     RealmRolesView,
@@ -23,6 +24,7 @@ from architecto.features.management.schemas import (
     RoleCreateIn,
     RoleOut,
     RolesByRealm,
+    RoleUpdateIn,
     UserEnabledIn,
     UserInviteIn,
     UserOut,
@@ -37,6 +39,7 @@ from architecto.features.management.service import (
     OrganizationExistsError,
     OrganizationNotFoundError,
     RoleExistsError,
+    RoleInvalidPermissionError,
     RoleNotFoundError,
     RoleProtectedError,
     get_management_service,
@@ -271,7 +274,10 @@ async def list_roles(
 ) -> RolesByRealm:
     """Rôles & permissions, groupés par realm (manager en lecture seule, corp géré)."""
     groups = await service.list_roles()
-    return RolesByRealm(realms=[_realm_roles_out(g) for g in groups])
+    return RolesByRealm(
+        realms=[_realm_roles_out(g) for g in groups],
+        catalog=[PermissionOut(key=p.key, label=p.label) for p in ALL_PERMISSIONS],
+    )
 
 
 @router.post("/roles", response_model=RoleOut, status_code=201)
@@ -297,6 +303,31 @@ async def create_role(
         source=SOURCE_KEYCLOAK,
         editable=True,
     )
+
+
+@router.put("/roles/{name}", status_code=204)
+async def update_role(
+    name: str,
+    payload: RoleUpdateIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Édite un rôle **personnalisé** du realm corp (description et/ou permissions)."""
+    try:
+        await service.update_corp_role(
+            actor_sub=user.sub,
+            name=name,
+            description=payload.description,
+            permissions=payload.permissions,
+        )
+    except RoleProtectedError as exc:
+        raise HTTPException(status_code=409, detail="Rôle intégré non modifiable") from exc
+    except RoleNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Rôle inconnu") from exc
+    except RoleInvalidPermissionError as exc:
+        raise HTTPException(status_code=422, detail=f"Permission inconnue : {exc}") from exc
+    except (DirectoryUnavailableError, UserDirectoryError) as exc:
+        raise _directory_error(exc) from exc
 
 
 @router.delete("/roles/{name}", status_code=204)
