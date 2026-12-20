@@ -103,6 +103,13 @@ Rôles realm : `copilot-user` (accès à l'app), `project-owner` (optionnel).
 > Un *audience mapper* ajoute `architecto-api` dans l'`aud` des tokens corp et
 > manager, pour que le backend valide l'audience de façon uniforme.
 
+### Thème de connexion
+
+Les deux realms portent le thème de login maison **`architecto`** (`loginTheme`) :
+pages de connexion et associées (mot de passe oublié, OTP…) en split-screen,
+palette noir, logo Architecto. Source, montage et activation :
+[`infra/keycloak/README.md`](../../../infra/keycloak/README.md).
+
 ### Fédération (hors périmètre initial)
 
 Décision de départ : **Keycloak seul**. Les users corp sont créés / gérés dans le
