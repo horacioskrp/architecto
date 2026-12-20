@@ -17,6 +17,9 @@ from architecto.features.management.service import (
     OrganizationActiveError,
     OrganizationExistsError,
     OrganizationNotFoundError,
+    RoleExistsError,
+    RoleNotFoundError,
+    RoleProtectedError,
 )
 
 
@@ -137,6 +140,13 @@ class FakeUserDirectory:
         self.users: list[UserRecord] = [UserRecord("u1", "alice", "a@x", True)]
         self._id = 1
         self.roles: list[tuple[str, str]] = []
+        # rôles realm corp (nom -> description) ; builtin + un rôle custom
+        self.realm_roles: dict[str, str | None] = {
+            "copilot-user": "Accès app",
+            "project-owner": None,
+            "default-roles-architecto-corp": "technique",
+            "beta-tester": "Accès anticipé",
+        }
 
     async def list_users(self, max_results: int = 100) -> list[UserRecord]:
         return list(self.users)
@@ -154,6 +164,15 @@ class FakeUserDirectory:
 
     async def assign_realm_role(self, user_id: str, role: str) -> None:
         self.roles.append((user_id, role))
+
+    async def list_realm_roles(self) -> list[tuple[str, str | None]]:
+        return list(self.realm_roles.items())
+
+    async def create_realm_role(self, name: str, description: str | None = None) -> None:
+        self.realm_roles[name] = description
+
+    async def delete_realm_role(self, name: str) -> None:
+        self.realm_roles.pop(name, None)
 
 
 def _service() -> tuple[ManagementService, FakeAuditStore]:
@@ -305,3 +324,68 @@ async def test_user_ops_without_directory_raise() -> None:
     svc, _ = _service()
     with pytest.raises(DirectoryUnavailableError):
         await svc.list_users()
+
+
+# --- rôles & permissions ----------------------------------------------------
+
+
+async def test_list_roles_groups_by_realm_with_live_corp() -> None:
+    svc, _, _ = _service_with_dir()
+    groups = await svc.list_roles()
+    realms = {g.realm: g for g in groups}
+    assert set(realms) == {"architecto-manager", "architecto-corp"}
+    # manager : lecture seule, rôles builtin
+    assert realms["architecto-manager"].managed is False
+    assert {r.name for r in realms["architecto-manager"].roles} == {
+        "platform-admin",
+        "user-manager",
+        "auditor",
+    }
+    # corp : géré ; rôles builtin + live custom, sans les rôles techniques
+    corp_names = {r.name for r in realms["architecto-corp"].roles}
+    assert {"copilot-user", "project-owner", "beta-tester"} <= corp_names
+    assert "default-roles-architecto-corp" not in corp_names
+    beta = next(r for r in realms["architecto-corp"].roles if r.name == "beta-tester")
+    assert beta.source == "keycloak" and beta.editable is True
+    copilot = next(r for r in realms["architecto-corp"].roles if r.name == "copilot-user")
+    assert copilot.source == "builtin" and copilot.editable is False
+
+
+async def test_list_roles_without_directory_falls_back_to_builtin() -> None:
+    svc, _ = _service()
+    groups = await svc.list_roles()
+    corp = next(g for g in groups if g.realm == "architecto-corp")
+    assert {r.name for r in corp.roles} == {"copilot-user", "project-owner"}
+
+
+async def test_create_corp_role_records_audit() -> None:
+    svc, audit, directory = _service_with_dir()
+    await svc.create_corp_role(actor_sub="a", name="qa", description="Testeurs QA")
+    assert directory.realm_roles.get("qa") == "Testeurs QA"
+    assert audit.events[-1].action == "role.create"
+    assert audit.events[-1].target == "qa"
+
+
+async def test_create_existing_corp_role_raises() -> None:
+    svc, _, _ = _service_with_dir()
+    with pytest.raises(RoleExistsError):
+        await svc.create_corp_role(actor_sub="a", name="copilot-user")
+
+
+async def test_delete_builtin_corp_role_is_protected() -> None:
+    svc, _, _ = _service_with_dir()
+    with pytest.raises(RoleProtectedError):
+        await svc.delete_corp_role(actor_sub="a", name="copilot-user")
+
+
+async def test_delete_unknown_corp_role_raises() -> None:
+    svc, _, _ = _service_with_dir()
+    with pytest.raises(RoleNotFoundError):
+        await svc.delete_corp_role(actor_sub="a", name="ghost")
+
+
+async def test_delete_custom_corp_role_records_audit() -> None:
+    svc, audit, directory = _service_with_dir()
+    await svc.delete_corp_role(actor_sub="a", name="beta-tester")
+    assert "beta-tester" not in directory.realm_roles
+    assert audit.events[-1].action == "role.delete"

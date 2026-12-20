@@ -68,6 +68,36 @@ class UserRoleIn(BaseModel):
     role: str = Field(min_length=1, max_length=64)
 
 
+class PermissionOut(BaseModel):
+    key: str
+    label: str
+
+
+class RoleOut(BaseModel):
+    realm: str
+    name: str
+    description: str
+    permissions: list[PermissionOut]
+    source: str  # "builtin" | "keycloak"
+    editable: bool  # supprimable via l'API (rôles corp personnalisés)
+
+
+class RealmRolesOut(BaseModel):
+    realm: str
+    label: str
+    managed: bool  # création/suppression de rôles possibles via l'API ?
+    roles: list[RoleOut]
+
+
+class RolesByRealm(BaseModel):
+    realms: list[RealmRolesOut]
+
+
+class RoleCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$")
+    description: str | None = Field(default=None, max_length=255)
+
+
 class AuditOut(BaseModel):
     id: str
     actor_sub: str

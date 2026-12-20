@@ -97,3 +97,13 @@ class KeycloakUserDirectory(UserDirectory):
             f"/users/{user_id}/role-mappings/realm",
             json=[{"id": role_rep["id"], "name": role_rep["name"]}],
         )
+
+    async def list_realm_roles(self) -> list[tuple[str, str | None]]:
+        resp = await self._request("GET", "/roles")
+        return [(r.get("name", ""), r.get("description")) for r in resp.json()]
+
+    async def create_realm_role(self, name: str, description: str | None = None) -> None:
+        await self._request("POST", "/roles", json={"name": name, "description": description or ""})
+
+    async def delete_realm_role(self, name: str) -> None:
+        await self._request("DELETE", f"/roles/{name}")

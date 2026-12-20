@@ -171,3 +171,57 @@ def test_assign_user_role(client_with_dir: TestClient) -> None:
 def test_users_unavailable_without_directory_is_503(client: TestClient) -> None:
     # service sans annuaire (fixture `client`) → 503
     assert client.get("/management/users").status_code == 503
+
+
+# --- endpoints rôles & permissions ------------------------------------------
+
+
+def test_list_roles_grouped_by_realm(client_with_dir: TestClient) -> None:
+    data = client_with_dir.get("/management/roles").json()
+    realms = {g["realm"]: g for g in data["realms"]}
+    assert set(realms) == {"architecto-manager", "architecto-corp"}
+    assert realms["architecto-manager"]["managed"] is False
+    assert realms["architecto-corp"]["managed"] is True
+    corp_names = {r["name"] for r in realms["architecto-corp"]["roles"]}
+    assert {"copilot-user", "beta-tester"} <= corp_names
+    pa = next(r for r in realms["architecto-manager"]["roles"] if r["name"] == "platform-admin")
+    assert {p["key"] for p in pa["permissions"]} >= {"manage:teams", "read:audit"}
+
+
+def test_list_roles_without_directory_builtin_only(client: TestClient) -> None:
+    data = client.get("/management/roles").json()
+    corp = next(g for g in data["realms"] if g["realm"] == "architecto-corp")
+    assert {r["name"] for r in corp["roles"]} == {"copilot-user", "project-owner"}
+
+
+def test_create_role_and_audit(client_with_dir: TestClient) -> None:
+    res = client_with_dir.post("/management/roles", json={"name": "qa-team"})
+    assert res.status_code == 201
+    assert res.json()["name"] == "qa-team"
+    actions = [e["action"] for e in client_with_dir.get("/management/audit").json()["events"]]
+    assert "role.create" in actions
+
+
+def test_create_duplicate_role_is_409(client_with_dir: TestClient) -> None:
+    res = client_with_dir.post("/management/roles", json={"name": "copilot-user"})
+    assert res.status_code == 409
+
+
+def test_create_role_invalid_name_is_422(client_with_dir: TestClient) -> None:
+    assert client_with_dir.post("/management/roles", json={"name": "a b"}).status_code == 422
+
+
+def test_delete_builtin_role_is_409(client_with_dir: TestClient) -> None:
+    assert client_with_dir.delete("/management/roles/copilot-user").status_code == 409
+
+
+def test_delete_unknown_role_is_404(client_with_dir: TestClient) -> None:
+    assert client_with_dir.delete("/management/roles/ghost").status_code == 404
+
+
+def test_delete_custom_role_is_204(client_with_dir: TestClient) -> None:
+    assert client_with_dir.delete("/management/roles/beta-tester").status_code == 204
+
+
+def test_roles_create_without_directory_is_503(client: TestClient) -> None:
+    assert client.post("/management/roles", json={"name": "qa"}).status_code == 503

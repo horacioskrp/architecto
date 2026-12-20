@@ -682,6 +682,24 @@
         "title": "OrgsList",
         "type": "object"
       },
+      "PermissionOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "PermissionOut",
+        "type": "object"
+      },
       "ProjectOut": {
         "properties": {
           "decision_count": {
@@ -719,6 +737,122 @@
           "projects"
         ],
         "title": "ProjectsList",
+        "type": "object"
+      },
+      "RealmRolesOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "managed": {
+            "title": "Managed",
+            "type": "boolean"
+          },
+          "realm": {
+            "title": "Realm",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleOut"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "realm",
+          "label",
+          "managed",
+          "roles"
+        ],
+        "title": "RealmRolesOut",
+        "type": "object"
+      },
+      "RoleCreateIn": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 2,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RoleCreateIn",
+        "type": "object"
+      },
+      "RoleOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionOut"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "realm": {
+            "title": "Realm",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "realm",
+          "name",
+          "description",
+          "permissions",
+          "source",
+          "editable"
+        ],
+        "title": "RoleOut",
+        "type": "object"
+      },
+      "RolesByRealm": {
+        "properties": {
+          "realms": {
+            "items": {
+              "$ref": "#/components/schemas/RealmRolesOut"
+            },
+            "title": "Realms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "realms"
+        ],
+        "title": "RolesByRealm",
         "type": "object"
       },
       "SourceDetail": {
@@ -1877,6 +2011,104 @@
           }
         },
         "summary": "List Grants",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/roles": {
+      "get": {
+        "description": "Rôles & permissions, groupés par realm (manager en lecture seule, corp géré).",
+        "operationId": "list_roles_api_v1_management_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesByRealm"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Roles",
+        "tags": [
+          "management"
+        ]
+      },
+      "post": {
+        "description": "Crée un rôle personnalisé dans le realm **corp** (seul realm administrable).",
+        "operationId": "create_role_api_v1_management_roles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Role",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/roles/{name}": {
+      "delete": {
+        "description": "Supprime un rôle **personnalisé** du realm corp (jamais un rôle builtin).",
+        "operationId": "delete_role_api_v1_management_roles__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Role",
         "tags": [
           "management"
         ]

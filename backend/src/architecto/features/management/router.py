@@ -3,6 +3,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from architecto.features.identity import CurrentUser, require_manager
 from architecto.features.management.keycloak_admin import UserDirectoryError
 from architecto.features.management.ports import OrgRecord
+from architecto.features.management.roles_catalog import (
+    CORP_REALM,
+    SOURCE_KEYCLOAK,
+    RealmRolesView,
+)
 from architecto.features.management.schemas import (
     AuditList,
     AuditOut,
@@ -13,6 +18,11 @@ from architecto.features.management.schemas import (
     OrgIn,
     OrgOut,
     OrgsList,
+    PermissionOut,
+    RealmRolesOut,
+    RoleCreateIn,
+    RoleOut,
+    RolesByRealm,
     UserEnabledIn,
     UserInviteIn,
     UserOut,
@@ -26,6 +36,9 @@ from architecto.features.management.service import (
     OrganizationActiveError,
     OrganizationExistsError,
     OrganizationNotFoundError,
+    RoleExistsError,
+    RoleNotFoundError,
+    RoleProtectedError,
     get_management_service,
 )
 
@@ -41,6 +54,25 @@ def _directory_error(exc: Exception) -> HTTPException:
     if isinstance(exc, DirectoryUnavailableError):
         return HTTPException(status_code=503, detail="Annuaire indisponible")
     return HTTPException(status_code=502, detail="Erreur de l'annuaire d'identité")
+
+
+def _realm_roles_out(group: RealmRolesView) -> RealmRolesOut:
+    return RealmRolesOut(
+        realm=group.realm,
+        label=group.label,
+        managed=group.managed,
+        roles=[
+            RoleOut(
+                realm=r.realm,
+                name=r.name,
+                description=r.description,
+                permissions=[PermissionOut(key=p.key, label=p.label) for p in r.permissions],
+                source=r.source,
+                editable=r.editable,
+            )
+            for r in group.roles
+        ],
+    )
 
 # Rôles autorisés : gestion (users/orgs) vs lecture du journal d'audit.
 MANAGE_ROLES = ("user-manager", "platform-admin")
@@ -228,6 +260,58 @@ async def assign_user_role(
     """Attribue un rôle realm à un utilisateur corp (ex. `copilot-user`)."""
     try:
         await service.assign_role(actor_sub=user.sub, user_id=user_id, role=payload.role)
+    except (DirectoryUnavailableError, UserDirectoryError) as exc:
+        raise _directory_error(exc) from exc
+
+
+@router.get("/roles", response_model=RolesByRealm)
+async def list_roles(
+    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> RolesByRealm:
+    """Rôles & permissions, groupés par realm (manager en lecture seule, corp géré)."""
+    groups = await service.list_roles()
+    return RolesByRealm(realms=[_realm_roles_out(g) for g in groups])
+
+
+@router.post("/roles", response_model=RoleOut, status_code=201)
+async def create_role(
+    payload: RoleCreateIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> RoleOut:
+    """Crée un rôle personnalisé dans le realm **corp** (seul realm administrable)."""
+    try:
+        await service.create_corp_role(
+            actor_sub=user.sub, name=payload.name, description=payload.description
+        )
+    except RoleExistsError as exc:
+        raise HTTPException(status_code=409, detail="Rôle déjà existant") from exc
+    except (DirectoryUnavailableError, UserDirectoryError) as exc:
+        raise _directory_error(exc) from exc
+    return RoleOut(
+        realm=CORP_REALM,
+        name=payload.name,
+        description=payload.description or "Rôle personnalisé (Keycloak).",
+        permissions=[],
+        source=SOURCE_KEYCLOAK,
+        editable=True,
+    )
+
+
+@router.delete("/roles/{name}", status_code=204)
+async def delete_role(
+    name: str,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Supprime un rôle **personnalisé** du realm corp (jamais un rôle builtin)."""
+    try:
+        await service.delete_corp_role(actor_sub=user.sub, name=name)
+    except RoleProtectedError as exc:
+        raise HTTPException(status_code=409, detail="Rôle intégré non supprimable") from exc
+    except RoleNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Rôle inconnu") from exc
     except (DirectoryUnavailableError, UserDirectoryError) as exc:
         raise _directory_error(exc) from exc
 
