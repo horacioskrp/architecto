@@ -5,6 +5,7 @@ export interface Org {
   slug: string;
   name: string;
   description?: string | null;
+  enabled: boolean;
 }
 
 export interface Grant {

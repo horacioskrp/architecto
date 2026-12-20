@@ -2,12 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from architecto.features.identity import CurrentUser, require_manager
 from architecto.features.management.keycloak_admin import UserDirectoryError
+from architecto.features.management.ports import OrgRecord
 from architecto.features.management.schemas import (
     AuditList,
     AuditOut,
     GrantIn,
     GrantOut,
     GrantsList,
+    OrgEditIn,
     OrgIn,
     OrgOut,
     OrgsList,
@@ -19,11 +21,19 @@ from architecto.features.management.schemas import (
 )
 from architecto.features.management.service import (
     DirectoryUnavailableError,
+    GrantNotFoundError,
     ManagementService,
+    OrganizationActiveError,
     OrganizationExistsError,
     OrganizationNotFoundError,
     get_management_service,
 )
+
+
+def _org_out(org: OrgRecord) -> OrgOut:
+    return OrgOut(
+        id=org.id, slug=org.slug, name=org.name, description=org.description, enabled=org.enabled
+    )
 
 
 def _directory_error(exc: Exception) -> HTTPException:
@@ -45,12 +55,7 @@ async def list_orgs(
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> OrgsList:
     """Liste les organisations (les plus récentes d'abord)."""
-    return OrgsList(
-        organizations=[
-            OrgOut(id=o.id, slug=o.slug, name=o.name, description=o.description)
-            for o in service.list_orgs()
-        ]
-    )
+    return OrgsList(organizations=[_org_out(o) for o in service.list_orgs()])
 
 
 @router.post("/orgs", response_model=OrgOut, status_code=201)
@@ -69,7 +74,45 @@ async def create_org(
         )
     except OrganizationExistsError as exc:
         raise HTTPException(status_code=409, detail="Organisation déjà existante") from exc
-    return OrgOut(id=org.id, slug=org.slug, name=org.name, description=org.description)
+    return _org_out(org)
+
+
+@router.patch("/orgs/{slug}", response_model=OrgOut)
+async def update_org(
+    slug: str,
+    payload: OrgEditIn,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> OrgOut:
+    """Édite une team (nom, description et/ou état actif)."""
+    try:
+        org = service.update_org(
+            actor_sub=user.sub,
+            slug=slug,
+            name=payload.name,
+            description=payload.description,
+            enabled=payload.enabled,
+        )
+    except OrganizationNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Organisation inconnue") from exc
+    return _org_out(org)
+
+
+@router.delete("/orgs/{slug}", status_code=204)
+async def delete_org(
+    slug: str,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Supprime une team désactivée et ses rattachements (action destructive)."""
+    try:
+        service.delete_org(actor_sub=user.sub, slug=slug)
+    except OrganizationNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Organisation inconnue") from exc
+    except OrganizationActiveError as exc:
+        raise HTTPException(
+            status_code=409, detail="Désactivez la team avant de la supprimer"
+        ) from exc
 
 
 @router.get("/orgs/{slug}/grants", response_model=GrantsList)
@@ -107,6 +150,19 @@ async def grant_access(
     return GrantOut(
         id=grant.id, org_slug=grant.org_slug, subject_sub=grant.subject_sub, role=grant.role
     )
+
+
+@router.delete("/grants/{grant_id}", status_code=204)
+async def revoke_grant(
+    grant_id: str,
+    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> None:
+    """Détache un utilisateur d'une team (supprime le rattachement)."""
+    try:
+        service.revoke_access(actor_sub=user.sub, grant_id=grant_id)
+    except GrantNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Rattachement inconnu") from exc
 
 
 @router.get("/users", response_model=UsersList)
