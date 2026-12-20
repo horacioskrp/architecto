@@ -12,8 +12,8 @@ import type {
   KnowledgeSource,
   KnowledgeSourceDetail,
   Org,
-  RealmRoles,
   Role,
+  RolesCatalog,
   User,
 } from "./types";
 
@@ -122,13 +122,19 @@ export function assignRole(userId: string, role: string): Promise<void> {
 
 // --- Rôles & permissions ----------------------------------------------------
 
-export async function listRoles(): Promise<RealmRoles[]> {
-  const data = await request<{ realms: RealmRoles[] }>("/roles");
-  return data.realms;
+export function listRoles(): Promise<RolesCatalog> {
+  return request<RolesCatalog>("/roles");
 }
 
 export function createRole(name: string, description?: string | null): Promise<Role> {
   return request<Role>("/roles", jsonBody({ name, description: description || null }));
+}
+
+export function updateRole(
+  name: string,
+  patch: { description?: string | null; permissions?: string[] },
+): Promise<void> {
+  return request<void>(`/roles/${encodeURIComponent(name)}`, jsonBody(patch, "PUT"));
 }
 
 export function deleteRole(name: string): Promise<void> {

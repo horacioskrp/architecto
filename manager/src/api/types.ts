@@ -55,6 +55,11 @@ export interface RealmRoles {
   roles: Role[];
 }
 
+export interface RolesCatalog {
+  realms: RealmRoles[];
+  catalog: Permission[]; // permissions attribuables (UI « Ajouter des permissions »)
+}
+
 // Base de connaissances (ingestion admin).
 
 export interface KnowledgeSource {
