@@ -30,6 +30,21 @@ Vérifier qu'un realm répond :
 curl -s http://localhost:8080/realms/architecto-corp/.well-known/openid-configuration | jq .issuer
 ```
 
+## Gestion des rôles (service-account)
+
+La console (page **Rôles & permissions**) peut **créer/supprimer** des rôles du
+realm **corp** et les **assigner**. Le service-account `architecto-admin-sa`
+porte pour cela, en plus de `manage-users`/`view-users`/`query-users`/`query-groups`,
+les rôles `realm-management` **`view-realm`** (lister les rôles) et
+**`manage-realm`** (créer/supprimer des rôles).
+
+> ⚠️ **Sécurité** : `manage-realm` est un droit **large** (il permet aussi de
+> modifier la configuration du realm corp, pas seulement les rôles). Il est
+> accordé ici pour la gestion active des rôles depuis la console. En
+> durcissement, restreindre ce compte ou dédier un service-account distinct à la
+> gestion des rôles. Le realm **manager** reste, lui, non administrable par ce
+> compte (page en lecture seule).
+
 ## Secrets
 
 Le secret du client `architecto-admin-sa` est `change-me-dev-secret` **en dev

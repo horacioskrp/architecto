@@ -97,3 +97,36 @@ class KeycloakUserDirectory(UserDirectory):
             f"/users/{user_id}/role-mappings/realm",
             json=[{"id": role_rep["id"], "name": role_rep["name"]}],
         )
+
+    async def list_realm_roles(self) -> list[tuple[str, str | None, list[str]]]:
+        # briefRepresentation=false pour récupérer les attributs (dont `permissions`).
+        resp = await self._request("GET", "/roles?briefRepresentation=false")
+        out: list[tuple[str, str | None, list[str]]] = []
+        for r in resp.json():
+            attrs = r.get("attributes") or {}
+            perms = attrs.get("permissions") or []
+            out.append((r.get("name", ""), r.get("description"), [str(p) for p in perms]))
+        return out
+
+    async def create_realm_role(self, name: str, description: str | None = None) -> None:
+        await self._request("POST", "/roles", json={"name": name, "description": description or ""})
+
+    async def update_realm_role(
+        self,
+        name: str,
+        *,
+        description: str | None = None,
+        permissions: list[str] | None = None,
+    ) -> None:
+        # Keycloak remplace la représentation entière : on la relit puis on patche.
+        rep = (await self._request("GET", f"/roles/{name}")).json()
+        if description is not None:
+            rep["description"] = description
+        if permissions is not None:
+            attrs = dict(rep.get("attributes") or {})
+            attrs["permissions"] = list(permissions)
+            rep["attributes"] = attrs
+        await self._request("PUT", f"/roles/{name}", json=rep)
+
+    async def delete_realm_role(self, name: str) -> None:
+        await self._request("DELETE", f"/roles/{name}")

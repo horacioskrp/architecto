@@ -6,6 +6,7 @@ import {
   MdExpandMore,
   MdHistory,
   MdLogout,
+  MdOutlineAdminPanelSettings,
   MdOutlineBusiness,
   MdOutlineMenuBook,
   MdOutlinePeople,
@@ -32,6 +33,7 @@ const SECTIONS = [
     label: "Gérer",
     items: [
       { to: "/users", label: "Utilisateurs", icon: MdOutlinePeople },
+      { to: "/roles", label: "Rôles & permissions", icon: MdOutlineAdminPanelSettings },
       { to: "/knowledge", label: "Connaissances", icon: MdOutlineMenuBook },
       { to: "/audit", label: "Audit", icon: MdHistory },
     ],
