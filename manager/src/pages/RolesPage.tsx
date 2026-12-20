@@ -23,28 +23,26 @@ import {
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { DataTable, type Column } from "@/components/DataTable";
-import { Badge, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
 
 type Modal =
   | { kind: "create" }
-  | { kind: "show" | "edit" | "perms" | "assign" | "delete"; role: Role };
+  | { kind: "show" | "edit" | "assign" | "delete"; role: Role };
 
-function PermChips({ permissions }: { permissions: Permission[] }) {
+/** Liste de permissions mise en forme (utilisée dans Afficher). */
+function PermissionList({ permissions }: { permissions: Permission[] }) {
   if (permissions.length === 0) {
-    return <span className="text-[11px] italic text-muted">—</span>;
+    return <p className="text-sm text-muted">Aucune permission.</p>;
   }
   return (
-    <div className="flex flex-wrap gap-1">
+    <ul className="divide-y divide-line/70 rounded border border-line">
       {permissions.map((p) => (
-        <span
-          key={p.key}
-          title={p.label}
-          className="rounded border border-line bg-page px-1.5 py-0.5 font-mono text-[10px] text-muted"
-        >
-          {p.key}
-        </span>
+        <li key={p.key} className="flex flex-col gap-0.5 px-3 py-2">
+          <span className="font-mono text-xs text-ink">{p.key}</span>
+          <span className="text-xs text-muted">{p.label}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -84,6 +82,7 @@ export function RolesPage() {
     [data, activeRealm],
   );
   const catalog = data?.catalog ?? [];
+  const managed = group?.managed ?? false;
 
   const closeModal = () => {
     setModal(null);
@@ -98,13 +97,9 @@ export function RolesPage() {
   }
   function openEdit(role: Role) {
     setDescription(role.description);
-    setFormError(null);
-    setModal({ kind: "edit", role });
-  }
-  function openPerms(role: Role) {
     setPermKeys(role.permissions.map((p) => p.key));
     setFormError(null);
-    setModal({ kind: "perms", role });
+    setModal({ kind: "edit", role });
   }
   async function openAssign(role: Role) {
     setUserId("");
@@ -115,6 +110,9 @@ export function RolesPage() {
       setUsers([]);
     }
   }
+
+  const togglePerm = (key: string) =>
+    setPermKeys((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
 
   async function submitCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -145,28 +143,15 @@ export function RolesPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await updateRole(modal.role.name, { description: description.trim() });
+      await updateRole(modal.role.name, {
+        description: description.trim(),
+        permissions: permKeys,
+      });
       notify(`Rôle « ${modal.role.name} » mis à jour.`);
       closeModal();
       await refresh();
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Mise à jour impossible.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitPerms() {
-    if (modal?.kind !== "perms") return;
-    setBusy(true);
-    setFormError(null);
-    try {
-      await updateRole(modal.role.name, { permissions: permKeys });
-      notify(`Permissions de « ${modal.role.name} » enregistrées.`);
-      closeModal();
-      await refresh();
-    } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Enregistrement impossible.");
     } finally {
       setBusy(false);
     }
@@ -200,20 +185,15 @@ export function RolesPage() {
     [notify, refresh],
   );
 
-  const togglePerm = (key: string) =>
-    setPermKeys((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
-
   const columns: Column<Role>[] = [
     {
       key: "name",
       header: "Rôle",
       render: (r) => (
-        <div className="flex items-center gap-2">
-          <span className="font-mono font-semibold text-ink">{r.name}</span>
-          {r.source === "keycloak" ? (
-            <Badge tone="slate">Personnalisé</Badge>
-          ) : (
-            <Badge tone="teal">Intégré</Badge>
+        <div className="flex items-baseline gap-2">
+          <span className="font-mono font-medium text-ink">{r.name}</span>
+          {r.source === "keycloak" && (
+            <span className="text-[11px] text-muted">personnalisé</span>
           )}
         </div>
       ),
@@ -223,20 +203,13 @@ export function RolesPage() {
       header: "Description",
       render: (r) => <span className="text-ink">{r.description}</span>,
     },
-    {
-      key: "permissions",
-      header: "Permissions",
-      render: (r) => <PermChips permissions={r.permissions} />,
-    },
   ];
-
-  const managed = group?.managed ?? false;
 
   const rowActions = (role: Role) => (
     <DropdownMenu>
       <DropdownTrigger
         aria-label={`Actions sur ${role.name}`}
-        className="grid size-7 place-items-center rounded border border-line bg-white text-ink outline-none transition-colors hover:bg-page focus:border-accent focus:ring-1 focus:ring-accent"
+        className="grid size-7 place-items-center rounded text-muted outline-none transition-colors hover:bg-page hover:text-ink focus:ring-1 focus:ring-accent"
       >
         <MdMoreHoriz className="size-4" />
       </DropdownTrigger>
@@ -249,8 +222,7 @@ export function RolesPage() {
             </DropdownItem>
             {role.editable && (
               <>
-                <DropdownItem onSelect={() => openEdit(role)}>Éditer la description</DropdownItem>
-                <DropdownItem onSelect={() => openPerms(role)}>Permissions…</DropdownItem>
+                <DropdownItem onSelect={() => openEdit(role)}>Éditer</DropdownItem>
                 <DropdownSeparator />
                 <DropdownItem tone="danger" onSelect={() => setModal({ kind: "delete", role })}>
                   Supprimer
@@ -264,7 +236,7 @@ export function RolesPage() {
   );
 
   const showRole = modal?.kind === "show" ? modal.role : null;
-  const deleteRole_ = modal?.kind === "delete" ? modal.role : null;
+  const deleteTarget = modal?.kind === "delete" ? modal.role : null;
 
   return (
     <div className="space-y-6">
@@ -278,7 +250,7 @@ export function RolesPage() {
       {data && (
         <>
           {/* Onglets par realm */}
-          <div className="flex gap-1 border-b border-line" role="tablist">
+          <div className="flex gap-6 border-b border-line" role="tablist">
             {data.realms.map((g) => {
               const active = g.realm === activeRealm;
               return (
@@ -289,17 +261,15 @@ export function RolesPage() {
                   aria-selected={active}
                   onClick={() => setActiveRealm(g.realm)}
                   className={
-                    "flex items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition-colors " +
+                    "-mb-px border-b-2 pb-2 text-sm transition-colors " +
                     (active
-                      ? "border-primary text-ink"
+                      ? "border-ink font-medium text-ink"
                       : "border-transparent text-muted hover:text-ink")
                   }
                 >
                   {g.label}
-                  <span className="rounded-full bg-page px-1.5 py-0.5 text-[11px] tabular-nums text-muted">
-                    {g.roles.length}
-                  </span>
-                  {!g.managed && <Badge tone="slate">Lecture seule</Badge>}
+                  <span className="ml-1.5 tabular-nums text-muted">{g.roles.length}</span>
+                  {!g.managed && <span className="ml-2 text-muted">· lecture seule</span>}
                 </button>
               );
             })}
@@ -366,12 +336,12 @@ export function RolesPage() {
         </form>
       </Drawer>
 
-      {/* Éditer la description */}
+      {/* Éditer : description + permissions */}
       <Drawer
         open={modal?.kind === "edit"}
         onOpenChange={(o) => !o && closeModal()}
         title={modal?.kind === "edit" ? `Éditer « ${modal.role.name} »` : ""}
-        description="Modifie la description du rôle corp."
+        description="Modifie la description et les permissions du rôle corp."
         footer={
           <>
             <Button variant="ghost" onClick={closeModal}>
@@ -383,7 +353,7 @@ export function RolesPage() {
           </>
         }
       >
-        <form id="role-edit-form" onSubmit={submitEdit} className="space-y-4">
+        <form id="role-edit-form" onSubmit={submitEdit} className="space-y-5">
           <Field label="Description" htmlFor="role-edit-desc">
             <Input
               id="role-edit-desc"
@@ -392,50 +362,39 @@ export function RolesPage() {
               placeholder="Description du rôle"
             />
           </Field>
+
+          <div>
+            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+              Permissions
+            </div>
+            <p className="mb-2 text-xs text-muted">
+              Descriptives (non appliquées par Keycloak).
+            </p>
+            <div className="space-y-2">
+              {catalog.map((p) => {
+                const checked = permKeys.includes(p.key);
+                return (
+                  <label
+                    key={p.key}
+                    className="flex cursor-pointer items-start gap-3 rounded border border-line p-3 hover:bg-page"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => togglePerm(p.key)}
+                      className="mt-0.5 size-4 accent-primary"
+                    />
+                    <span>
+                      <span className="font-mono text-xs text-ink">{p.key}</span>
+                      <span className="block text-xs text-muted">{p.label}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
           <ErrorText message={formError} />
         </form>
-      </Drawer>
-
-      {/* Permissions */}
-      <Drawer
-        open={modal?.kind === "perms"}
-        onOpenChange={(o) => !o && closeModal()}
-        title={modal?.kind === "perms" ? `Permissions de « ${modal.role.name} »` : ""}
-        description="Attribue des permissions du catalogue (descriptif, non appliqué par Keycloak)."
-        footer={
-          <>
-            <Button variant="ghost" onClick={closeModal}>
-              Annuler
-            </Button>
-            <Button disabled={busy} onClick={() => void submitPerms()}>
-              {busy ? "Enregistrement…" : "Enregistrer"}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-2">
-          {catalog.map((p) => {
-            const checked = permKeys.includes(p.key);
-            return (
-              <label
-                key={p.key}
-                className="flex cursor-pointer items-start gap-3 rounded border border-line p-3 hover:bg-page"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => togglePerm(p.key)}
-                  className="mt-0.5 size-4 accent-primary"
-                />
-                <span>
-                  <span className="font-mono text-xs text-ink">{p.key}</span>
-                  <span className="block text-xs text-muted">{p.label}</span>
-                </span>
-              </label>
-            );
-          })}
-          <ErrorText message={formError} />
-        </div>
       </Drawer>
 
       {/* Assigner */}
@@ -483,19 +442,7 @@ export function RolesPage() {
         }
       >
         {showRole && (
-          <div className="space-y-4 text-sm">
-            <div className="flex gap-2">
-              {showRole.source === "keycloak" ? (
-                <Badge tone="slate">Personnalisé</Badge>
-              ) : (
-                <Badge tone="teal">Intégré</Badge>
-              )}
-              {showRole.editable ? (
-                <Badge tone="teal">Éditable</Badge>
-              ) : (
-                <Badge tone="slate">Lecture seule</Badge>
-              )}
-            </div>
+          <div className="space-y-5 text-sm">
             <div>
               <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
                 Description
@@ -503,21 +450,10 @@ export function RolesPage() {
               <p className="text-ink">{showRole.description}</p>
             </div>
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
                 Permissions
               </div>
-              {showRole.permissions.length > 0 ? (
-                <ul className="space-y-1">
-                  {showRole.permissions.map((p) => (
-                    <li key={p.key} className="flex gap-2">
-                      <span className="font-mono text-xs text-ink">{p.key}</span>
-                      <span className="text-xs text-muted">— {p.label}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs italic text-muted">Aucune permission décrite.</p>
-              )}
+              <PermissionList permissions={showRole.permissions} />
             </div>
           </div>
         )}
@@ -528,14 +464,14 @@ export function RolesPage() {
         onOpenChange={(o) => !o && closeModal()}
         title="Supprimer le rôle ?"
         description={
-          deleteRole_
-            ? `Le rôle « ${deleteRole_.name} » sera retiré du realm corp (Keycloak). Les utilisateurs qui le portent le perdront.`
+          deleteTarget
+            ? `Le rôle « ${deleteTarget.name} » sera retiré du realm corp (Keycloak). Les utilisateurs qui le portent le perdront.`
             : ""
         }
         confirmLabel="Supprimer"
         destructive
         onConfirm={() => {
-          if (deleteRole_) void confirmDelete(deleteRole_);
+          if (deleteTarget) void confirmDelete(deleteTarget);
           closeModal();
         }}
       />
