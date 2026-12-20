@@ -264,13 +264,16 @@ export function OrgsPage() {
         header: "Nom",
         render: (o) => (
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-medium text-ink">{o.name}</span>
-              {!o.enabled && <Badge tone="red">Désactivée</Badge>}
-            </div>
+            <div className="font-medium text-ink">{o.name}</div>
             <div className="font-mono text-[11px] text-muted">{o.slug}</div>
           </div>
         ),
+      },
+      {
+        key: "status",
+        header: "Statut",
+        render: (o) =>
+          o.enabled ? <Badge tone="teal">Activée</Badge> : <Badge tone="red">Désactivée</Badge>,
       },
       {
         key: "description",
