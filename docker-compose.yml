@@ -54,6 +54,8 @@ services:
     volumes:
       # Import idempotent des realms (corp + manager) au démarrage du conteneur
       - ./infra/keycloak/realms:/opt/keycloak/data/import:ro
+      # Thème de connexion Architecto (login + pages associées)
+      - ./infra/keycloak/themes:/opt/keycloak/themes:ro
     ports:
       # console + endpoints OIDC, publiés uniquement sur la loopback de l'hôte
       - "127.0.0.1:8080:8080"
@@ -119,8 +121,28 @@ services:
       QUEUE_REDIS_URL: redis://redis:6379
     command: ["arq", "architecto.features.knowledge.ingestion.worker.WorkerSettings"]
 
+  # ── Console Manager : SPA statique servie par nginx ─────────────────────────
+  # Profil "manager" : ne démarre PAS par défaut (en dev, préférer `npm run dev`).
+  #   docker compose --profile manager up --build manager   → http://localhost:5174
+  manager:
+    profiles: ["manager"]
+    build:
+      context: .
+      dockerfile: manager/Dockerfile
+      args:
+        # En compose, l'auth peut être activée : la SPA parle à Keycloak (:8080).
+        VITE_API_BASE_URL: http://localhost:8000
+        VITE_AUTH_ENABLED: "true"
+        VITE_KEYCLOAK_URL: http://localhost:8080
+        VITE_MANAGER_REALM: architecto-manager
+        VITE_MANAGER_CLIENT_ID: manager-web
+    container_name: architecto-manager
+    ports:
+      # publié uniquement sur la loopback de l'hôte
+      - "127.0.0.1:5174:8080"
+
 # L'app desktop (Electron) se lance en local (npm run dev) et pointe sur le backend.
-# docker-compose n'orchestre donc que la base et l'API.
+# docker-compose orchestre la base, l'API, Keycloak, Redis/worker et (profil) la console.
 
 volumes:
   architecto_pgdata:

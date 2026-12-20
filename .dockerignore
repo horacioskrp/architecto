@@ -1,0 +1,23 @@
+# Contexte de build racine (utilisé par manager/Dockerfile).
+# On exclut tout ce qui n'est pas nécessaire au build de la Console Manager
+# pour garder le contexte léger.
+
+.git
+.github
+**/node_modules
+**/dist
+**/.vite
+**/coverage
+
+# Autres applications du monorepo (non requises pour l'image manager)
+backend
+frontend
+sdk
+docs
+
+# Fichiers locaux / secrets
+**/.env
+**/.env.*
+!**/.env.example
+docker-compose.override.yml
+.claude
