@@ -29,11 +29,13 @@ d'administration web et ingestion de connaissances (synchrone ou en arrière-pla
 architecto/
 ├── backend/            # API + agent LangGraph + worker d'ingestion (arq)
 ├── frontend/           # app desktop Electron (renderer React/TypeScript)
-├── manager/            # console d'administration web (teams, accès, users, audit, connaissances)
+├── manager/            # console d'administration web + Dockerfile (nginx statique)
 ├── sdk/python/         # SDK client Python (architecto-sdk)
-├── infra/keycloak/     # realms Keycloak importés (employés + admins)
+├── infra/
+│   ├── keycloak/       # realms importés + thème de connexion « architecto »
+│   └── nginx/          # conf nginx de la Console Manager (SPA)
 ├── docs/               # documentation FR/EN
-└── docker-compose.yml  # db (pgvector) + keycloak (+ db) + redis + backend + worker
+└── docker-compose.yml  # db (pgvector) + keycloak (+ db) + redis + backend + worker + manager
 ```
 
 ### Fonctionnalités entreprise
@@ -42,6 +44,7 @@ architecto/
 - **Authentification & autorisation** : Keycloak 2 realms, mur d'auth sur `chat`/`knowledge`/`memory`, rôle `manager` requis pour l'administration.
 - **Console Manager** : gestion des teams (création, édition, activation/désactivation puis suppression), rattachement des utilisateurs et rôles, annuaire Keycloak, journal d'audit append-only, et gestion de la base de connaissances.
 - **Ingestion RAG** : par portée (globale ou team), **synchrone** ou **asynchrone** (worker arq + Redis) avec suivi des jobs ; lecture multi-team (union des teams de l'employé).
+- **Image de marque** : thème de connexion Keycloak `architecto` (pages login et associées), et Console Manager conteneurisée (nginx) pour le déploiement.
 
 ## Démarrage rapide
 
@@ -71,6 +74,12 @@ npm run dev            # lance l'app Electron (pointe sur http://localhost:8000)
 cd manager
 npm install
 npm run dev            # http://localhost:5174
+```
+
+Ou conteneurisée (build Vite → nginx), via le profil `manager` de la compose :
+
+```bash
+docker compose --profile manager up --build manager   # http://localhost:5174
 ```
 
 API : http://localhost:8000/docs · Détails : [`manager/README.md`](manager/README.md)

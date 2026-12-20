@@ -76,27 +76,52 @@ uv add langchain-deepseek         # DeepSeek
 
 Puis changer `LLM_PROVIDER` dans `.env`. Voir [Providers LLM](llm-providers.md).
 
-## Backend en Docker
+## Stack en Docker
 
-Le `docker-compose.yml` orchestre la base et l'API (l'app desktop se lance en local) :
+Le `docker-compose.yml` orchestre la base, Keycloak, Redis, l'API et le worker
+(l'app desktop se lance en local) :
 
 ```bash
 cp backend/.env.example backend/.env   # renseigner les clés LLM (optionnel pour /health)
-docker compose up --build              # db + backend
+docker compose up --build              # db + keycloak (+ db) + redis + backend + worker
 ```
 
-- Backend : http://localhost:8000
-- Le service `backend` initialise le schéma (extension vector + tables) au démarrage.
+- Backend : http://localhost:8000 — le service `backend` initialise le schéma
+  (extension vector + tables) au démarrage.
+- Keycloak : http://localhost:8080 (console admin `admin`/`admin`).
 
 Détails des images :
 
 | Service | Image | Notes |
 |---------|-------|-------|
-| `backend` | multi-stage Python 3.12 + uv, runtime non-root | `Dockerfile` |
+| `backend` | multi-stage Python 3.12 + uv, runtime non-root | `backend/Dockerfile` |
+| `worker` | idem backend (commande `arq`) | ingestion RAG en arrière-plan |
 | `db` | `pgvector/pgvector:pg16` | volume `architecto_pgdata` |
+| `redis` | `redis:7-alpine` | broker de la file d'ingestion |
+| `keycloak` (+ `keycloak-db`) | `quay.io/keycloak/keycloak:26` | realms + thème `architecto` importés |
+| `manager` | build Vite → `nginx:1.27-alpine` | **profil `manager`** (ne démarre pas par défaut) |
 
 En interne au réseau docker, le backend joint la base via `db:5432`
 (surcharge `DB_HOST`/`DB_PORT` dans le compose).
+
+### Console Manager conteneurisée
+
+Le service `manager` est sous un **profil dédié** pour ne pas gêner le dev Vite.
+Image multi-stage : build Vite puis **nginx** servant la SPA (conf isolée dans
+[`infra/nginx/manager.conf`](../../infra/nginx/manager.conf)) :
+
+```bash
+docker compose --profile manager up --build manager   # http://localhost:5174
+```
+
+Les variables `VITE_*` (URL API, Keycloak, realm…) sont injectées **au build**
+via des `build.args` (cf. `manager/Dockerfile` et le service compose).
+
+### Thème de connexion Keycloak
+
+Les pages de login (et associées : mot de passe oublié, OTP…) utilisent le thème
+maison **`architecto`** (split-screen, logo). Source et activation :
+[`infra/keycloak/README.md`](../../infra/keycloak/README.md).
 
 ## Dépannage
 
