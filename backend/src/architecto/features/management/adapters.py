@@ -21,7 +21,7 @@ class SqlOrgStore:
             org = Organization(slug=slug, name=name, description=description)
             session.add(org)
             session.commit()
-            return OrgRecord(id=str(org.id), slug=org.slug, name=org.name, description=org.description)
+            return OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
 
     def get_by_slug(self, slug: str) -> OrgRecord | None:
         with Session(self._engine) as session:
@@ -29,7 +29,7 @@ class SqlOrgStore:
             return (
                 None
                 if org is None
-                else OrgRecord(str(org.id), org.slug, org.name, org.description)
+                else OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
             )
 
     def list_all(self) -> list[OrgRecord]:
@@ -37,7 +37,41 @@ class SqlOrgStore:
             rows = session.scalars(
                 select(Organization).order_by(Organization.created_at.desc())
             ).all()
-            return [OrgRecord(str(o.id), o.slug, o.name, o.description) for o in rows]
+            return [
+                OrgRecord(str(o.id), o.slug, o.name, o.description, o.enabled) for o in rows
+            ]
+
+    def update(
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
+    ) -> OrgRecord | None:
+        with Session(self._engine) as session:
+            org = session.scalar(select(Organization).where(Organization.slug == slug))
+            if org is None:
+                return None
+            if name is not None:
+                org.name = name
+            if description is not None:
+                org.description = description or None
+            if enabled is not None:
+                org.enabled = enabled
+            session.commit()
+            return OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
+
+    def delete(self, slug: str) -> bool:
+        with Session(self._engine) as session:
+            org = session.scalar(select(Organization).where(Organization.slug == slug))
+            if org is None:
+                return False
+            # Retire d'abord les rattachements (indépendant du CASCADE SGBD).
+            session.execute(delete(AccessGrant).where(AccessGrant.org_id == org.id))
+            session.delete(org)
+            session.commit()
+            return True
 
     def clear(self) -> None:
         with Session(self._engine) as session:
@@ -82,6 +116,17 @@ class SqlGrantStore:
             return [
                 GrantRecord(str(g.id), slug, g.subject_sub, g.role) for g, slug in rows
             ]
+
+    def revoke(self, grant_id: str) -> GrantRecord | None:
+        with Session(self._engine) as session:
+            grant = session.get(AccessGrant, int(grant_id))
+            if grant is None:
+                return None
+            slug = session.get(Organization, grant.org_id).slug
+            record = GrantRecord(str(grant.id), slug, grant.subject_sub, grant.role)
+            session.delete(grant)
+            session.commit()
+            return record
 
     def clear(self) -> None:
         with Session(self._engine) as session:

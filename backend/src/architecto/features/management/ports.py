@@ -12,6 +12,7 @@ class OrgRecord:
     slug: str
     name: str
     description: str | None = None
+    enabled: bool = True
 
 
 @dataclass
@@ -56,6 +57,21 @@ class OrgStore(Protocol):
 
     def list_all(self) -> list[OrgRecord]: ...
 
+    def update(
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
+    ) -> OrgRecord | None:
+        """Met à jour nom/description/état (partiel). `None` si le slug n'existe pas."""
+        ...
+
+    def delete(self, slug: str) -> bool:
+        """Supprime la team (et ses rattachements). `False` si introuvable."""
+        ...
+
     def clear(self) -> None: ...
 
 
@@ -65,6 +81,10 @@ class GrantStore(Protocol):
     def grant(self, org_id: str, subject_sub: str, role: str) -> GrantRecord: ...
 
     def list_by_org(self, org_slug: str) -> list[GrantRecord]: ...
+
+    def revoke(self, grant_id: str) -> GrantRecord | None:
+        """Détache (supprime) un rattachement. Renvoie l'entrée retirée, ou `None`."""
+        ...
 
     def clear(self) -> None: ...
 

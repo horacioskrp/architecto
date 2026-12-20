@@ -69,6 +69,17 @@ export function createOrg(slug: string, name: string, description?: string | nul
   return request<Org>("/orgs", jsonBody({ slug, name, description: description || null }));
 }
 
+export function updateOrg(
+  slug: string,
+  changes: { name?: string; description?: string | null; enabled?: boolean },
+): Promise<Org> {
+  return request<Org>(`/orgs/${encodeURIComponent(slug)}`, jsonBody(changes, "PATCH"));
+}
+
+export function deleteOrg(slug: string): Promise<void> {
+  return request<void>(`/orgs/${encodeURIComponent(slug)}`, { method: "DELETE" });
+}
+
 // --- Rattachements (grants) -------------------------------------------------
 
 export async function listGrants(orgSlug: string): Promise<Grant[]> {
@@ -78,6 +89,10 @@ export async function listGrants(orgSlug: string): Promise<Grant[]> {
 
 export function grantAccess(orgSlug: string, subjectSub: string, role: string): Promise<Grant> {
   return request<Grant>("/grants", jsonBody({ org_slug: orgSlug, subject_sub: subjectSub, role }));
+}
+
+export function revokeGrant(grantId: string): Promise<void> {
+  return request<void>(`/grants/${encodeURIComponent(grantId)}`, { method: "DELETE" });
 }
 
 // --- Utilisateurs (annuaire Keycloak) ---------------------------------------

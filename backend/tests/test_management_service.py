@@ -12,7 +12,9 @@ from architecto.features.management.ports import (
 )
 from architecto.features.management.service import (
     DirectoryUnavailableError,
+    GrantNotFoundError,
     ManagementService,
+    OrganizationActiveError,
     OrganizationExistsError,
     OrganizationNotFoundError,
 )
@@ -34,6 +36,32 @@ class FakeOrgStore:
 
     def list_all(self) -> list[OrgRecord]:
         return list(reversed(self.items))
+
+    def update(
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        enabled: bool | None = None,
+    ) -> OrgRecord | None:
+        org = self.get_by_slug(slug)
+        if org is None:
+            return None
+        if name is not None:
+            org.name = name
+        if description is not None:
+            org.description = description or None
+        if enabled is not None:
+            org.enabled = enabled
+        return org
+
+    def delete(self, slug: str) -> bool:
+        org = self.get_by_slug(slug)
+        if org is None:
+            return False
+        self.items.remove(org)
+        return True
 
     def clear(self) -> None:
         self.items.clear()
@@ -67,6 +95,14 @@ class FakeGrantStore:
             for g in self.items
             if g["org_id"] == org.id
         ]
+
+    def revoke(self, grant_id: str) -> GrantRecord | None:
+        entry = next((g for g in self.items if str(g["id"]) == str(grant_id)), None)
+        if entry is None:
+            return None
+        self.items.remove(entry)
+        slug = next((o.slug for o in self._orgs.items if o.id == entry["org_id"]), entry["org_id"])
+        return GrantRecord(str(entry["id"]), slug, entry["sub"], entry["role"])
 
     def clear(self) -> None:
         self.items.clear()
@@ -173,6 +209,63 @@ def test_grant_is_idempotent_updates_role() -> None:
     grants = svc.list_grants("acme")
     assert len(grants) == 1
     assert grants[0].role == "project-owner"
+
+
+def test_update_org_records_audit() -> None:
+    svc, audit = _service()
+    svc.create_org(actor_sub="a", slug="acme", name="ACME")
+    org = svc.update_org(actor_sub="a", slug="acme", name="ACME Inc", description="desc")
+    assert org.name == "ACME Inc"
+    assert org.description == "desc"
+    assert audit.events[-1].action == "org.update"
+
+
+def test_update_missing_org_raises() -> None:
+    svc, _ = _service()
+    with pytest.raises(OrganizationNotFoundError):
+        svc.update_org(actor_sub="a", slug="ghost", name="X")
+
+
+def test_disable_org_records_audit() -> None:
+    svc, audit = _service()
+    svc.create_org(actor_sub="a", slug="acme", name="ACME")
+    org = svc.update_org(actor_sub="a", slug="acme", enabled=False)
+    assert org.enabled is False
+    assert audit.events[-1].action == "org.disable"
+
+
+def test_delete_requires_disabled_then_records_audit() -> None:
+    svc, audit = _service()
+    svc.create_org(actor_sub="a", slug="acme", name="ACME")
+    # Une team active ne peut pas être supprimée directement.
+    with pytest.raises(OrganizationActiveError):
+        svc.delete_org(actor_sub="a", slug="acme")
+    svc.update_org(actor_sub="a", slug="acme", enabled=False)
+    svc.delete_org(actor_sub="a", slug="acme")
+    assert svc.list_orgs() == []
+    assert audit.events[-1].action == "org.delete"
+
+
+def test_delete_missing_org_raises() -> None:
+    svc, _ = _service()
+    with pytest.raises(OrganizationNotFoundError):
+        svc.delete_org(actor_sub="a", slug="ghost")
+
+
+def test_revoke_access_records_audit() -> None:
+    svc, audit = _service()
+    svc.create_org(actor_sub="a", slug="acme", name="ACME")
+    grant = svc.grant_access(actor_sub="a", org_slug="acme", subject_sub="u1", role="member")
+    svc.revoke_access(actor_sub="a", grant_id=grant.id)
+    assert svc.list_grants("acme") == []
+    assert audit.events[-1].action == "grant.revoke"
+    assert audit.events[-1].target == "acme:u1"
+
+
+def test_revoke_missing_grant_raises() -> None:
+    svc, _ = _service()
+    with pytest.raises(GrantNotFoundError):
+        svc.revoke_access(actor_sub="a", grant_id="999")
 
 
 def test_list_audit_most_recent_first() -> None:
