@@ -359,6 +359,19 @@ export function KnowledgePage() {
       <PageHeader
         title="Connaissances"
         subtitle="Alimentez la base RAG utilisée par le copilote des employés (documents .md, .txt, .pdf)."
+        actions={
+          <Button
+            onClick={() => {
+              setError(null);
+              setFiles([]);
+              setIngestScope(GLOBAL);
+              setIngestOpen(true);
+            }}
+          >
+            <MdUploadFile className="size-4" />
+            Ingérer
+          </Button>
+        }
       />
 
       {jobs.length > 0 && (
@@ -424,25 +437,12 @@ export function KnowledgePage() {
           </div>
         )}
         headerAction={
-          <div className="flex items-center gap-2">
-            <Select
-              ariaLabel="Filtrer par portée"
-              value={scopeFilter}
-              onValueChange={setScopeFilter}
-              options={filterOptions}
-            />
-            <Button
-              onClick={() => {
-                setError(null);
-                setFiles([]);
-                setIngestScope(GLOBAL);
-                setIngestOpen(true);
-              }}
-            >
-              <MdUploadFile className="size-4" />
-              Ingérer
-            </Button>
-          </div>
+          <Select
+            ariaLabel="Filtrer par portée"
+            value={scopeFilter}
+            onValueChange={setScopeFilter}
+            options={filterOptions}
+          />
         }
       />
 

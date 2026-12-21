@@ -307,6 +307,12 @@ export function OrgsPage() {
       <PageHeader
         title="Teams"
         subtitle="Teams isolées de la plateforme : rattachez les utilisateurs et gérez chaque team."
+        actions={
+          <Button onClick={openCreate}>
+            <MdAdd className="size-4" />
+            Créer
+          </Button>
+        }
       />
 
       <DataTable
@@ -357,12 +363,6 @@ export function OrgsPage() {
             </DropdownMenu>
           </div>
         )}
-        headerAction={
-          <Button onClick={openCreate}>
-            <MdAdd className="size-4" />
-            Créer
-          </Button>
-        }
       />
 
       {/* Création */}

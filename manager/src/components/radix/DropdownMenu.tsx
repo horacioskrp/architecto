@@ -9,14 +9,17 @@ export const DropdownTrigger = DropdownPrimitive.Trigger;
 export function DropdownContent({
   children,
   align = "end",
+  side = "bottom",
 }: {
   children: ReactNode;
   align?: "start" | "center" | "end";
+  side?: "top" | "right" | "bottom" | "left";
 }) {
   return (
     <DropdownPrimitive.Portal>
       <DropdownPrimitive.Content
         align={align}
+        side={side}
         sideOffset={6}
         className="z-50 min-w-48 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md animate-fade-in"
       >

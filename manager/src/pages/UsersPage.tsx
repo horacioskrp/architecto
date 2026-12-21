@@ -112,7 +112,21 @@ export function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Utilisateurs" subtitle="Annuaire du realm corp (via l'Admin API Keycloak)." />
+      <PageHeader
+        title="Utilisateurs"
+        subtitle="Annuaire du realm corp (via l'Admin API Keycloak)."
+        actions={
+          <Button
+            onClick={() => {
+              setError(null);
+              setOpen(true);
+            }}
+          >
+            <MdPersonAddAlt className="size-4" />
+            Inviter
+          </Button>
+        }
+      />
 
       <DataTable
         title="Utilisateurs"
@@ -127,17 +141,6 @@ export function UsersPage() {
             Rôle copilot
           </Button>
         )}
-        headerAction={
-          <Button
-            onClick={() => {
-              setError(null);
-              setOpen(true);
-            }}
-          >
-            <MdPersonAddAlt className="size-4" />
-            Inviter
-          </Button>
-        }
       />
 
       <Drawer
