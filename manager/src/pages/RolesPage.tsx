@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MdAdd, MdMoreHoriz } from "react-icons/md";
+import {
+  MdAdd,
+  MdDeleteOutline,
+  MdEdit,
+  MdPersonAddAlt1,
+  MdVisibility,
+} from "react-icons/md";
 
 import {
   ApiError,
@@ -13,13 +19,6 @@ import {
 import type { Permission, RealmRoles, Role, RolesCatalog, User } from "@/api/types";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
-import {
-  DropdownContent,
-  DropdownItem,
-  DropdownMenu,
-  DropdownSeparator,
-  DropdownTrigger,
-} from "@/components/radix/DropdownMenu";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { DataTable, type Column } from "@/components/DataTable";
@@ -206,33 +205,30 @@ export function RolesPage() {
   ];
 
   const rowActions = (role: Role) => (
-    <DropdownMenu>
-      <DropdownTrigger
-        aria-label={`Actions sur ${role.name}`}
-        className="grid size-7 place-items-center rounded text-muted outline-none transition-colors hover:bg-page hover:text-ink focus:ring-1 focus:ring-accent"
-      >
-        <MdMoreHoriz className="size-4" />
-      </DropdownTrigger>
-      <DropdownContent>
-        <DropdownItem onSelect={() => setModal({ kind: "show", role })}>Afficher</DropdownItem>
-        {managed && (
-          <>
-            <DropdownItem onSelect={() => void openAssign(role)}>
-              Assigner à un utilisateur
-            </DropdownItem>
-            {role.editable && (
-              <>
-                <DropdownItem onSelect={() => openEdit(role)}>Éditer</DropdownItem>
-                <DropdownSeparator />
-                <DropdownItem tone="danger" onSelect={() => setModal({ kind: "delete", role })}>
-                  Supprimer
-                </DropdownItem>
-              </>
-            )}
-          </>
-        )}
-      </DropdownContent>
-    </DropdownMenu>
+    <div className="flex items-center gap-1">
+      <Button variant="ghost" onClick={() => setModal({ kind: "show", role })}>
+        <MdVisibility className="size-4" />
+        Afficher
+      </Button>
+      {managed && (
+        <Button variant="secondary" onClick={() => void openAssign(role)}>
+          <MdPersonAddAlt1 className="size-4" />
+          Assigner
+        </Button>
+      )}
+      {managed && role.editable && (
+        <>
+          <Button variant="secondary" onClick={() => openEdit(role)}>
+            <MdEdit className="size-4" />
+            Éditer
+          </Button>
+          <Button variant="danger" onClick={() => setModal({ kind: "delete", role })}>
+            <MdDeleteOutline className="size-4" />
+            Supprimer
+          </Button>
+        </>
+      )}
+    </div>
   );
 
   const showRole = modal?.kind === "show" ? modal.role : null;
