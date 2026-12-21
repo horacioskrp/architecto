@@ -86,8 +86,8 @@ export function UsersPage() {
       header: "Utilisateur",
       render: (u) => (
         <div>
-          <div className="font-medium text-ink">{u.username}</div>
-          {u.email && <div className="text-xs text-muted">{u.email}</div>}
+          <div className="font-medium text-foreground">{u.username}</div>
+          {u.email && <div className="text-xs text-muted-foreground">{u.email}</div>}
         </div>
       ),
     },

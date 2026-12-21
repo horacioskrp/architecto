@@ -2,21 +2,110 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 240 10% 3.9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
+
+    --destructive: 0 72.2% 50.6%;
+    --destructive-foreground: 0 0% 98%;
+
+    --success: 173 72% 32%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    --ring: 243 75% 59%;
+
+    --sidebar: 240 4.8% 97.5%;
+    --sidebar-foreground: 240 5.3% 26%;
+    --sidebar-accent: 243 75% 59%;
+    --sidebar-border: 240 5.9% 90%;
+
+    --radius: 0.5rem;
+
+    color-scheme: light;
+  }
+
+  .dark {
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+
+    --card: 240 6% 10%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 240 6% 10%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 243 75% 66%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 3.7% 15.9%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 240 3.7% 15.9%;
+    --muted-foreground: 240 5% 64.9%;
+
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+
+    --success: 174 64% 44%;
+    --success-foreground: 240 10% 4%;
+
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 18%;
+    --ring: 243 75% 66%;
+
+    --sidebar: 240 8% 7%;
+    --sidebar-foreground: 240 5% 72%;
+    --sidebar-accent: 243 75% 66%;
+    --sidebar-border: 240 3.7% 14%;
+
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings:
+      "rlig" 1,
+      "calt" 1;
+  }
 }
 
-body {
-  @apply bg-page text-ink antialiased;
-  font-family:
-    "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-}
-
-/* Scrollbar discrète dans la barre latérale sombre */
-.sidebar-scroll::-webkit-scrollbar {
+/* Barre de défilement discrète */
+.scroll-thin::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  background: #3c434a;
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
   border-radius: 4px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
 }

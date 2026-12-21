@@ -6,13 +6,19 @@ import { cn } from "@/lib/cn";
 export const DropdownMenu = DropdownPrimitive.Root;
 export const DropdownTrigger = DropdownPrimitive.Trigger;
 
-export function DropdownContent({ children, align = "end" }: { children: ReactNode; align?: "start" | "center" | "end" }) {
+export function DropdownContent({
+  children,
+  align = "end",
+}: {
+  children: ReactNode;
+  align?: "start" | "center" | "end";
+}) {
   return (
     <DropdownPrimitive.Portal>
       <DropdownPrimitive.Content
         align={align}
         sideOffset={6}
-        className="z-50 min-w-48 overflow-hidden rounded border border-line bg-white p-1 shadow-lg animate-fade-in"
+        className="z-50 min-w-48 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md animate-fade-in"
       >
         {children}
       </DropdownPrimitive.Content>
@@ -33,10 +39,10 @@ export function DropdownItem({
     <DropdownPrimitive.Item
       onSelect={onSelect}
       className={cn(
-        "flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none",
+        "flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors",
         tone === "danger"
-          ? "text-danger data-[highlighted]:bg-danger/10"
-          : "text-ink data-[highlighted]:bg-page",
+          ? "text-destructive data-[highlighted]:bg-destructive data-[highlighted]:text-destructive-foreground"
+          : "text-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
       )}
     >
       {children}
@@ -45,9 +51,9 @@ export function DropdownItem({
 }
 
 export function DropdownLabel({ children }: { children: ReactNode }) {
-  return <div className="px-2 py-1.5 text-xs font-semibold text-muted">{children}</div>;
+  return <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">{children}</div>;
 }
 
 export function DropdownSeparator() {
-  return <DropdownPrimitive.Separator className="my-1 h-px bg-line" />;
+  return <DropdownPrimitive.Separator className="-mx-1 my-1 h-px bg-border" />;
 }

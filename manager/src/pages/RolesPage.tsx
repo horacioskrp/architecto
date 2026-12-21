@@ -23,6 +23,7 @@ import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { cn } from "@/lib/cn";
 
 type Modal =
   | { kind: "create" }
@@ -31,14 +32,14 @@ type Modal =
 /** Liste de permissions mise en forme (utilisée dans Afficher). */
 function PermissionList({ permissions }: { permissions: Permission[] }) {
   if (permissions.length === 0) {
-    return <p className="text-sm text-muted">Aucune permission.</p>;
+    return <p className="text-sm text-muted-foreground">Aucune permission.</p>;
   }
   return (
-    <ul className="divide-y divide-line/70 rounded border border-line">
+    <ul className="divide-y rounded-lg border">
       {permissions.map((p) => (
         <li key={p.key} className="flex flex-col gap-0.5 px-3 py-2">
-          <span className="font-mono text-xs text-ink">{p.key}</span>
-          <span className="text-xs text-muted">{p.label}</span>
+          <span className="font-mono text-xs text-foreground">{p.key}</span>
+          <span className="text-xs text-muted-foreground">{p.label}</span>
         </li>
       ))}
     </ul>
@@ -190,9 +191,9 @@ export function RolesPage() {
       header: "Rôle",
       render: (r) => (
         <div className="flex items-baseline gap-2">
-          <span className="font-mono font-medium text-ink">{r.name}</span>
+          <span className="font-mono font-medium text-foreground">{r.name}</span>
           {r.source === "keycloak" && (
-            <span className="text-[11px] text-muted">personnalisé</span>
+            <span className="text-[11px] text-muted-foreground">personnalisé</span>
           )}
         </div>
       ),
@@ -200,29 +201,29 @@ export function RolesPage() {
     {
       key: "description",
       header: "Description",
-      render: (r) => <span className="text-ink">{r.description}</span>,
+      render: (r) => <span className="text-foreground">{r.description}</span>,
     },
   ];
 
   const rowActions = (role: Role) => (
-    <div className="flex items-center gap-1">
-      <Button variant="ghost" onClick={() => setModal({ kind: "show", role })}>
+    <div className="flex items-center justify-end gap-1">
+      <Button variant="ghost" size="sm" onClick={() => setModal({ kind: "show", role })}>
         <MdVisibility className="size-4" />
         Afficher
       </Button>
       {managed && (
-        <Button variant="secondary" onClick={() => void openAssign(role)}>
+        <Button variant="secondary" size="sm" onClick={() => void openAssign(role)}>
           <MdPersonAddAlt1 className="size-4" />
           Assigner
         </Button>
       )}
       {managed && role.editable && (
         <>
-          <Button variant="secondary" onClick={() => openEdit(role)}>
+          <Button variant="secondary" size="sm" onClick={() => openEdit(role)}>
             <MdEdit className="size-4" />
             Éditer
           </Button>
-          <Button variant="danger" onClick={() => setModal({ kind: "delete", role })}>
+          <Button variant="danger" size="sm" onClick={() => setModal({ kind: "delete", role })}>
             <MdDeleteOutline className="size-4" />
             Supprimer
           </Button>
@@ -246,7 +247,7 @@ export function RolesPage() {
       {data && (
         <>
           {/* Onglets par realm */}
-          <div className="flex gap-6 border-b border-line" role="tablist">
+          <div className="flex gap-1 border-b" role="tablist">
             {data.realms.map((g) => {
               const active = g.realm === activeRealm;
               return (
@@ -256,16 +257,16 @@ export function RolesPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveRealm(g.realm)}
-                  className={
-                    "-mb-px border-b-2 pb-2 text-sm transition-colors " +
-                    (active
-                      ? "border-ink font-medium text-ink"
-                      : "border-transparent text-muted hover:text-ink")
-                  }
+                  className={cn(
+                    "-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm transition-colors",
+                    active
+                      ? "border-primary font-medium text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
                 >
                   {g.label}
-                  <span className="ml-1.5 tabular-nums text-muted">{g.roles.length}</span>
-                  {!g.managed && <span className="ml-2 text-muted">· lecture seule</span>}
+                  <span className="ml-1.5 tabular-nums text-muted-foreground">{g.roles.length}</span>
+                  {!g.managed && <span className="ml-2 text-muted-foreground">· lecture seule</span>}
                 </button>
               );
             })}
@@ -302,7 +303,7 @@ export function RolesPage() {
         description="Crée un rôle dans le realm corp (Keycloak)."
         footer={
           <>
-            <Button variant="ghost" onClick={closeModal}>
+            <Button variant="secondary" onClick={closeModal}>
               Annuler
             </Button>
             <Button type="submit" form="role-create-form" disabled={busy}>
@@ -340,7 +341,7 @@ export function RolesPage() {
         description="Modifie la description et les permissions du rôle corp."
         footer={
           <>
-            <Button variant="ghost" onClick={closeModal}>
+            <Button variant="secondary" onClick={closeModal}>
               Annuler
             </Button>
             <Button type="submit" form="role-edit-form" disabled={busy}>
@@ -360,19 +361,15 @@ export function RolesPage() {
           </Field>
 
           <div>
-            <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
-              Permissions
-            </div>
-            <p className="mb-2 text-xs text-muted">
-              Descriptives (non appliquées par Keycloak).
-            </p>
+            <div className="mb-1 text-sm font-medium text-foreground">Permissions</div>
+            <p className="mb-2 text-xs text-muted-foreground">Descriptives (non appliquées par Keycloak).</p>
             <div className="space-y-2">
               {catalog.map((p) => {
                 const checked = permKeys.includes(p.key);
                 return (
                   <label
                     key={p.key}
-                    className="flex cursor-pointer items-start gap-3 rounded border border-line p-3 hover:bg-page"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-accent"
                   >
                     <input
                       type="checkbox"
@@ -381,8 +378,8 @@ export function RolesPage() {
                       className="mt-0.5 size-4 accent-primary"
                     />
                     <span>
-                      <span className="font-mono text-xs text-ink">{p.key}</span>
-                      <span className="block text-xs text-muted">{p.label}</span>
+                      <span className="font-mono text-xs text-foreground">{p.key}</span>
+                      <span className="block text-xs text-muted-foreground">{p.label}</span>
                     </span>
                   </label>
                 );
@@ -401,7 +398,7 @@ export function RolesPage() {
         description="Attribue ce rôle realm à un utilisateur corp."
         footer={
           <>
-            <Button variant="ghost" onClick={closeModal}>
+            <Button variant="secondary" onClick={closeModal}>
               Annuler
             </Button>
             <Button disabled={!userId || busy} onClick={() => void submitAssign()}>
@@ -432,7 +429,7 @@ export function RolesPage() {
         title={showRole ? showRole.name : ""}
         description={showRole ? showRole.realm : ""}
         footer={
-          <Button variant="ghost" onClick={closeModal}>
+          <Button variant="secondary" onClick={closeModal}>
             Fermer
           </Button>
         }
@@ -440,15 +437,11 @@ export function RolesPage() {
         {showRole && (
           <div className="space-y-5 text-sm">
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
-                Description
-              </div>
-              <p className="text-ink">{showRole.description}</p>
+              <div className="mb-1 text-sm font-medium text-foreground">Description</div>
+              <p className="text-muted-foreground">{showRole.description}</p>
             </div>
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                Permissions
-              </div>
+              <div className="mb-2 text-sm font-medium text-foreground">Permissions</div>
               <PermissionList permissions={showRole.permissions} />
             </div>
           </div>

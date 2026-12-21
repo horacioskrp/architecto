@@ -1,57 +1,113 @@
 import type { Config } from "tailwindcss";
 
 export default {
+  darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
+    container: {
+      center: true,
+      padding: "2rem",
+      screens: { "2xl": "1400px" },
+    },
     extend: {
+      fontFamily: {
+        sans: [
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "Segoe UI",
+          "-apple-system",
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif",
+        ],
+        mono: [
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "Consolas",
+          "Liberation Mono",
+          "monospace",
+        ],
+      },
       colors: {
-        // Système de couleurs repris de la console admin Keycloak (PatternFly).
-        topbar: "#1b1b1b",
-        sidebar: {
-          DEFAULT: "#292e34",
-          hover: "#3c434a",
-          active: "#3c434a",
-          fg: "#e6e6e6",
-          muted: "#8b8d8f",
-        },
-        accent: "#0088ce", // liseré d'élément actif
+        border: "hsl(var(--border))",
+        input: "hsl(var(--input))",
+        ring: "hsl(var(--ring))",
+        background: "hsl(var(--background))",
+        foreground: "hsl(var(--foreground))",
         primary: {
-          DEFAULT: "#0066cc",
-          hover: "#004f9e",
-          fg: "#ffffff",
+          DEFAULT: "hsl(var(--primary))",
+          foreground: "hsl(var(--primary-foreground))",
         },
-        teal: {
-          DEFAULT: "#009596",
-          hover: "#007a7a",
+        secondary: {
+          DEFAULT: "hsl(var(--secondary))",
+          foreground: "hsl(var(--secondary-foreground))",
         },
-        page: "#f5f5f5",
-        card: "#ffffff",
-        line: "#d2d2d2",
-        ink: "#151515",
-        muted: "#6a6e73",
-        danger: {
-          DEFAULT: "#c9190b",
-          hover: "#a30000",
+        destructive: {
+          DEFAULT: "hsl(var(--destructive))",
+          foreground: "hsl(var(--destructive-foreground))",
+        },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        muted: {
+          DEFAULT: "hsl(var(--muted))",
+          foreground: "hsl(var(--muted-foreground))",
+        },
+        accent: {
+          DEFAULT: "hsl(var(--accent))",
+          foreground: "hsl(var(--accent-foreground))",
+        },
+        popover: {
+          DEFAULT: "hsl(var(--popover))",
+          foreground: "hsl(var(--popover-foreground))",
+        },
+        card: {
+          DEFAULT: "hsl(var(--card))",
+          foreground: "hsl(var(--card-foreground))",
+        },
+        sidebar: {
+          DEFAULT: "hsl(var(--sidebar))",
+          foreground: "hsl(var(--sidebar-foreground))",
+          accent: "hsl(var(--sidebar-accent))",
+          border: "hsl(var(--sidebar-border))",
         },
       },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
       keyframes: {
-        "slide-in": {
-          from: { transform: "translateX(calc(100% + 1rem))" },
-          to: { transform: "translateX(0)" },
-        },
         "fade-in": {
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
-        "drawer-in": {
+        "fade-out": {
+          from: { opacity: "1" },
+          to: { opacity: "0" },
+        },
+        "zoom-in": {
+          from: { opacity: "0", transform: "translate(-50%, -48%) scale(0.96)" },
+          to: { opacity: "1", transform: "translate(-50%, -50%) scale(1)" },
+        },
+        "slide-in-right": {
           from: { transform: "translateX(100%)" },
           to: { transform: "translateX(0)" },
         },
+        "toast-in": {
+          from: { transform: "translateX(calc(100% + 1rem))", opacity: "0" },
+          to: { transform: "translateX(0)", opacity: "1" },
+        },
       },
       animation: {
-        "slide-in": "slide-in 150ms cubic-bezier(0.16,1,0.3,1)",
         "fade-in": "fade-in 120ms ease-out",
-        "drawer-in": "drawer-in 200ms cubic-bezier(0.16,1,0.3,1)",
+        "fade-out": "fade-out 120ms ease-in",
+        "zoom-in": "zoom-in 160ms cubic-bezier(0.16,1,0.3,1)",
+        "slide-in-right": "slide-in-right 220ms cubic-bezier(0.16,1,0.3,1)",
+        "toast-in": "toast-in 180ms cubic-bezier(0.16,1,0.3,1)",
       },
     },
   },

@@ -199,8 +199,8 @@ export function KnowledgePage() {
         header: "Source",
         render: (s) => (
           <div>
-            <div className="font-medium text-ink">{s.title || s.source}</div>
-            <div className="font-mono text-xs text-muted">{s.source}</div>
+            <div className="font-medium text-foreground">{s.title || s.source}</div>
+            <div className="font-mono text-xs text-muted-foreground">{s.source}</div>
           </div>
         ),
       },
@@ -217,12 +217,12 @@ export function KnowledgePage() {
       {
         key: "by",
         header: "Ingéré par",
-        render: (s) => <span className="text-sm text-muted">{s.ingested_by || "—"}</span>,
+        render: (s) => <span className="text-sm text-muted-foreground">{s.ingested_by || "—"}</span>,
       },
       {
         key: "date",
         header: "Date",
-        render: (s) => <span className="text-sm text-muted">{fmtDate(s.updated_at)}</span>,
+        render: (s) => <span className="text-sm text-muted-foreground">{fmtDate(s.updated_at)}</span>,
       },
       {
         key: "chunks",
@@ -234,7 +234,7 @@ export function KnowledgePage() {
               type="button"
               onClick={() => void openChunks(s)}
               title="Parcourir les chunks"
-              className="rounded outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Badge tone="teal">{s.chunk_count}</Badge>
             </button>
@@ -366,11 +366,11 @@ export function KnowledgePage() {
           title="Ingestions récentes"
           actions={
             activeJobs > 0 ? (
-              <span className="text-xs text-muted">{activeJobs} en cours…</span>
+              <span className="text-xs text-muted-foreground">{activeJobs} en cours…</span>
             ) : undefined
           }
         >
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-border">
             {jobs.slice(0, 8).map((j) => (
               <li key={j.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                 {j.scope === GLOBAL_SCOPE ? (
@@ -378,21 +378,21 @@ export function KnowledgePage() {
                 ) : (
                   <Badge tone="slate">{orgName(j.scope)}</Badge>
                 )}
-                <span className="text-muted">{j.files} fichier(s)</span>
+                <span className="text-muted-foreground">{j.files} fichier(s)</span>
                 {jobStatusBadge(j.status)}
                 {j.status === "succeeded" && (
-                  <span className="text-muted">
+                  <span className="text-muted-foreground">
                     {j.processed} traité(s), {j.chunks} chunks
                     {j.skipped_unchanged ? `, ${j.skipped_unchanged} inchangé(s)` : ""}
                   </span>
                 )}
                 {j.status === "failed" && j.error && (
-                  <span className="text-danger">{j.error}</span>
+                  <span className="text-destructive">{j.error}</span>
                 )}
                 {j.rejected.length > 0 && (
-                  <span className="text-danger">{j.rejected.length} rejeté(s)</span>
+                  <span className="text-destructive">{j.rejected.length} rejeté(s)</span>
                 )}
-                <span className="ml-auto text-xs text-muted">{fmtDate(j.created_at)}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{fmtDate(j.created_at)}</span>
               </li>
             ))}
           </ul>
@@ -471,8 +471,8 @@ export function KnowledgePage() {
               onValueChange={setIngestScope}
               options={scopeOptions}
             />
-            <p className="mt-1.5 text-xs text-muted">
-              Les documents de la portée <strong className="text-ink">Entreprise</strong> sont lus par tous
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Les documents de la portée <strong className="text-foreground">Entreprise</strong> sont lus par tous
               les employés ; ceux d'une team ne le sont que par ses membres. Les fichiers alimenteront{" "}
               {scopeHint(ingestScope)}.
             </p>
@@ -484,14 +484,14 @@ export function KnowledgePage() {
               multiple
               accept=".md,.txt,.pdf,text/markdown,text/plain,application/pdf"
               onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-              className="w-full rounded border border-line bg-white px-3 py-1.5 text-sm text-ink outline-none file:mr-3 file:rounded file:border-0 file:bg-primary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-primary-fg hover:file:bg-primary-hover focus:border-accent focus:ring-1 focus:ring-accent"
+              className="w-full rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none file:mr-3 file:rounded file:border-0 file:bg-primary file:px-3 file:py-1 file:text-sm file:font-semibold file:text-primary-foreground hover:file:bg-primary/90 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
           {files.length > 0 && (
-            <ul className="space-y-1 text-xs text-muted">
+            <ul className="space-y-1 text-xs text-muted-foreground">
               {files.map((f) => (
                 <li key={f.name} className="font-mono">
-                  {f.name} <span className="text-muted/70">({Math.ceil(f.size / 1024)} Ko)</span>
+                  {f.name} <span className="text-muted-foreground/70">({Math.ceil(f.size / 1024)} Ko)</span>
                 </li>
               ))}
             </ul>
@@ -530,7 +530,7 @@ export function KnowledgePage() {
               onValueChange={setEditScope}
               options={scopeOptions}
             />
-            <p className="mt-1.5 text-xs text-muted">
+            <p className="mt-1.5 text-xs text-muted-foreground">
               Changer de portée réindexe les chunks de la source dans la portée cible.
             </p>
           </Field>
@@ -551,24 +551,24 @@ export function KnowledgePage() {
         description={viewing ? viewing.source : ""}
       >
         {detailError && <ErrorText message={detailError} />}
-        {!detail && !detailError && <p className="text-sm text-muted">Chargement…</p>}
+        {!detail && !detailError && <p className="text-sm text-muted-foreground">Chargement…</p>}
         {detail && (
           <div className="space-y-5">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-muted">Portée</dt>
-              <dd className="text-ink">
+              <dt className="text-muted-foreground">Portée</dt>
+              <dd className="text-foreground">
                 {detail.scope === GLOBAL_SCOPE ? "Entreprise" : orgName(detail.scope)}
               </dd>
-              <dt className="text-muted">Chunks</dt>
-              <dd className="text-ink">{detail.chunk_count}</dd>
-              <dt className="text-muted">Ingéré par</dt>
-              <dd className="text-ink">{detail.ingested_by || "—"}</dd>
-              <dt className="text-muted">Créé le</dt>
-              <dd className="text-ink">{fmtDate(detail.created_at)}</dd>
-              <dt className="text-muted">Modifié le</dt>
-              <dd className="text-ink">{fmtDate(detail.updated_at)}</dd>
-              <dt className="text-muted">Empreinte</dt>
-              <dd className="font-mono text-xs text-muted">{detail.content_hash.slice(0, 16)}…</dd>
+              <dt className="text-muted-foreground">Chunks</dt>
+              <dd className="text-foreground">{detail.chunk_count}</dd>
+              <dt className="text-muted-foreground">Ingéré par</dt>
+              <dd className="text-foreground">{detail.ingested_by || "—"}</dd>
+              <dt className="text-muted-foreground">Créé le</dt>
+              <dd className="text-foreground">{fmtDate(detail.created_at)}</dd>
+              <dt className="text-muted-foreground">Modifié le</dt>
+              <dd className="text-foreground">{fmtDate(detail.updated_at)}</dd>
+              <dt className="text-muted-foreground">Empreinte</dt>
+              <dd className="font-mono text-xs text-muted-foreground">{detail.content_hash.slice(0, 16)}…</dd>
             </dl>
             {detail.chunk_count > 0 && (
               <Button variant="secondary" onClick={() => viewing && void openChunks(viewing)}>
@@ -597,7 +597,7 @@ export function KnowledgePage() {
                 <MdChevronLeft className="size-4" />
                 Précédent
               </Button>
-              <span className="text-sm text-muted">
+              <span className="text-sm text-muted-foreground">
                 Chunk {chunkIdx + 1} / {chunkTotal}
               </span>
               <Button
@@ -613,13 +613,13 @@ export function KnowledgePage() {
         }
       >
         {chunkError && <ErrorText message={chunkError} />}
-        {!chunkDetail && !chunkError && <p className="text-sm text-muted">Chargement…</p>}
+        {!chunkDetail && !chunkError && <p className="text-sm text-muted-foreground">Chargement…</p>}
         {chunkDetail && chunkDetail.chunks[chunkIdx] && (
-          <div className="rounded border border-line bg-surface p-4">
-            <div className="mb-2 text-xs font-medium text-muted">
+          <div className="rounded border border-border bg-surface p-4">
+            <div className="mb-2 text-xs font-medium text-muted-foreground">
               Chunk #{chunkDetail.chunks[chunkIdx].index}
             </div>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
               {chunkDetail.chunks[chunkIdx].text}
             </p>
           </div>

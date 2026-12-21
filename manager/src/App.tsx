@@ -14,7 +14,7 @@ export function App() {
 
   if (booting) {
     return (
-      <div className="flex h-screen items-center justify-center text-sm text-slate-400">
+      <div className="flex h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         Chargement…
       </div>
     );
