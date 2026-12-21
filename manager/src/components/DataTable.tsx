@@ -57,13 +57,13 @@ export function DataTable<T>({
   const colCount = columns.length + (actions ? 1 : 0);
 
   return (
-    <section className="rounded-xl border bg-card text-card-foreground shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
-        <h2 className="text-sm font-semibold">
-          {title} <span className="ml-1 font-normal text-muted-foreground">({total})</span>
-        </h2>
-
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-4">
+      {/* Barre d'outils */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className="text-sm font-medium text-foreground">
+            {title} <span className="text-muted-foreground">({total})</span>
+          </h2>
           {searchText && (
             <div className="relative">
               <MdSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -74,25 +74,91 @@ export function DataTable<T>({
                   setPage(0);
                 }}
                 placeholder={searchPlaceholder}
-                className="h-9 w-48 rounded-md border border-input bg-transparent py-1.5 pl-8 pr-3 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                className="h-9 w-56 rounded-md border border-input bg-transparent py-1.5 pl-8 pr-3 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
           )}
+        </div>
+        {headerAction}
+      </div>
 
-          <Select
-            ariaLabel="Lignes par page"
-            value={String(perPage)}
-            onValueChange={(v) => {
-              setPerPage(Number(v));
-              setPage(0);
-            }}
-            options={PER_PAGE.map((n) => ({ value: String(n), label: `${n} / page` }))}
-            className="min-w-0 w-28"
-          />
+      {/* Table */}
+      <div className="scroll-thin overflow-x-auto rounded-lg border bg-card">
+        <table className="w-full caption-bottom text-sm">
+          <thead>
+            <tr className="border-b">
+              {columns.map((c) => (
+                <th
+                  key={c.key}
+                  className={cn(
+                    "h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground",
+                    c.align === "right" && "text-right",
+                  )}
+                >
+                  {c.header}
+                </th>
+              ))}
+              {actions && (
+                <th className="h-10 whitespace-nowrap px-4 text-right align-middle text-xs font-medium text-muted-foreground">
+                  {actionsHeader}
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {error ? (
+              <tr>
+                <td colSpan={colCount} className="px-4 py-12 text-center text-sm text-destructive">
+                  {error}
+                </td>
+              </tr>
+            ) : slice.length === 0 ? (
+              <tr>
+                <td colSpan={colCount} className="px-4 py-12 text-center text-sm text-muted-foreground">
+                  {query.trim() ? "Aucun résultat pour ce filtre." : emptyLabel}
+                </td>
+              </tr>
+            ) : (
+              slice.map((row) => (
+                <tr key={getRowId(row)} className="border-b transition-colors last:border-0 hover:bg-muted/50">
+                  {columns.map((c) => (
+                    <td
+                      key={c.key}
+                      className={cn("px-4 py-3 align-middle", c.align === "right" && "text-right", c.className)}
+                    >
+                      {c.render(row)}
+                    </td>
+                  ))}
+                  {actions && <td className="px-4 py-2 text-right align-middle">{actions(row)}</td>}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
 
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      {/* Pagination */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          {total === 0 ? "Aucun résultat" : `${total} résultat${total > 1 ? "s" : ""}`}
+        </p>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs text-muted-foreground sm:inline">Lignes par page</span>
+            <Select
+              ariaLabel="Lignes par page"
+              value={String(perPage)}
+              onValueChange={(v) => {
+                setPerPage(Number(v));
+                setPage(0);
+              }}
+              options={PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
+              className="h-8 min-w-0 w-16"
+            />
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="tabular-nums">
-              {total === 0 ? "0" : `${start + 1}–${Math.min(start + perPage, total)}`} / {total}
+              Page {current + 1} / {pageCount}
             </span>
             <button
               type="button"
@@ -113,54 +179,8 @@ export function DataTable<T>({
               <MdChevronRight className="size-4" />
             </button>
           </div>
-
-          {headerAction}
         </div>
-      </header>
-
-      <div className="scroll-thin overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-xs text-muted-foreground">
-              {columns.map((c) => (
-                <th
-                  key={c.key}
-                  className={cn("h-11 px-5 align-middle font-medium", c.align === "right" && "text-right")}
-                >
-                  {c.header}
-                </th>
-              ))}
-              {actions && <th className="h-11 px-5 text-right align-middle font-medium">{actionsHeader}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {error ? (
-              <tr>
-                <td colSpan={colCount} className="px-5 py-12 text-center text-sm text-destructive">
-                  {error}
-                </td>
-              </tr>
-            ) : slice.length === 0 ? (
-              <tr>
-                <td colSpan={colCount} className="px-5 py-12 text-center text-sm text-muted-foreground">
-                  {query.trim() ? "Aucun résultat pour ce filtre." : emptyLabel}
-                </td>
-              </tr>
-            ) : (
-              slice.map((row) => (
-                <tr key={getRowId(row)} className="border-b transition-colors last:border-0 hover:bg-muted/50">
-                  {columns.map((c) => (
-                    <td key={c.key} className={cn("px-5 py-3 align-middle", c.align === "right" && "text-right", c.className)}>
-                      {c.render(row)}
-                    </td>
-                  ))}
-                  {actions && <td className="px-5 py-3 text-right align-middle">{actions(row)}</td>}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
       </div>
-    </section>
+    </div>
   );
 }

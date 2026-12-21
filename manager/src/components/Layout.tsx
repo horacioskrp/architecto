@@ -170,7 +170,7 @@ export function Layout() {
         </aside>
 
         <main className="scroll-thin min-w-0 flex-1 overflow-y-auto bg-background">
-          <div className="mx-auto max-w-6xl px-8 py-8">
+          <div className="w-full px-8 py-8">
             <Outlet />
           </div>
         </main>

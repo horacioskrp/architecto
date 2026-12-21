@@ -11,7 +11,7 @@ export function LoginScreen() {
         <span className="text-sm font-bold tracking-[0.18em] text-foreground">ARCHITECTO</span>
       </div>
       <div className="flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-sm rounded-xl border bg-card p-8 text-center text-card-foreground shadow-sm">
+        <div className="w-full max-w-sm rounded-lg border bg-card p-8 text-center text-card-foreground shadow-sm">
           <h1 className="text-lg font-semibold text-foreground">Console Manager</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Connectez-vous avec votre compte administrateur plateforme.
