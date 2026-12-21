@@ -260,7 +260,7 @@ export function RolesPage() {
                   className={cn(
                     "-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm transition-colors",
                     active
-                      ? "border-primary font-medium text-foreground"
+                      ? "border-brand font-medium text-foreground"
                       : "border-transparent text-muted-foreground hover:text-foreground",
                   )}
                 >

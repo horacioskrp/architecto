@@ -119,7 +119,7 @@ export function Layout() {
                 {collapsed ? (
                   <div className="mx-2 mb-2 h-px bg-sidebar-border" />
                 ) : (
-                  <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
                     {section.label}
                   </p>
                 )}
@@ -134,8 +134,8 @@ export function Layout() {
                           "flex items-center gap-3 rounded-md py-2 text-sm font-medium transition-colors",
                           collapsed ? "justify-center px-0" : "px-3",
                           isActive
-                            ? "bg-primary/10 text-primary"
-                            : "text-sidebar-foreground hover:bg-accent hover:text-foreground",
+                            ? "bg-brand text-brand-foreground"
+                            : "text-sidebar-foreground hover:bg-white/5 hover:text-white",
                         )
                       }
                     >
@@ -154,7 +154,7 @@ export function Layout() {
             title={collapsed ? "Agrandir la barre" : "Réduire la barre"}
             aria-label={collapsed ? "Agrandir la barre latérale" : "Réduire la barre latérale"}
             className={cn(
-              "mx-3 mt-2 flex items-center gap-3 rounded-md border-t border-sidebar-border py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground",
+              "mx-3 mt-2 flex items-center gap-3 rounded-md border-t border-sidebar-border py-2.5 text-sm text-sidebar-foreground transition-colors hover:text-white",
               collapsed ? "justify-center px-0" : "px-3",
             )}
           >
