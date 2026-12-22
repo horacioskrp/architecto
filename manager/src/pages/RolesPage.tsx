@@ -4,6 +4,7 @@ import {
   MdDeleteOutline,
   MdEdit,
   MdPersonAddAlt1,
+  MdTune,
   MdVisibility,
 } from "react-icons/md";
 
@@ -37,7 +38,7 @@ import { cn } from "@/lib/cn";
 
 type Modal =
   | { kind: "create" }
-  | { kind: "show" | "edit" | "assign" | "delete"; role: Role };
+  | { kind: "show" | "edit" | "assign" | "delete" | "managePerms"; role: Role };
 
 /** Ressource d'une clé `ressource:action` (préfixe avant les deux-points). */
 const resourceOf = (key: string) => key.split(":", 1)[0];
@@ -232,9 +233,13 @@ export function RolesPage() {
   function openEdit(role: Role) {
     setName(role.name);
     setDescription(role.description);
-    setPermKeys(role.permissions.map((p) => p.key));
     setFormError(null);
     setModal({ kind: "edit", role });
+  }
+  function openManagePerms(role: Role) {
+    setPermKeys(role.permissions.map((p) => p.key));
+    setFormError(null);
+    setModal({ kind: "managePerms", role });
   }
   async function openAssign(role: Role) {
     setUserId("");
@@ -296,7 +301,6 @@ export function RolesPage() {
       await updateRole(modal.role.realm, modal.role.name, {
         new_name: renamed ? name.trim() : undefined,
         description: description.trim(),
-        permissions: permKeys,
       });
       notify(`Rôle « ${renamed ? name.trim() : modal.role.name} » mis à jour.`);
       closeModal();
@@ -311,6 +315,22 @@ export function RolesPage() {
               : err.message
           : "Mise à jour impossible.";
       setFormError(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitManagePerms() {
+    if (modal?.kind !== "managePerms") return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await updateRole(modal.role.realm, modal.role.name, { permissions: permKeys });
+      notify(`Permissions de « ${modal.role.name} » mises à jour.`);
+      closeModal();
+      await refresh();
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Mise à jour impossible.");
     } finally {
       setBusy(false);
     }
@@ -392,6 +412,14 @@ export function RolesPage() {
       {managed && role.editable && canUpdate && (
         <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
       )}
+      {managed && role.editable && canUpdate && (
+        <IconButton
+          label="Gérer les permissions"
+          variant="secondary"
+          icon={<MdTune />}
+          onClick={() => openManagePerms(role)}
+        />
+      )}
       {managed && role.editable && canDelete && (
         <IconButton
           label="Supprimer"
@@ -445,7 +473,6 @@ export function RolesPage() {
 
           {group && (
             <DataTable<Role>
-              title={group.label}
               columns={columns}
               rows={group.roles}
               getRowId={(r) => r.name}
@@ -516,12 +543,12 @@ export function RolesPage() {
         </form>
       </Drawer>
 
-      {/* Éditer : description + permissions */}
+      {/* Éditer : nom + description */}
       <Drawer
         open={modal?.kind === "edit"}
         onOpenChange={(o) => !o && closeModal()}
         title={modal?.kind === "edit" ? `Éditer « ${modal.role.name} »` : ""}
-        description="Modifie la description et les permissions (par ressource) du rôle."
+        description="Modifie le nom et la description du rôle. Les permissions se gèrent via « Gérer les permissions »."
         footer={
           <>
             <Button variant="secondary" onClick={closeModal}>
@@ -550,21 +577,40 @@ export function RolesPage() {
               placeholder="Description du rôle"
             />
           </Field>
-
-          <div>
-            <div className="mb-1 text-sm font-medium text-foreground">Permissions</div>
-            <p className="mb-2 text-xs text-muted-foreground">
-              Cochez les actions autorisées, par ressource. Elles pilotent l'accès réel.
-            </p>
-            <PermissionEditor
-              resources={realmResources}
-              selected={permKeys}
-              onToggle={togglePerm}
-              onToggleResource={toggleResource}
-            />
-          </div>
           <ErrorText message={formError} />
         </form>
+      </Drawer>
+
+      {/* Gérer les permissions : ajout / retrait, par ressource */}
+      <Drawer
+        open={modal?.kind === "managePerms"}
+        onOpenChange={(o) => !o && closeModal()}
+        title={modal?.kind === "managePerms" ? `Permissions de « ${modal.role.name} »` : ""}
+        description="Ajoutez ou retirez des permissions, par ressource. Elles pilotent l'accès réel."
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeModal}>
+              Annuler
+            </Button>
+            <Button disabled={busy} onClick={() => void submitManagePerms()}>
+              {busy ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Cochez pour ajouter, décochez pour retirer.</span>
+            <span className="tabular-nums">{permKeys.length} sélectionnée(s)</span>
+          </div>
+          <PermissionEditor
+            resources={realmResources}
+            selected={permKeys}
+            onToggle={togglePerm}
+            onToggleResource={toggleResource}
+          />
+          <ErrorText message={formError} />
+        </div>
       </Drawer>
 
       {/* Assigner */}

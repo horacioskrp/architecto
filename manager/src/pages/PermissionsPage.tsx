@@ -153,7 +153,6 @@ export function PermissionsPage() {
           </div>
 
           <DataTable<Row>
-            title="Permissions"
             columns={columns}
             rows={rows}
             getRowId={(r) => r.key}
