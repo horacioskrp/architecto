@@ -150,6 +150,8 @@ class FakeUserDirectory:
         }
         # permissions attachées (attribut Keycloak `permissions`) par rôle
         self.realm_role_perms: dict[str, list[str]] = {}
+        # utilisateurs portant chaque rôle realm (pour members_of_role)
+        self.role_members: dict[str, list[UserRecord]] = {}
 
     async def list_users(self, max_results: int = 100) -> list[UserRecord]:
         return list(self.users)
@@ -192,6 +194,9 @@ class FakeUserDirectory:
     async def delete_realm_role(self, name: str) -> None:
         self.realm_roles.pop(name, None)
         self.realm_role_perms.pop(name, None)
+
+    async def members_of_role(self, name: str, max_results: int = 200) -> list[UserRecord]:
+        return list(self.role_members.get(name, []))
 
 
 def _service() -> tuple[ManagementService, FakeAuditStore]:
@@ -444,3 +449,34 @@ async def test_update_corp_role_rejects_unknown_permission() -> None:
     svc, _, _ = _service_with_dir()
     with pytest.raises(RoleInvalidPermissionError):
         await svc.update_corp_role(actor_sub="a", name="beta-tester", permissions=["chat:use", "bogus"])
+
+
+async def test_create_role_with_permissions_applies_them() -> None:
+    svc, audit, directory = _service_with_dir()
+    await svc.create_role(
+        actor_sub="a",
+        realm="architecto-corp",
+        name="power-reader",
+        description="Lecture avancée",
+        permissions=["chat:use", "knowledge:read"],
+    )
+    assert directory.realm_roles.get("power-reader") == "Lecture avancée"
+    assert directory.realm_role_perms["power-reader"] == ["chat:use", "knowledge:read"]
+    assert audit.events[-1].action == "role.create"
+
+
+async def test_create_role_rejects_unknown_permission() -> None:
+    svc, _, directory = _service_with_dir()
+    with pytest.raises(RoleInvalidPermissionError):
+        await svc.create_role(
+            actor_sub="a", realm="architecto-corp", name="bad", permissions=["bogus"]
+        )
+    # rien n'a été créé
+    assert "bad" not in directory.realm_roles
+
+
+async def test_role_members_returns_assigned_users() -> None:
+    svc, _, directory = _service_with_dir()
+    directory.role_members["beta-tester"] = [UserRecord("u1", "alice", "a@x", True)]
+    members = await svc.role_members(realm="architecto-corp", name="beta-tester")
+    assert [u.username for u in members] == ["alice"]

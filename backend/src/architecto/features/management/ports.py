@@ -140,3 +140,7 @@ class UserDirectory(Protocol):
     async def delete_realm_role(self, name: str) -> None:
         """Supprime un rôle du realm corp."""
         ...
+
+    async def members_of_role(self, name: str, max_results: int = 200) -> list[UserRecord]:
+        """Utilisateurs portant le rôle realm `name` (pour le compteur et le garde-fou)."""
+        ...

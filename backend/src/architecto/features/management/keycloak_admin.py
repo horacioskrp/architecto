@@ -89,17 +89,22 @@ class KeycloakUserDirectory(UserDirectory):
         except httpx.HTTPError as exc:
             raise UserDirectoryError(f"Admin API Keycloak : échec {method} {path}") from exc
 
+    @staticmethod
+    def _to_record(u: dict) -> UserRecord:
+        return UserRecord(
+            id=str(u.get("id", "")),
+            username=u.get("username", ""),
+            email=u.get("email"),
+            enabled=bool(u.get("enabled", False)),
+        )
+
     async def list_users(self, max_results: int = 100) -> list[UserRecord]:
         resp = await self._request("GET", f"/users?max={max_results}")
-        return [
-            UserRecord(
-                id=str(u.get("id", "")),
-                username=u.get("username", ""),
-                email=u.get("email"),
-                enabled=bool(u.get("enabled", False)),
-            )
-            for u in resp.json()
-        ]
+        return [self._to_record(u) for u in resp.json()]
+
+    async def members_of_role(self, name: str, max_results: int = 200) -> list[UserRecord]:
+        resp = await self._request("GET", f"/roles/{name}/users?max={max_results}")
+        return [self._to_record(u) for u in resp.json()]
 
     async def create_user(self, *, username: str, email: str) -> UserRecord:
         body = {"username": username, "email": email, "enabled": True, "emailVerified": False}

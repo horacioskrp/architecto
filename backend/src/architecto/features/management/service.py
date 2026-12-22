@@ -274,20 +274,43 @@ class ManagementService:
         ]
 
     async def create_role(
-        self, *, actor_sub: str, realm: str, name: str, description: str | None = None
+        self,
+        *,
+        actor_sub: str,
+        realm: str,
+        name: str,
+        description: str | None = None,
+        permissions: list[str] | None = None,
     ) -> None:
-        """Crée un rôle personnalisé dans un realm administrable (corp ou manager)."""
+        """Crée un rôle personnalisé dans un realm administrable (corp ou manager).
+
+        Les permissions (optionnelles) sont validées contre le catalogue **du realm**
+        puis appliquées à la création, comme une édition immédiate.
+        """
+        if permissions:
+            unknown = set(permissions) - valid_permission_keys(realm)
+            if unknown:
+                raise RoleInvalidPermissionError(", ".join(sorted(unknown)))
         directory = self._directory_for(realm)
         existing = {n for n, _, _ in await directory.list_realm_roles()}
         if name in existing:
             raise RoleExistsError(name)
         await directory.create_realm_role(name, description)
+        if permissions:
+            await directory.update_realm_role(name, permissions=permissions)
         self._audit.record(
             actor_sub=actor_sub,
             action="role.create",
             target=name,
             realm=realm,
-            detail=f"description={description}" if description else "",
+            detail=", ".join(
+                p
+                for p in (
+                    f"description={description}" if description else "",
+                    f"permissions={len(permissions)}" if permissions else "",
+                )
+                if p
+            ),
         )
 
     async def update_role(
@@ -343,6 +366,15 @@ class ManagementService:
             realm=realm,
             detail="",
         )
+
+    async def role_members(self, *, realm: str, name: str) -> list[UserRecord]:
+        """Utilisateurs portant un rôle realm (pour le détail et le garde-fou de suppression).
+
+        Lève `DirectoryUnavailableError` si l'annuaire du realm n'est pas administrable
+        (le routeur le traduit alors en réponse « indisponible », sans erreur dure).
+        """
+        directory = self._directory_for(realm)
+        return await directory.members_of_role(name)
 
     # Alias de compat (realm corp) — conservés pour les appelants historiques.
     async def create_corp_role(

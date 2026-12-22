@@ -893,6 +893,20 @@
             "title": "Name",
             "type": "string"
           },
+          "permissions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          },
           "realm": {
             "default": "architecto-corp",
             "title": "Realm",
@@ -903,6 +917,43 @@
           "name"
         ],
         "title": "RoleCreateIn",
+        "type": "object"
+      },
+      "RoleMembersOut": {
+        "description": "Utilisateurs portant un rôle (compteur + garde-fou de suppression).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "realm": {
+            "title": "Realm",
+            "type": "string"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserOut"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "realm",
+          "name",
+          "available",
+          "count",
+          "users"
+        ],
+        "title": "RoleMembersOut",
         "type": "object"
       },
       "RoleOut": {
@@ -2346,6 +2397,59 @@
           }
         },
         "summary": "Update Role",
+        "tags": [
+          "management"
+        ]
+      }
+    },
+    "/api/v1/management/roles/{name}/members": {
+      "get": {
+        "description": "Utilisateurs portant un rôle (compteur + détail, pour le garde-fou de suppression).\n\nSi l'annuaire du realm n'est pas administrable (pas de service-account), renvoie\n`available=false` avec un compteur à 0 au lieu d'une erreur.",
+        "operationId": "role_members_api_v1_management_roles__name__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "realm",
+            "required": false,
+            "schema": {
+              "default": "architecto-corp",
+              "title": "Realm",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleMembersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Role Members",
         "tags": [
           "management"
         ]
