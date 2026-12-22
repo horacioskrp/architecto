@@ -1,13 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from architecto.features.identity import CurrentUser, require_manager
+from architecto.features.identity import CurrentUser, effective_permissions, require_permission
 from architecto.features.management.keycloak_admin import UserDirectoryError
 from architecto.features.management.ports import OrgRecord
 from architecto.features.management.roles_catalog import (
     ALL_PERMISSIONS,
     CORP_REALM,
+    MANAGER_REALM,
     SOURCE_KEYCLOAK,
     RealmRolesView,
+    catalog_for_realm,
 )
 from architecto.features.management.schemas import (
     AuditList,
@@ -15,12 +17,14 @@ from architecto.features.management.schemas import (
     GrantIn,
     GrantOut,
     GrantsList,
+    MeOut,
     OrgEditIn,
     OrgIn,
     OrgOut,
     OrgsList,
     PermissionOut,
     RealmRolesOut,
+    ResourceOut,
     RoleCreateIn,
     RoleOut,
     RolesByRealm,
@@ -77,16 +81,12 @@ def _realm_roles_out(group: RealmRolesView) -> RealmRolesOut:
         ],
     )
 
-# Rôles autorisés : gestion (users/orgs) vs lecture du journal d'audit.
-MANAGE_ROLES = ("user-manager", "platform-admin")
-AUDIT_ROLES = ("auditor", "platform-admin")
-
 router = APIRouter(prefix="/management", tags=["management"])
 
 
 @router.get("/orgs", response_model=OrgsList)
 async def list_orgs(
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("teams:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> OrgsList:
     """Liste les organisations (les plus récentes d'abord)."""
@@ -96,7 +96,7 @@ async def list_orgs(
 @router.post("/orgs", response_model=OrgOut, status_code=201)
 async def create_org(
     payload: OrgIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("teams:create")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> OrgOut:
     """Crée une organisation (cloisonnement multi-tenant)."""
@@ -116,7 +116,7 @@ async def create_org(
 async def update_org(
     slug: str,
     payload: OrgEditIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("teams:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> OrgOut:
     """Édite une team (nom, description et/ou état actif)."""
@@ -136,7 +136,7 @@ async def update_org(
 @router.delete("/orgs/{slug}", status_code=204)
 async def delete_org(
     slug: str,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("teams:delete")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Supprime une team désactivée et ses rattachements (action destructive)."""
@@ -153,7 +153,7 @@ async def delete_org(
 @router.get("/orgs/{slug}/grants", response_model=GrantsList)
 async def list_grants(
     slug: str,
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("teams:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> GrantsList:
     """Rattachements (utilisateurs → rôle) d'une organisation."""
@@ -169,7 +169,7 @@ async def list_grants(
 @router.post("/grants", response_model=GrantOut, status_code=201)
 async def grant_access(
     payload: GrantIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("teams:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> GrantOut:
     """Rattache un utilisateur (sub Keycloak) à une organisation avec un rôle."""
@@ -190,7 +190,7 @@ async def grant_access(
 @router.delete("/grants/{grant_id}", status_code=204)
 async def revoke_grant(
     grant_id: str,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("teams:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Détache un utilisateur d'une team (supprime le rattachement)."""
@@ -203,7 +203,7 @@ async def revoke_grant(
 @router.get("/users", response_model=UsersList)
 async def list_users(
     max_results: int = Query(default=100, ge=1, le=500, alias="max"),
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("users:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> UsersList:
     """Liste les utilisateurs du realm corp (via l'Admin API Keycloak)."""
@@ -222,7 +222,7 @@ async def list_users(
 @router.post("/users", response_model=UserOut, status_code=201)
 async def invite_user(
     payload: UserInviteIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("users:invite")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> UserOut:
     """Crée (invite) un utilisateur corp."""
@@ -241,7 +241,7 @@ async def invite_user(
 async def set_user_enabled(
     user_id: str,
     payload: UserEnabledIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("users:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Active ou désactive un utilisateur corp."""
@@ -257,7 +257,7 @@ async def set_user_enabled(
 async def assign_user_role(
     user_id: str,
     payload: UserRoleIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("users:assign_role")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Attribue un rôle realm à un utilisateur corp (ex. `copilot-user`)."""
@@ -269,21 +269,45 @@ async def assign_user_role(
 
 @router.get("/roles", response_model=RolesByRealm)
 async def list_roles(
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("roles:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> RolesByRealm:
-    """Rôles & permissions, groupés par realm (manager en lecture seule, corp géré)."""
+    """Rôles & permissions, groupés par realm, avec le catalogue par ressource."""
     groups = await service.list_roles()
+    resources = [
+        ResourceOut(
+            key=r.key,
+            label=r.label,
+            realm=r.realm,
+            actions=[PermissionOut(key=p.key, label=p.label) for p in r.actions],
+        )
+        for realm in (MANAGER_REALM, CORP_REALM)
+        for r in catalog_for_realm(realm)
+    ]
     return RolesByRealm(
         realms=[_realm_roles_out(g) for g in groups],
         catalog=[PermissionOut(key=p.key, label=p.label) for p in ALL_PERMISSIONS],
+        resources=resources,
+    )
+
+
+@router.get("/me", response_model=MeOut)
+async def me(
+    user: CurrentUser = Depends(require_permission()),  # noqa: B008
+) -> MeOut:
+    """Identité courante : rôles + permissions effectives (pour le gating du front)."""
+    return MeOut(
+        sub=user.sub,
+        realm=user.realm,
+        roles=sorted(user.roles),
+        permissions=sorted(effective_permissions(user)),
     )
 
 
 @router.post("/roles", response_model=RoleOut, status_code=201)
 async def create_role(
     payload: RoleCreateIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("roles:create")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> RoleOut:
     """Crée un rôle personnalisé dans le realm **corp** (seul realm administrable)."""
@@ -309,7 +333,7 @@ async def create_role(
 async def update_role(
     name: str,
     payload: RoleUpdateIn,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("roles:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Édite un rôle **personnalisé** du realm corp (description et/ou permissions)."""
@@ -333,7 +357,7 @@ async def update_role(
 @router.delete("/roles/{name}", status_code=204)
 async def delete_role(
     name: str,
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("roles:delete")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Supprime un rôle **personnalisé** du realm corp (jamais un rôle builtin)."""
@@ -350,7 +374,7 @@ async def delete_role(
 @router.get("/audit", response_model=AuditList)
 async def list_audit(
     limit: int = Query(default=100, ge=1, le=500),
-    _user: CurrentUser = Depends(require_manager(*AUDIT_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("audit:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> AuditList:
     """Journal d'audit append-only (les évènements les plus récents d'abord)."""

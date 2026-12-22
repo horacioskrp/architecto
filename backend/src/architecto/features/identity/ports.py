@@ -39,6 +39,10 @@ class CurrentUser:
     roles: frozenset[str] = field(default_factory=frozenset)
     email: str | None = None
     org_id: str | None = None
+    # Permissions portées directement par le token (claim `permissions`, injecté
+    # par un mapper Keycloak pour les rôles personnalisés). Les permissions des
+    # rôles builtin sont résolues via le catalogue à l'enforcement.
+    permissions: frozenset[str] = field(default_factory=frozenset)
 
     def has_role(self, role: str) -> bool:
         return role in self.roles

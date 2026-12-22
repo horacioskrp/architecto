@@ -1,13 +1,17 @@
-"""Catalogue des rôles & permissions, groupés par realm.
+"""Catalogue des rôles & permissions, organisé **par ressource × action**.
 
-Source de vérité **documentaire** des rôles de la plateforme et de ce qu'ils
-autorisent réellement dans Architecto (les permissions sont appliquées en code :
-`require_manager(*MANAGE_ROLES)`, `AUDIT_ROLES`, `CORP_ACCESS_ROLE`).
+Source de vérité des rôles de la plateforme et de ce qu'ils autorisent. Les
+permissions sont des clés stables `ressource:action` (ex. `teams:create`) et
+sont **réellement appliquées** par l'enforcement (`require_permission(...)`), la
+résolution `rôles → permissions` passant par `permissions_for_roles`.
 
-Le realm **corp** est administrable par le service-account backend : ses rôles
-peuvent être enrichis en live et gérés (création/suppression). Le realm
-**manager** n'est pas administrable par ce compte : ses rôles sont fournis par le
-catalogue et exposés en lecture seule.
+Deux realms, deux périmètres :
+- **manager** (`architecto-manager`) : accès à la console d'administration ;
+- **corp** (`architecto-corp`) : accès à l'app Electron (`frontend/`).
+
+Les deux realms sont administrables (création/édition/suppression de rôles,
+édition des permissions fines). Les rôles personnalisés portent leurs clés de
+permission dans l'attribut Keycloak `permissions` du rôle.
 """
 
 from __future__ import annotations
@@ -23,17 +27,194 @@ SOURCE_KEYCLOAK = "keycloak"
 
 @dataclass(frozen=True)
 class Permission:
+    """Une permission atomique `ressource:action`."""
+
     key: str
     label: str
 
 
-# Permissions appliquées dans le code (clés stables).
-P_MANAGE_TEAMS = Permission("manage:teams", "Gérer les teams (créer, éditer, activer/supprimer)")
-P_MANAGE_USERS = Permission("manage:users", "Gérer les utilisateurs (inviter, activer, rôles)")
-P_MANAGE_KNOWLEDGE = Permission("manage:knowledge", "Gérer la base de connaissances (ingestion)")
-P_MANAGE_ROLES = Permission("manage:roles", "Gérer les rôles du realm corp (créer/supprimer)")
-P_READ_AUDIT = Permission("read:audit", "Consulter le journal d'audit")
-P_USE_APP = Permission("use:app", "Utiliser l'application (chat, connaissances, mémoire)")
+@dataclass(frozen=True)
+class Resource:
+    """Une ressource de l'app et les actions (permissions) qui s'y rattachent."""
+
+    key: str
+    label: str
+    realm: str
+    actions: tuple[Permission, ...]
+
+
+def _p(resource: str, action: str, label: str) -> Permission:
+    return Permission(f"{resource}:{action}", label)
+
+
+# --- Ressources par realm -----------------------------------------------------
+
+MANAGER_RESOURCES: tuple[Resource, ...] = (
+    Resource(
+        "dashboard",
+        "Tableau de bord",
+        MANAGER_REALM,
+        (_p("dashboard", "view", "Consulter le tableau de bord"),),
+    ),
+    Resource(
+        "teams",
+        "Teams",
+        MANAGER_REALM,
+        (
+            _p("teams", "view", "Consulter les teams"),
+            _p("teams", "create", "Créer une team"),
+            _p("teams", "update", "Modifier une team"),
+            _p("teams", "delete", "Supprimer / désactiver une team"),
+        ),
+    ),
+    Resource(
+        "users",
+        "Utilisateurs",
+        MANAGER_REALM,
+        (
+            _p("users", "view", "Consulter les utilisateurs"),
+            _p("users", "invite", "Inviter un utilisateur"),
+            _p("users", "update", "Modifier un utilisateur (activer/désactiver)"),
+            _p("users", "assign_role", "Attribuer un rôle à un utilisateur"),
+        ),
+    ),
+    Resource(
+        "roles",
+        "Rôles & permissions",
+        MANAGER_REALM,
+        (
+            _p("roles", "view", "Consulter les rôles"),
+            _p("roles", "create", "Créer un rôle"),
+            _p("roles", "update", "Modifier un rôle (permissions)"),
+            _p("roles", "delete", "Supprimer un rôle"),
+        ),
+    ),
+    Resource(
+        "knowledge",
+        "Connaissances",
+        MANAGER_REALM,
+        (
+            _p("knowledge", "view", "Consulter les sources de connaissances"),
+            _p("knowledge", "ingest", "Ingérer des documents"),
+            _p("knowledge", "update", "Modifier une source (titre, portée)"),
+            _p("knowledge", "delete", "Supprimer une source"),
+        ),
+    ),
+    Resource(
+        "memory",
+        "Mémoire",
+        MANAGER_REALM,
+        (_p("memory", "view", "Consulter les projets et décisions mémorisés"),),
+    ),
+    Resource(
+        "audit",
+        "Audit",
+        MANAGER_REALM,
+        (_p("audit", "view", "Consulter le journal d'audit"),),
+    ),
+)
+
+CORP_RESOURCES: tuple[Resource, ...] = (
+    Resource(
+        "app",
+        "Application",
+        CORP_REALM,
+        (_p("app", "use", "Accéder à l'application Architecto (Electron)"),),
+    ),
+    Resource(
+        "chat",
+        "Copilote",
+        CORP_REALM,
+        (_p("chat", "use", "Dialoguer avec le copilote"),),
+    ),
+    Resource(
+        "knowledge",
+        "Connaissances",
+        CORP_REALM,
+        (_p("knowledge", "read", "Consulter la base de connaissances"),),
+    ),
+    Resource(
+        "memory",
+        "Mémoire",
+        CORP_REALM,
+        (_p("memory", "read", "Consulter la mémoire projet"),),
+    ),
+)
+
+RESOURCES_BY_REALM: dict[str, tuple[Resource, ...]] = {
+    MANAGER_REALM: MANAGER_RESOURCES,
+    CORP_REALM: CORP_RESOURCES,
+}
+
+
+def catalog_for_realm(realm: str) -> list[Resource]:
+    """Ressources (et leurs actions) attribuables dans un realm."""
+    return list(RESOURCES_BY_REALM.get(realm, ()))
+
+
+def _perms_of_realm(realm: str) -> list[Permission]:
+    return [a for r in RESOURCES_BY_REALM.get(realm, ()) for a in r.actions]
+
+
+# Index global clé -> Permission (pas de collision de clés entre realms :
+# knowledge:view/read, memory:view/read sont distincts).
+_PERMISSION_BY_KEY: dict[str, Permission] = {
+    p.key: p for realm in RESOURCES_BY_REALM for p in _perms_of_realm(realm)
+}
+
+# Liste plate (compat : catalogue « tout realm confondu »).
+ALL_PERMISSIONS: list[Permission] = list(_PERMISSION_BY_KEY.values())
+
+
+def _k(key: str) -> Permission:
+    return _PERMISSION_BY_KEY[key]
+
+
+def valid_permission_keys(realm: str | None = None) -> frozenset[str]:
+    """Clés de permission valides (globalement, ou restreintes à un realm)."""
+    if realm is None:
+        return frozenset(_PERMISSION_BY_KEY)
+    return frozenset(p.key for p in _perms_of_realm(realm))
+
+
+def permissions_from_keys(keys: list[str]) -> list[Permission]:
+    """Mappe des clés vers le catalogue (clé inconnue → libellé = clé)."""
+    seen: set[str] = set()
+    out: list[Permission] = []
+    for key in keys:
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(_PERMISSION_BY_KEY.get(key, Permission(key, key)))
+    return out
+
+
+# --- Compatibilité : anciennes clés plates -> nouvelles clés fines ------------
+
+_ALIASES: dict[str, tuple[str, ...]] = {
+    "use:app": ("app:use", "chat:use", "knowledge:read", "memory:read"),
+    "read:audit": ("audit:view",),
+    "manage:teams": ("teams:view", "teams:create", "teams:update", "teams:delete"),
+    "manage:users": ("users:view", "users:invite", "users:update", "users:assign_role"),
+    "manage:knowledge": (
+        "knowledge:view",
+        "knowledge:ingest",
+        "knowledge:update",
+        "knowledge:delete",
+    ),
+    "manage:roles": ("roles:view", "roles:create", "roles:update", "roles:delete"),
+}
+
+
+def expand_aliases(keys: list[str]) -> frozenset[str]:
+    """Normalise une liste de clés (anciennes incluses) vers les clés fines actuelles."""
+    out: set[str] = set()
+    for key in keys:
+        if key in _ALIASES:
+            out.update(_ALIASES[key])
+        else:
+            out.add(key)
+    return frozenset(out)
 
 
 @dataclass
@@ -45,7 +226,7 @@ class RoleView:
     description: str
     permissions: list[Permission]
     source: str = SOURCE_BUILTIN
-    editable: bool = False  # supprimable via l'API (rôles corp personnalisés)
+    editable: bool = False  # supprimable via l'API (rôles personnalisés)
 
 
 @dataclass
@@ -58,78 +239,56 @@ class RealmRolesView:
     roles: list[RoleView] = field(default_factory=list)
 
 
-# --- Catalogue par défaut (rôles définis à l'import des realms) ----------------
+# --- Catalogue par défaut (rôles builtin) -------------------------------------
+
+_MANAGER_ALL = [p.key for p in _perms_of_realm(MANAGER_REALM)]
 
 _MANAGER_ROLES: list[RoleView] = [
     RoleView(
         realm=MANAGER_REALM,
         name="platform-admin",
         description="Administrateur plateforme — accès total à la console.",
-        permissions=[
-            P_MANAGE_TEAMS,
-            P_MANAGE_USERS,
-            P_MANAGE_KNOWLEDGE,
-            P_MANAGE_ROLES,
-            P_READ_AUDIT,
-        ],
+        permissions=[_k(k) for k in _MANAGER_ALL],
     ),
     RoleView(
         realm=MANAGER_REALM,
         name="user-manager",
         description="Gestion des teams, utilisateurs, connaissances et rôles (sans l'audit).",
-        permissions=[P_MANAGE_TEAMS, P_MANAGE_USERS, P_MANAGE_KNOWLEDGE, P_MANAGE_ROLES],
+        permissions=[
+            _k(k)
+            for k in _MANAGER_ALL
+            if k.split(":", 1)[0] in {"dashboard", "teams", "users", "roles", "knowledge"}
+        ],
     ),
     RoleView(
         realm=MANAGER_REALM,
         name="auditor",
-        description="Lecture seule du journal d'audit.",
-        permissions=[P_READ_AUDIT],
+        description="Lecture seule du tableau de bord et du journal d'audit.",
+        permissions=[_k("dashboard:view"), _k("audit:view")],
     ),
 ]
+
+_CORP_ALL = [p.key for p in _perms_of_realm(CORP_REALM)]
 
 _CORP_ROLES: list[RoleView] = [
     RoleView(
         realm=CORP_REALM,
         name="copilot-user",
         description="Accès à l'application Architecto (chat, connaissances, mémoire).",
-        permissions=[P_USE_APP],
+        permissions=[_k(k) for k in _CORP_ALL],
     ),
     RoleView(
         realm=CORP_REALM,
         name="project-owner",
         description="Rôle projet élevé (optionnel).",
-        permissions=[P_USE_APP],
+        permissions=[_k(k) for k in _CORP_ALL],
     ),
 ]
 
-# Catalogue des permissions attribuables (clés stables). Les rôles corp
-# personnalisés portent leurs permissions dans l'attribut Keycloak `permissions`
-# (descriptif : l'application n'applique que les rôles builtin en code).
-ALL_PERMISSIONS: list[Permission] = [
-    P_USE_APP,
-    P_MANAGE_TEAMS,
-    P_MANAGE_USERS,
-    P_MANAGE_KNOWLEDGE,
-    P_MANAGE_ROLES,
-    P_READ_AUDIT,
-]
-_PERMISSION_BY_KEY: dict[str, Permission] = {p.key: p for p in ALL_PERMISSIONS}
-
-
-def valid_permission_keys() -> frozenset[str]:
-    return frozenset(_PERMISSION_BY_KEY)
-
-
-def permissions_from_keys(keys: list[str]) -> list[Permission]:
-    """Mappe des clés de permission vers le catalogue (clé inconnue → libellé = clé)."""
-    seen: set[str] = set()
-    out: list[Permission] = []
-    for key in keys:
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(_PERMISSION_BY_KEY.get(key, Permission(key, key)))
-    return out
+_BUILTIN_ROLES: dict[str, list[RoleView]] = {
+    MANAGER_REALM: _MANAGER_ROLES,
+    CORP_REALM: _CORP_ROLES,
+}
 
 
 REALM_LABELS = {
@@ -145,35 +304,57 @@ def _is_reserved(name: str) -> bool:
     return name in _KEYCLOAK_RESERVED or name.startswith("default-roles-")
 
 
-def builtin_manager_roles() -> list[RoleView]:
-    """Copie des rôles builtin du realm manager (lecture seule)."""
+def _copy(roles: list[RoleView]) -> list[RoleView]:
     return [
         RoleView(r.realm, r.name, r.description, list(r.permissions), r.source, r.editable)
-        for r in _MANAGER_ROLES
+        for r in roles
     ]
+
+
+def builtin_manager_roles() -> list[RoleView]:
+    """Copie des rôles builtin du realm manager."""
+    return _copy(_MANAGER_ROLES)
 
 
 def builtin_corp_roles() -> list[RoleView]:
     """Copie des rôles builtin du realm corp."""
-    return [
-        RoleView(r.realm, r.name, r.description, list(r.permissions), r.source, r.editable)
-        for r in _CORP_ROLES
-    ]
+    return _copy(_CORP_ROLES)
+
+
+def builtin_role_names(realm: str) -> frozenset[str]:
+    return frozenset(r.name for r in _BUILTIN_ROLES.get(realm, []))
 
 
 def builtin_corp_role_names() -> frozenset[str]:
-    return frozenset(r.name for r in _CORP_ROLES)
+    return builtin_role_names(CORP_REALM)
 
 
-def merge_corp_live_roles(live: list[tuple[str, str | None, list[str]]]) -> list[RoleView]:
-    """Fusionne les rôles builtin corp avec les rôles live de Keycloak.
+def permissions_for_roles(realm: str, role_names: frozenset[str] | set[str]) -> frozenset[str]:
+    """Résout un ensemble de noms de rôles builtin vers leurs clés de permission.
+
+    Les rôles personnalisés (hors builtin) ne sont pas connus ici : leurs
+    permissions proviennent de l'attribut Keycloak du rôle (ou d'un claim de
+    token côté enforcement). Cette fonction couvre les rôles builtin.
+    """
+    out: set[str] = set()
+    for r in _BUILTIN_ROLES.get(realm, []):
+        if r.name in role_names:
+            out.update(p.key for p in r.permissions)
+    return frozenset(out)
+
+
+def merge_live_roles(
+    realm: str, live: list[tuple[str, str | None, list[str]]]
+) -> list[RoleView]:
+    """Fusionne les rôles builtin d'un realm avec les rôles live de Keycloak.
 
     - un rôle builtin présent en live garde sa description/permissions riches ;
     - un rôle live inconnu du catalogue est ajouté (source Keycloak, éditable),
-      ses permissions proviennent de l'attribut `permissions` du rôle ;
+      ses permissions proviennent de l'attribut `permissions` du rôle (alias
+      anciens normalisés) ;
     - les rôles techniques Keycloak sont ignorés.
     """
-    builtin = builtin_corp_roles()
+    builtin = _copy(_BUILTIN_ROLES.get(realm, []))
     known = {r.name for r in builtin}
     extra: list[RoleView] = []
     for name, description, perm_keys in live:
@@ -181,13 +362,18 @@ def merge_corp_live_roles(live: list[tuple[str, str | None, list[str]]]) -> list
             continue
         extra.append(
             RoleView(
-                realm=CORP_REALM,
+                realm=realm,
                 name=name,
                 description=description or "Rôle personnalisé (Keycloak).",
-                permissions=permissions_from_keys(perm_keys),
+                permissions=permissions_from_keys(sorted(expand_aliases(perm_keys))),
                 source=SOURCE_KEYCLOAK,
                 editable=True,
             )
         )
     extra.sort(key=lambda r: r.name)
     return builtin + extra
+
+
+def merge_corp_live_roles(live: list[tuple[str, str | None, list[str]]]) -> list[RoleView]:
+    """Compat : fusion des rôles corp (délègue à `merge_live_roles`)."""
+    return merge_live_roles(CORP_REALM, live)

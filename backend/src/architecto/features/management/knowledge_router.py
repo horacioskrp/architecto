@@ -13,7 +13,7 @@ intra-couche autorisé) ; la **résolution du scope** et l'**audit** passent par
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 
 from architecto.core.config import settings
-from architecto.features.identity import CurrentUser, require_manager
+from architecto.features.identity import CurrentUser, require_permission
 from architecto.features.knowledge.ingestion.adapters import PGVectorIndex, SqlDocumentStore
 from architecto.features.knowledge.ingestion.chunking import chunk_id
 from architecto.features.knowledge.ingestion.ingestor import Ingestor
@@ -42,9 +42,6 @@ from architecto.features.management.service import (
     OrganizationNotFoundError,
     get_management_service,
 )
-
-# Rôles autorisés (mêmes que la gestion users/orgs).
-MANAGE_ROLES = ("user-manager", "platform-admin")
 
 router = APIRouter(prefix="/management/knowledge", tags=["management"])
 
@@ -85,7 +82,7 @@ async def ingest(
     response: Response,
     files: list[UploadFile] = File(...),  # noqa: B008
     scope: str = Form("global"),
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("knowledge:ingest")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
     queue: TaskQueue = Depends(get_task_queue),  # noqa: B008
 ) -> IngestResult | IngestionAccepted:
@@ -161,7 +158,7 @@ async def ingest(
 @router.get("/ingest/jobs", response_model=IngestionJobsList)
 async def list_jobs(
     scope: str | None = Query(None),
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("knowledge:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> IngestionJobsList:
     """Jobs d'ingestion, toutes portées (ou filtrés par `scope`)."""
@@ -173,7 +170,7 @@ async def list_jobs(
 @router.get("/ingest/jobs/{job_id}", response_model=IngestionJobOut)
 async def get_job(
     job_id: int,
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("knowledge:view")),  # noqa: B008
 ) -> IngestionJobOut:
     """État d'un job d'ingestion."""
     job = SqlIngestionJobStore().get(job_id)
@@ -185,7 +182,7 @@ async def get_job(
 @router.get("/sources", response_model=ManagedSourcesList)
 async def list_sources(
     scope: str | None = Query(None),
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("knowledge:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> ManagedSourcesList:
     """Liste les sources. Sans `scope` → **toutes les portées** (vue admin) ;
@@ -211,7 +208,7 @@ async def list_sources(
 async def source_detail(
     source: str,
     scope: str = Query("global"),
-    _user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    _user: CurrentUser = Depends(require_permission("knowledge:view")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> SourceDetail:
     """Métadonnées d'une source + le texte de ses chunks indexés."""
@@ -239,7 +236,7 @@ async def edit_source(
     payload: SourceEditIn,
     source: str,
     scope: str = Query("global"),
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("knowledge:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Édite une source : renomme le titre et/ou **déplace** sa portée.
@@ -284,7 +281,7 @@ async def edit_source(
 async def delete_source(
     source: str,
     scope: str = Query("global"),
-    user: CurrentUser = Depends(require_manager(*MANAGE_ROLES)),  # noqa: B008
+    user: CurrentUser = Depends(require_permission("knowledge:delete")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
     """Supprime une source d'un scope et ses chunks vectoriels."""

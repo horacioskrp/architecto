@@ -89,10 +89,29 @@ class RealmRolesOut(BaseModel):
     roles: list[RoleOut]
 
 
+class ResourceOut(BaseModel):
+    """Une ressource et ses actions (permissions) attribuables, pour l'UI."""
+
+    key: str
+    label: str
+    realm: str
+    actions: list[PermissionOut]
+
+
 class RolesByRealm(BaseModel):
     realms: list[RealmRolesOut]
-    # Permissions attribuables (pour l'UI « Ajouter des permissions »).
+    # Permissions attribuables, à plat (compat) et groupées par ressource/realm.
     catalog: list[PermissionOut] = []
+    resources: list[ResourceOut] = []
+
+
+class MeOut(BaseModel):
+    """Identité courante résolue : rôles + permissions effectives."""
+
+    sub: str
+    realm: str
+    roles: list[str]
+    permissions: list[str]
 
 
 class RoleCreateIn(BaseModel):
