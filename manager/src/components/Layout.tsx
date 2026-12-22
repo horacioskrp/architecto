@@ -13,6 +13,7 @@ import {
   MdOutlineMenuBook,
   MdOutlinePeople,
   MdOutlineSpaceDashboard,
+  MdOutlineVpnKey,
   MdSearch,
 } from "react-icons/md";
 import { NavLink, Outlet } from "react-router-dom";
@@ -50,8 +51,14 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
       { to: "/users", label: "Utilisateurs", icon: MdOutlinePeople, perm: "users:view" },
       {
         to: "/roles",
-        label: "Rôles & permissions",
+        label: "Rôles",
         icon: MdOutlineAdminPanelSettings,
+        perm: "roles:view",
+      },
+      {
+        to: "/permissions",
+        label: "Permissions",
+        icon: MdOutlineVpnKey,
         perm: "roles:view",
       },
       { to: "/knowledge", label: "Connaissances", icon: MdOutlineMenuBook, perm: "knowledge:view" },

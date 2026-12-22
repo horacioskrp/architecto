@@ -150,3 +150,33 @@ def test_permission_alias_claim_ok(client: TestClient, auth_on: None) -> None:
     # ancienne clé `manage:teams` → aliasée vers teams:view
     res = client.get("/perm", headers={"Authorization": "Bearer auditor#manage:teams"})
     assert res.status_code == 200
+
+
+# --- endpoint corp GET /me ------------------------------------------------------
+
+
+@pytest.fixture
+def me_client() -> TestClient:
+    from architecto.features.identity.router import router as identity_router
+
+    app = FastAPI()
+    app.include_router(identity_router)
+    app.dependency_overrides[get_token_verifier] = StaticTokenVerifier
+    return TestClient(app)
+
+
+def test_me_disabled_returns_dev_corp(me_client: TestClient) -> None:
+    # auth off → dev corp user (copilot-user) → permissions corp complètes
+    data = me_client.get("/me").json()
+    assert data["realm"] == "corp"
+    assert {"app:use", "chat:use", "knowledge:read", "memory:read"} <= set(data["permissions"])
+
+
+def test_me_corp_user_ok(me_client: TestClient, auth_on: None) -> None:
+    data = me_client.get("/me", headers={"Authorization": "Bearer copilot-user"}).json()
+    assert "chat:use" in data["permissions"]
+
+
+def test_me_without_app_use_is_403(me_client: TestClient, auth_on: None) -> None:
+    res = me_client.get("/me", headers={"Authorization": "Bearer some-role"})
+    assert res.status_code == 403

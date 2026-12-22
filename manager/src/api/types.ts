@@ -55,6 +55,15 @@ export interface RealmRoles {
   roles: Role[];
 }
 
+// Utilisateurs portant un rôle (compteur + garde-fou de suppression).
+export interface RoleMembers {
+  realm: string;
+  name: string;
+  available: boolean; // l'annuaire du realm est-il interrogeable ?
+  count: number;
+  users: User[];
+}
+
 // Une ressource de l'app et ses actions (permissions) attribuables.
 export interface Resource {
   key: string;

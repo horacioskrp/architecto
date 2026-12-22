@@ -16,6 +16,7 @@ import type {
   MemoryProject,
   Org,
   Role,
+  RoleMembers,
   RolesCatalog,
   User,
 } from "./types";
@@ -138,14 +139,25 @@ export function createRole(
   realm: string,
   name: string,
   description?: string | null,
+  permissions?: string[],
 ): Promise<Role> {
-  return request<Role>("/roles", jsonBody({ realm, name, description: description || null }));
+  return request<Role>(
+    "/roles",
+    jsonBody({ realm, name, description: description || null, permissions: permissions ?? null }),
+  );
+}
+
+// Utilisateurs portant un rôle (compteur + garde-fou de suppression).
+export function roleMembers(realm: string, name: string): Promise<RoleMembers> {
+  return request<RoleMembers>(
+    `/roles/${encodeURIComponent(name)}/members?realm=${encodeURIComponent(realm)}`,
+  );
 }
 
 export function updateRole(
   realm: string,
   name: string,
-  patch: { description?: string | null; permissions?: string[] },
+  patch: { new_name?: string; description?: string | null; permissions?: string[] },
 ): Promise<void> {
   return request<void>(`/roles/${encodeURIComponent(name)}`, jsonBody({ ...patch, realm }, "PUT"));
 }

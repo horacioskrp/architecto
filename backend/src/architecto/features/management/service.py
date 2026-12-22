@@ -274,23 +274,6 @@ class ManagementService:
         ]
 
     async def create_role(
-        self, *, actor_sub: str, realm: str, name: str, description: str | None = None
-    ) -> None:
-        """Crée un rôle personnalisé dans un realm administrable (corp ou manager)."""
-        directory = self._directory_for(realm)
-        existing = {n for n, _, _ in await directory.list_realm_roles()}
-        if name in existing:
-            raise RoleExistsError(name)
-        await directory.create_realm_role(name, description)
-        self._audit.record(
-            actor_sub=actor_sub,
-            action="role.create",
-            target=name,
-            realm=realm,
-            detail=f"description={description}" if description else "",
-        )
-
-    async def update_role(
         self,
         *,
         actor_sub: str,
@@ -299,11 +282,53 @@ class ManagementService:
         description: str | None = None,
         permissions: list[str] | None = None,
     ) -> None:
-        """Édite un rôle **personnalisé** d'un realm (description et/ou permissions).
+        """Crée un rôle personnalisé dans un realm administrable (corp ou manager).
 
-        Les rôles builtin sont protégés : leur description et leurs permissions
-        sont la source de vérité du catalogue (en code), jamais éditables ici.
-        Les permissions sont validées contre le catalogue **du realm** visé.
+        Les permissions (optionnelles) sont validées contre le catalogue **du realm**
+        puis appliquées à la création, comme une édition immédiate.
+        """
+        if permissions:
+            unknown = set(permissions) - valid_permission_keys(realm)
+            if unknown:
+                raise RoleInvalidPermissionError(", ".join(sorted(unknown)))
+        directory = self._directory_for(realm)
+        existing = {n for n, _, _ in await directory.list_realm_roles()}
+        if name in existing:
+            raise RoleExistsError(name)
+        await directory.create_realm_role(name, description)
+        if permissions:
+            await directory.update_realm_role(name, permissions=permissions)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="role.create",
+            target=name,
+            realm=realm,
+            detail=", ".join(
+                p
+                for p in (
+                    f"description={description}" if description else "",
+                    f"permissions={len(permissions)}" if permissions else "",
+                )
+                if p
+            ),
+        )
+
+    async def update_role(
+        self,
+        *,
+        actor_sub: str,
+        realm: str,
+        name: str,
+        new_name: str | None = None,
+        description: str | None = None,
+        permissions: list[str] | None = None,
+    ) -> None:
+        """Édite un rôle **personnalisé** d'un realm (nom, description et/ou permissions).
+
+        Les rôles builtin sont protégés : leur nom, description et permissions sont
+        la source de vérité du catalogue (en code), jamais éditables ici. Les
+        permissions sont validées contre le catalogue **du realm** visé. Renommer
+        conserve l'id Keycloak du rôle (donc ses attributions aux utilisateurs).
         """
         if name in builtin_role_names(realm):
             raise RoleProtectedError(name)
@@ -315,14 +340,31 @@ class ManagementService:
         existing = {n for n, _, _ in await directory.list_realm_roles()}
         if name not in existing:
             raise RoleNotFoundError(name)
-        await directory.update_realm_role(name, description=description, permissions=permissions)
+        rename = new_name is not None and new_name != name
+        if rename:
+            if new_name in builtin_role_names(realm):
+                raise RoleProtectedError(new_name)
+            if new_name in existing:
+                raise RoleExistsError(new_name)
+        await directory.update_realm_role(
+            name,
+            new_name=new_name if rename else None,
+            description=description,
+            permissions=permissions,
+        )
         changed = ",".join(
-            k for k, v in (("description", description), ("permissions", permissions)) if v is not None
+            k
+            for k, v in (
+                ("name", new_name if rename else None),
+                ("description", description),
+                ("permissions", permissions),
+            )
+            if v is not None
         )
         self._audit.record(
             actor_sub=actor_sub,
             action="role.update",
-            target=name,
+            target=new_name if rename else name,
             realm=realm,
             detail=f"fields={changed}" if changed else "",
         )
@@ -343,6 +385,15 @@ class ManagementService:
             realm=realm,
             detail="",
         )
+
+    async def role_members(self, *, realm: str, name: str) -> list[UserRecord]:
+        """Utilisateurs portant un rôle realm (pour le détail et le garde-fou de suppression).
+
+        Lève `DirectoryUnavailableError` si l'annuaire du realm n'est pas administrable
+        (le routeur le traduit alors en réponse « indisponible », sans erreur dure).
+        """
+        directory = self._directory_for(realm)
+        return await directory.members_of_role(name)
 
     # Alias de compat (realm corp) — conservés pour les appelants historiques.
     async def create_corp_role(

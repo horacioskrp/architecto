@@ -27,7 +27,7 @@ export function DataTable<T>({
   emptyLabel,
   error,
 }: {
-  title: string;
+  title?: string;
   columns: Column<T>[];
   rows: T[];
   getRowId: (row: T) => string;
@@ -61,9 +61,11 @@ export function DataTable<T>({
       {/* Barre d'outils */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-sm font-medium text-foreground">
-            {title} <span className="text-muted-foreground">({total})</span>
-          </h2>
+          {title && (
+            <h2 className="text-sm font-medium text-foreground">
+              {title} <span className="text-muted-foreground">({total})</span>
+            </h2>
+          )}
           {searchText && (
             <div className="relative">
               <MdSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

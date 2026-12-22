@@ -10,11 +10,17 @@ import { useStores } from "@/stores/context";
  * désactivée, hors Electron, ou déjà connecté), laisse passer l'application.
  */
 export const AuthGate = observer(function AuthGate({ children }: { children: ReactNode }) {
-  const { auth } = useStores();
+  const { auth, permissions } = useStores();
 
   useEffect(() => {
     void auth.init();
   }, [auth]);
+
+  // Une fois l'auth résolue et l'app accessible (connecté ou auth désactivée),
+  // on charge les permissions effectives qui pilotent le masquage des features.
+  useEffect(() => {
+    if (auth.ready && !auth.blocked) void permissions.load();
+  }, [auth.ready, auth.blocked, permissions]);
 
   if (!auth.ready) {
     return (

@@ -14,6 +14,7 @@ from test_management_service import (
 
 from architecto.core.config import settings
 from architecto.features.identity.ports import get_token_verifier
+from architecto.features.management.ports import UserRecord
 from architecto.features.management.router import router as management_router
 from architecto.features.management.service import ManagementService, get_management_service
 
@@ -276,6 +277,55 @@ def test_manager_realm_managed_when_directory_present(client_both_realms: TestCl
     data = client_both_realms.get("/management/roles").json()
     mgr = next(g for g in data["realms"] if g["realm"] == "architecto-manager")
     assert mgr["managed"] is True
+
+
+def test_create_role_with_permissions_returns_them(client_with_dir: TestClient) -> None:
+    res = client_with_dir.post(
+        "/management/roles",
+        json={"name": "power-reader", "permissions": ["chat:use", "knowledge:read"]},
+    )
+    assert res.status_code == 201
+    assert {p["key"] for p in res.json()["permissions"]} == {"chat:use", "knowledge:read"}
+
+
+def test_create_role_rejects_unknown_permission_is_422(client_with_dir: TestClient) -> None:
+    res = client_with_dir.post(
+        "/management/roles", json={"name": "bad", "permissions": ["bogus"]}
+    )
+    assert res.status_code == 422
+
+
+def test_role_members_lists_assigned_users() -> None:
+    orgs = FakeOrgStore()
+    directory = FakeUserDirectory()
+    directory.role_members["beta-tester"] = [UserRecord("u1", "alice", "a@x", True)]
+    svc = ManagementService(orgs, FakeGrantStore(orgs), FakeAuditStore(), directory)
+    client = _app_for(svc)
+    data = client.get("/management/roles/beta-tester/members").json()
+    assert data["available"] is True
+    assert data["count"] == 1
+    assert data["users"][0]["username"] == "alice"
+
+
+def test_role_members_without_directory_is_unavailable(client: TestClient) -> None:
+    data = client.get("/management/roles/beta-tester/members").json()
+    assert data["available"] is False
+    assert data["count"] == 0
+
+
+def test_rename_custom_role_is_204(client_with_dir: TestClient) -> None:
+    res = client_with_dir.put("/management/roles/beta-tester", json={"new_name": "beta"})
+    assert res.status_code == 204
+    data = client_with_dir.get("/management/roles").json()
+    corp = next(g for g in data["realms"] if g["realm"] == "architecto-corp")
+    names = {r["name"] for r in corp["roles"]}
+    assert "beta" in names and "beta-tester" not in names
+
+
+def test_rename_role_to_existing_name_is_409(client_with_dir: TestClient) -> None:
+    client_with_dir.post("/management/roles", json={"name": "other-custom"})
+    res = client_with_dir.put("/management/roles/beta-tester", json={"new_name": "other-custom"})
+    assert res.status_code == 409
 
 
 def test_create_manager_realm_role(client_both_realms: TestClient) -> None:

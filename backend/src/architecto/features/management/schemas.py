@@ -119,11 +119,27 @@ class RoleCreateIn(BaseModel):
     description: str | None = Field(default=None, max_length=255)
     # Realm cible : "corp" ou "manager" (défaut corp pour compat).
     realm: str = Field(default="architecto-corp")
+    # Permissions attribuées dès la création (optionnel, validées contre le catalogue).
+    permissions: list[str] | None = Field(default=None)
+
+
+class RoleMembersOut(BaseModel):
+    """Utilisateurs portant un rôle (compteur + garde-fou de suppression)."""
+
+    realm: str
+    name: str
+    available: bool  # l'annuaire du realm est-il administrable (sinon count indicatif = 0) ?
+    count: int
+    users: list[UserOut]
 
 
 class RoleUpdateIn(BaseModel):
-    """Édition d'un rôle personnalisé : description et/ou permissions (partiel)."""
+    """Édition d'un rôle personnalisé : nom, description et/ou permissions (partiel)."""
 
+    # Nouveau nom (renommage). `None` = inchangé.
+    new_name: str | None = Field(
+        default=None, min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$"
+    )
     description: str | None = Field(default=None, max_length=255)
     permissions: list[str] | None = Field(default=None)
     realm: str = Field(default="architecto-corp")
