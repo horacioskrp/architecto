@@ -14,6 +14,14 @@ import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "
 
 const CORP_REALM = "architecto-corp";
 
+/** Formate une date ISO en date+heure courtes (fr-FR), ou « — » si absente/invalide. */
+function formatDate(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+}
+
 export function UsersPage() {
   const { notify } = useToast();
   const { can } = usePermissions();
@@ -116,6 +124,31 @@ export function UsersPage() {
           <div className="font-medium text-foreground">{u.username}</div>
           {u.email && <div className="text-xs text-muted-foreground">{u.email}</div>}
         </div>
+      ),
+    },
+    {
+      key: "roles",
+      header: "Rôle",
+      render: (u) =>
+        u.roles.length ? (
+          <div className="flex flex-wrap gap-1">
+            {u.roles.map((r) => (
+              <Badge key={r} tone="slate">
+                {r}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: "created",
+      header: "Date de création",
+      render: (u) => (
+        <span className="text-sm tabular-nums text-muted-foreground">
+          {formatDate(u.created_at)}
+        </span>
       ),
     },
     {
