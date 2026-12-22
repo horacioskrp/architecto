@@ -46,6 +46,7 @@ from architecto.features.management.service import (
     OrganizationNotFoundError,
     RoleExistsError,
     RoleInvalidPermissionError,
+    RoleLockoutError,
     RoleNotFoundError,
     RoleProtectedError,
     get_management_service,
@@ -78,6 +79,7 @@ def _realm_roles_out(group: RealmRolesView) -> RealmRolesOut:
                 permissions=[PermissionOut(key=p.key, label=p.label) for p in r.permissions],
                 source=r.source,
                 editable=r.editable,
+                permissions_editable=r.permissions_editable,
             )
             for r in group.roles
         ],
@@ -345,6 +347,7 @@ async def create_role(
         ],
         source=SOURCE_KEYCLOAK,
         editable=True,
+        permissions_editable=True,
     )
 
 
@@ -355,7 +358,11 @@ async def update_role(
     user: CurrentUser = Depends(require_permission("roles:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
-    """Édite un rôle **personnalisé** (corp ou manager) : description et/ou permissions."""
+    """Édite un rôle (corp ou manager).
+
+    Rôle personnalisé : nom, description et permissions. Rôle builtin : permissions
+    uniquement (nom/description = catalogue), avec garde-fou anti-verrouillage.
+    """
     realm = _validated_realm(payload.realm)
     try:
         await service.update_role(
@@ -368,8 +375,15 @@ async def update_role(
         )
     except RoleExistsError as exc:
         raise HTTPException(status_code=409, detail="Un rôle porte déjà ce nom") from exc
+    except RoleLockoutError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="« platform-admin » doit conserver la permission roles:update.",
+        ) from exc
     except RoleProtectedError as exc:
-        raise HTTPException(status_code=409, detail="Rôle intégré non modifiable") from exc
+        raise HTTPException(
+            status_code=409, detail="Rôle intégré : seules les permissions sont modifiables"
+        ) from exc
     except RoleNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Rôle inconnu") from exc
     except RoleInvalidPermissionError as exc:

@@ -261,9 +261,41 @@ def test_update_custom_role_permissions_is_204(client_with_dir: TestClient) -> N
     assert "role.update" in actions
 
 
-def test_update_builtin_role_is_409(client_with_dir: TestClient) -> None:
-    res = client_with_dir.put("/management/roles/copilot-user", json={"description": "x"})
-    assert res.status_code == 409
+def test_update_builtin_role_name_or_description_is_409(client_with_dir: TestClient) -> None:
+    # Builtin : description et renommage refusés (catalogue figé).
+    assert (
+        client_with_dir.put("/management/roles/copilot-user", json={"description": "x"}).status_code
+        == 409
+    )
+    assert (
+        client_with_dir.put(
+            "/management/roles/copilot-user", json={"new_name": "copilot2"}
+        ).status_code
+        == 409
+    )
+
+
+def test_update_builtin_role_permissions_is_204(client_with_dir: TestClient) -> None:
+    # Builtin : les permissions sont éditables ; l'override ressort dans la vue.
+    res = client_with_dir.put(
+        "/management/roles/copilot-user", json={"permissions": ["app:use", "chat:use"]}
+    )
+    assert res.status_code == 204
+    data = client_with_dir.get("/management/roles").json()
+    corp = next(g for g in data["realms"] if g["realm"] == "architecto-corp")
+    copilot = next(r for r in corp["roles"] if r["name"] == "copilot-user")
+    assert copilot["editable"] is False
+    assert copilot["permissions_editable"] is True
+    assert {p["key"] for p in copilot["permissions"]} == {"app:use", "chat:use"}
+
+
+def test_update_platform_admin_dropping_roles_update_is_422(client_both_realms: TestClient) -> None:
+    # Garde-fou anti-verrouillage : platform-admin doit conserver roles:update.
+    res = client_both_realms.put(
+        "/management/roles/platform-admin",
+        json={"realm": "architecto-manager", "permissions": ["dashboard:view"]},
+    )
+    assert res.status_code == 422
 
 
 def test_me_returns_roles_and_permissions(client: TestClient) -> None:

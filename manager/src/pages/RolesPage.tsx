@@ -87,21 +87,26 @@ function PermissionEditor({
   selected,
   onToggle,
   onToggleResource,
+  locked,
 }: {
   resources: Resource[];
   selected: string[];
   onToggle: (key: string) => void;
   onToggleResource: (keys: string[], allOn: boolean) => void;
+  // Permissions imposées (cochées + non décochables), ex. garde-fou platform-admin.
+  locked?: Set<string>;
 }) {
   if (resources.length === 0) {
     return <p className="text-xs text-muted-foreground">Aucune ressource pour ce realm.</p>;
   }
+  const lockedSet = locked ?? new Set<string>();
   const set = new Set(selected);
   return (
     <div className="space-y-3">
       {resources.map((res) => {
         const keys = res.actions.map((a) => a.key);
-        const allOn = keys.every((k) => set.has(k));
+        const togglable = keys.filter((k) => !lockedSet.has(k));
+        const allOn = keys.every((k) => set.has(k) || lockedSet.has(k));
         return (
           <div key={res.key} className="rounded-lg border">
             <div className="flex items-center justify-between border-b bg-muted/50 px-3 py-1.5">
@@ -110,30 +115,43 @@ function PermissionEditor({
               </span>
               <button
                 type="button"
-                onClick={() => onToggleResource(keys, !allOn)}
-                className="text-xs font-medium text-brand hover:underline"
+                disabled={togglable.length === 0}
+                onClick={() => onToggleResource(togglable, !allOn)}
+                className="text-xs font-medium text-brand hover:underline disabled:opacity-40 disabled:no-underline"
               >
                 {allOn ? "Tout décocher" : "Tout cocher"}
               </button>
             </div>
             <div className="grid gap-2 p-2 sm:grid-cols-2">
-              {res.actions.map((a) => (
-                <label
-                  key={a.key}
-                  className="flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 transition-colors hover:bg-accent"
-                >
-                  <input
-                    type="checkbox"
-                    checked={set.has(a.key)}
-                    onChange={() => onToggle(a.key)}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span>
-                    <span className="font-mono text-xs text-foreground">{a.key}</span>
-                    <span className="block text-xs text-muted-foreground">{a.label}</span>
-                  </span>
-                </label>
-              ))}
+              {res.actions.map((a) => {
+                const isLocked = lockedSet.has(a.key);
+                return (
+                  <label
+                    key={a.key}
+                    className={cn(
+                      "flex items-start gap-2.5 rounded-md border p-2.5 transition-colors",
+                      isLocked
+                        ? "cursor-not-allowed bg-muted/40"
+                        : "cursor-pointer hover:bg-accent",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={set.has(a.key) || isLocked}
+                      disabled={isLocked}
+                      onChange={() => !isLocked && onToggle(a.key)}
+                      className="mt-0.5 size-4 accent-primary disabled:opacity-60"
+                    />
+                    <span>
+                      <span className="font-mono text-xs text-foreground">{a.key}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {a.label}
+                        {isLocked && " · requise"}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </div>
         );
@@ -200,6 +218,13 @@ export function RolesPage() {
   const canUpdate = can("roles:update");
   const canDelete = can("roles:delete");
   const canAssign = can("users:assign_role");
+
+  // Garde-fou : « platform-admin » doit conserver roles:update (anti-verrouillage).
+  const managedRole = modal?.kind === "managePerms" ? modal.role : null;
+  const lockedPerms = useMemo(
+    () => (managedRole?.name === "platform-admin" ? new Set(["roles:update"]) : new Set<string>()),
+    [managedRole],
+  );
 
   const closeModal = () => {
     setModal(null);
@@ -324,8 +349,10 @@ export function RolesPage() {
     if (modal?.kind !== "managePerms") return;
     setBusy(true);
     setFormError(null);
+    // On impose les permissions verrouillées (garde-fou) dans l'envoi.
+    const perms = [...new Set([...permKeys, ...lockedPerms])];
     try {
-      await updateRole(modal.role.realm, modal.role.name, { permissions: permKeys });
+      await updateRole(modal.role.realm, modal.role.name, { permissions: perms });
       notify(`Permissions de « ${modal.role.name} » mises à jour.`);
       closeModal();
       await refresh();
@@ -412,7 +439,7 @@ export function RolesPage() {
       {managed && role.editable && canUpdate && (
         <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
       )}
-      {managed && role.editable && canUpdate && (
+      {managed && role.permissions_editable && canUpdate && (
         <IconButton
           label="Gérer les permissions"
           variant="secondary"
@@ -603,11 +630,19 @@ export function RolesPage() {
             <span>Cochez pour ajouter, décochez pour retirer.</span>
             <span className="tabular-nums">{permKeys.length} sélectionnée(s)</span>
           </div>
+          {managedRole?.source === "builtin" && (
+            <p className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              Rôle intégré : son nom et sa description sont figés (catalogue). Seules ses
+              permissions sont ajustables ici.
+              {lockedPerms.size > 0 && " « roles:update » reste requise (anti-verrouillage)."}
+            </p>
+          )}
           <PermissionEditor
             resources={realmResources}
             selected={permKeys}
             onToggle={togglePerm}
             onToggleResource={toggleResource}
+            locked={lockedPerms}
           />
           <ErrorText message={formError} />
         </div>

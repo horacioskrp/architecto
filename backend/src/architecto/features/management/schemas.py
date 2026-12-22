@@ -79,7 +79,8 @@ class RoleOut(BaseModel):
     description: str
     permissions: list[PermissionOut]
     source: str  # "builtin" | "keycloak"
-    editable: bool  # supprimable via l'API (rôles corp personnalisés)
+    editable: bool  # renommer/éditer (nom+description) + supprimer (rôles personnalisés)
+    permissions_editable: bool = False  # éditer les permissions (perso. + builtin)
 
 
 class RealmRolesOut(BaseModel):

@@ -226,7 +226,10 @@ class RoleView:
     description: str
     permissions: list[Permission]
     source: str = SOURCE_BUILTIN
-    editable: bool = False  # supprimable via l'API (rôles personnalisés)
+    editable: bool = False  # renommer/éditer (nom+description) + supprimer (rôles personnalisés)
+    # Éditer les permissions (ajout/retrait) : vrai pour les rôles personnalisés
+    # **et** les rôles builtin (le nom/la description restent du catalogue).
+    permissions_editable: bool = False
 
 
 @dataclass
@@ -285,6 +288,13 @@ _CORP_ROLES: list[RoleView] = [
     ),
 ]
 
+# Les rôles builtin sont éditables côté **permissions** (ajout/retrait) depuis la
+# console ; leur nom et leur description restent la source de vérité du catalogue
+# (donc ni renommage ni suppression). Les permissions éditées sont persistées
+# dans l'attribut Keycloak `permissions` du rôle et relues par `merge_live_roles`.
+for _builtin in (*_MANAGER_ROLES, *_CORP_ROLES):
+    _builtin.permissions_editable = True
+
 _BUILTIN_ROLES: dict[str, list[RoleView]] = {
     MANAGER_REALM: _MANAGER_ROLES,
     CORP_REALM: _CORP_ROLES,
@@ -306,7 +316,15 @@ def _is_reserved(name: str) -> bool:
 
 def _copy(roles: list[RoleView]) -> list[RoleView]:
     return [
-        RoleView(r.realm, r.name, r.description, list(r.permissions), r.source, r.editable)
+        RoleView(
+            r.realm,
+            r.name,
+            r.description,
+            list(r.permissions),
+            r.source,
+            r.editable,
+            r.permissions_editable,
+        )
         for r in roles
     ]
 
@@ -348,13 +366,20 @@ def merge_live_roles(
 ) -> list[RoleView]:
     """Fusionne les rôles builtin d'un realm avec les rôles live de Keycloak.
 
-    - un rôle builtin présent en live garde sa description/permissions riches ;
+    - un rôle builtin garde son nom/sa description du catalogue, mais ses
+      **permissions** sont surchargées par l'attribut live `permissions` du rôle
+      quand il est présent (édition depuis la console) ; sinon le défaut catalogue ;
     - un rôle live inconnu du catalogue est ajouté (source Keycloak, éditable),
       ses permissions proviennent de l'attribut `permissions` du rôle (alias
       anciens normalisés) ;
     - les rôles techniques Keycloak sont ignorés.
     """
+    live_perms_by_name: dict[str, list[str]] = {name: perm_keys for name, _, perm_keys in live}
     builtin = _copy(_BUILTIN_ROLES.get(realm, []))
+    for role in builtin:
+        override = live_perms_by_name.get(role.name)
+        if override:  # attribut présent et non vide → l'édition console prime
+            role.permissions = permissions_from_keys(sorted(expand_aliases(override)))
     known = {r.name for r in builtin}
     extra: list[RoleView] = []
     for name, description, perm_keys in live:
@@ -368,6 +393,7 @@ def merge_live_roles(
                 permissions=permissions_from_keys(sorted(expand_aliases(perm_keys))),
                 source=SOURCE_KEYCLOAK,
                 editable=True,
+                permissions_editable=True,
             )
         )
     extra.sort(key=lambda r: r.name)
