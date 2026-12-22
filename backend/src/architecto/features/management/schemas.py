@@ -134,8 +134,12 @@ class RoleMembersOut(BaseModel):
 
 
 class RoleUpdateIn(BaseModel):
-    """Édition d'un rôle personnalisé : description et/ou permissions (partiel)."""
+    """Édition d'un rôle personnalisé : nom, description et/ou permissions (partiel)."""
 
+    # Nouveau nom (renommage). `None` = inchangé.
+    new_name: str | None = Field(
+        default=None, min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$"
+    )
     description: str | None = Field(default=None, max_length=255)
     permissions: list[str] | None = Field(default=None)
     realm: str = Field(default="architecto-corp")

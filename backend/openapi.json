@@ -998,7 +998,7 @@
         "type": "object"
       },
       "RoleUpdateIn": {
-        "description": "Édition d'un rôle personnalisé : description et/ou permissions (partiel).",
+        "description": "Édition d'un rôle personnalisé : nom, description et/ou permissions (partiel).",
         "properties": {
           "description": {
             "anyOf": [
@@ -1011,6 +1011,20 @@
               }
             ],
             "title": "Description"
+          },
+          "new_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 2,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Name"
           },
           "permissions": {
             "anyOf": [

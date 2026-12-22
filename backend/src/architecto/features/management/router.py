@@ -362,9 +362,12 @@ async def update_role(
             actor_sub=user.sub,
             realm=realm,
             name=name,
+            new_name=payload.new_name,
             description=payload.description,
             permissions=payload.permissions,
         )
+    except RoleExistsError as exc:
+        raise HTTPException(status_code=409, detail="Un rôle porte déjà ce nom") from exc
     except RoleProtectedError as exc:
         raise HTTPException(status_code=409, detail="Rôle intégré non modifiable") from exc
     except RoleNotFoundError as exc:

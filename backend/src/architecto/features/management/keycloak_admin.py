@@ -142,11 +142,16 @@ class KeycloakUserDirectory(UserDirectory):
         self,
         name: str,
         *,
+        new_name: str | None = None,
         description: str | None = None,
         permissions: list[str] | None = None,
     ) -> None:
         # Keycloak remplace la représentation entière : on la relit puis on patche.
+        # Changer `name` dans le PUT renomme le rôle en place (l'id — donc les
+        # attributions aux utilisateurs — est conservé).
         rep = (await self._request("GET", f"/roles/{name}")).json()
+        if new_name is not None:
+            rep["name"] = new_name
         if description is not None:
             rep["description"] = description
         if permissions is not None:

@@ -183,6 +183,7 @@ class FakeUserDirectory:
         self,
         name: str,
         *,
+        new_name: str | None = None,
         description: str | None = None,
         permissions: list[str] | None = None,
     ) -> None:
@@ -190,6 +191,12 @@ class FakeUserDirectory:
             self.realm_roles[name] = description
         if permissions is not None:
             self.realm_role_perms[name] = list(permissions)
+        if new_name is not None and new_name != name:
+            self.realm_roles[new_name] = self.realm_roles.pop(name, None)
+            if name in self.realm_role_perms:
+                self.realm_role_perms[new_name] = self.realm_role_perms.pop(name)
+            if name in self.role_members:
+                self.role_members[new_name] = self.role_members.pop(name)
 
     async def delete_realm_role(self, name: str) -> None:
         self.realm_roles.pop(name, None)
@@ -480,3 +487,31 @@ async def test_role_members_returns_assigned_users() -> None:
     directory.role_members["beta-tester"] = [UserRecord("u1", "alice", "a@x", True)]
     members = await svc.role_members(realm="architecto-corp", name="beta-tester")
     assert [u.username for u in members] == ["alice"]
+
+
+async def test_update_role_renames_and_audits() -> None:
+    svc, audit, directory = _service_with_dir()
+    await svc.update_role(
+        actor_sub="a", realm="architecto-corp", name="beta-tester", new_name="beta"
+    )
+    assert "beta" in directory.realm_roles
+    assert "beta-tester" not in directory.realm_roles
+    assert audit.events[-1].action == "role.update"
+    assert audit.events[-1].target == "beta"
+
+
+async def test_update_role_rename_to_builtin_is_protected() -> None:
+    svc, _, _ = _service_with_dir()
+    with pytest.raises(RoleProtectedError):
+        await svc.update_role(
+            actor_sub="a", realm="architecto-corp", name="beta-tester", new_name="copilot-user"
+        )
+
+
+async def test_update_role_rename_collision_raises() -> None:
+    svc, _, directory = _service_with_dir()
+    directory.realm_roles["other-custom"] = "x"
+    with pytest.raises(RoleExistsError):
+        await svc.update_role(
+            actor_sub="a", realm="architecto-corp", name="beta-tester", new_name="other-custom"
+        )

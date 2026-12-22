@@ -313,6 +313,21 @@ def test_role_members_without_directory_is_unavailable(client: TestClient) -> No
     assert data["count"] == 0
 
 
+def test_rename_custom_role_is_204(client_with_dir: TestClient) -> None:
+    res = client_with_dir.put("/management/roles/beta-tester", json={"new_name": "beta"})
+    assert res.status_code == 204
+    data = client_with_dir.get("/management/roles").json()
+    corp = next(g for g in data["realms"] if g["realm"] == "architecto-corp")
+    names = {r["name"] for r in corp["roles"]}
+    assert "beta" in names and "beta-tester" not in names
+
+
+def test_rename_role_to_existing_name_is_409(client_with_dir: TestClient) -> None:
+    client_with_dir.post("/management/roles", json={"name": "other-custom"})
+    res = client_with_dir.put("/management/roles/beta-tester", json={"new_name": "other-custom"})
+    assert res.status_code == 409
+
+
 def test_create_manager_realm_role(client_both_realms: TestClient) -> None:
     res = client_both_realms.post(
         "/management/roles",

@@ -319,14 +319,16 @@ class ManagementService:
         actor_sub: str,
         realm: str,
         name: str,
+        new_name: str | None = None,
         description: str | None = None,
         permissions: list[str] | None = None,
     ) -> None:
-        """Édite un rôle **personnalisé** d'un realm (description et/ou permissions).
+        """Édite un rôle **personnalisé** d'un realm (nom, description et/ou permissions).
 
-        Les rôles builtin sont protégés : leur description et leurs permissions
-        sont la source de vérité du catalogue (en code), jamais éditables ici.
-        Les permissions sont validées contre le catalogue **du realm** visé.
+        Les rôles builtin sont protégés : leur nom, description et permissions sont
+        la source de vérité du catalogue (en code), jamais éditables ici. Les
+        permissions sont validées contre le catalogue **du realm** visé. Renommer
+        conserve l'id Keycloak du rôle (donc ses attributions aux utilisateurs).
         """
         if name in builtin_role_names(realm):
             raise RoleProtectedError(name)
@@ -338,14 +340,31 @@ class ManagementService:
         existing = {n for n, _, _ in await directory.list_realm_roles()}
         if name not in existing:
             raise RoleNotFoundError(name)
-        await directory.update_realm_role(name, description=description, permissions=permissions)
+        rename = new_name is not None and new_name != name
+        if rename:
+            if new_name in builtin_role_names(realm):
+                raise RoleProtectedError(new_name)
+            if new_name in existing:
+                raise RoleExistsError(new_name)
+        await directory.update_realm_role(
+            name,
+            new_name=new_name if rename else None,
+            description=description,
+            permissions=permissions,
+        )
         changed = ",".join(
-            k for k, v in (("description", description), ("permissions", permissions)) if v is not None
+            k
+            for k, v in (
+                ("name", new_name if rename else None),
+                ("description", description),
+                ("permissions", permissions),
+            )
+            if v is not None
         )
         self._audit.record(
             actor_sub=actor_sub,
             action="role.update",
-            target=name,
+            target=new_name if rename else name,
             realm=realm,
             detail=f"fields={changed}" if changed else "",
         )
