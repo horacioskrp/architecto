@@ -17,6 +17,7 @@ import {
 } from "react-icons/md";
 import { NavLink, Outlet } from "react-router-dom";
 
+import { usePermissions } from "@/auth/permissions";
 import { useAuth } from "@/auth/useAuth";
 import {
   DropdownContent,
@@ -29,25 +30,33 @@ import {
 import { useTheme } from "@/components/theme";
 import { cn } from "@/lib/cn";
 
-type NavItem = { to: string; label: string; icon: typeof MdSearch };
+// `perm` : permission minimale pour voir l'entrée (gating par permission).
+type NavItem = { to: string; label: string; icon: typeof MdSearch; perm: string };
 
 const SECTIONS: { label: string; items: NavItem[] }[] = [
   {
     label: "Pilotage",
-    items: [{ to: "/dashboard", label: "Tableau de bord", icon: MdOutlineSpaceDashboard }],
+    items: [
+      { to: "/dashboard", label: "Tableau de bord", icon: MdOutlineSpaceDashboard, perm: "dashboard:view" },
+    ],
   },
   {
     label: "Configurer",
-    items: [{ to: "/orgs", label: "Teams", icon: MdOutlineBusiness }],
+    items: [{ to: "/orgs", label: "Teams", icon: MdOutlineBusiness, perm: "teams:view" }],
   },
   {
     label: "Gérer",
     items: [
-      { to: "/users", label: "Utilisateurs", icon: MdOutlinePeople },
-      { to: "/roles", label: "Rôles & permissions", icon: MdOutlineAdminPanelSettings },
-      { to: "/knowledge", label: "Connaissances", icon: MdOutlineMenuBook },
-      { to: "/memory", label: "Mémoire", icon: MdOutlineLightbulb },
-      { to: "/audit", label: "Audit", icon: MdHistory },
+      { to: "/users", label: "Utilisateurs", icon: MdOutlinePeople, perm: "users:view" },
+      {
+        to: "/roles",
+        label: "Rôles & permissions",
+        icon: MdOutlineAdminPanelSettings,
+        perm: "roles:view",
+      },
+      { to: "/knowledge", label: "Connaissances", icon: MdOutlineMenuBook, perm: "knowledge:view" },
+      { to: "/memory", label: "Mémoire", icon: MdOutlineLightbulb, perm: "memory:view" },
+      { to: "/audit", label: "Audit", icon: MdHistory, perm: "audit:view" },
     ],
   },
 ];
@@ -72,6 +81,7 @@ function ThemeToggle({ className }: { className?: string }) {
 
 export function Layout() {
   const { enabled, authenticated, logout } = useAuth();
+  const { can } = usePermissions();
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -79,12 +89,15 @@ export function Layout() {
 
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return SECTIONS;
     return SECTIONS.map((s) => ({
       ...s,
-      items: s.items.filter((i) => i.label.toLowerCase().includes(q)),
+      // Gating par permission : on ne montre que les entrées autorisées,
+      // puis on applique le filtre de recherche.
+      items: s.items.filter(
+        (i) => can(i.perm) && (!q || i.label.toLowerCase().includes(q)),
+      ),
     })).filter((s) => s.items.length > 0);
-  }, [query]);
+  }, [query, can]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

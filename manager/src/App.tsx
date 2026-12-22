@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import { PermissionsProvider } from "@/auth/permissions";
 import { useAuth } from "@/auth/useAuth";
 import { Layout } from "@/components/Layout";
 import { LoginScreen } from "@/components/LoginScreen";
@@ -25,18 +26,20 @@ export function App() {
   if (enabled && !authenticated) return <LoginScreen />;
 
   return (
-    <Routes>
-      <Route path="/" element={<Layout />}>
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="orgs" element={<OrgsPage />} />
-        <Route path="users" element={<UsersPage />} />
-        <Route path="roles" element={<RolesPage />} />
-        <Route path="knowledge" element={<KnowledgePage />} />
-        <Route path="memory" element={<MemoryPage />} />
-        <Route path="audit" element={<AuditPage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Route>
-    </Routes>
+    <PermissionsProvider>
+      <Routes>
+        <Route path="/" element={<Layout />}>
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="orgs" element={<OrgsPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="roles" element={<RolesPage />} />
+          <Route path="knowledge" element={<KnowledgePage />} />
+          <Route path="memory" element={<MemoryPage />} />
+          <Route path="audit" element={<AuditPage />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Route>
+      </Routes>
+    </PermissionsProvider>
   );
 }

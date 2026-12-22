@@ -25,9 +25,14 @@ class KeycloakUserDirectory(UserDirectory):
         self,
         *,
         auth: AuthSettings | None = None,
+        realm: str | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._auth = auth or default_settings.auth
+        # Realm administré : corp par défaut (compat). Le client admin et les
+        # endpoints token/Admin API sont choisis selon ce realm.
+        self._realm = realm or self._auth.corp_realm
+        self._is_manager = self._realm == self._auth.manager_realm
         self._transport = transport
         self._token: str | None = None
         self._token_expiry: float = 0.0
@@ -35,17 +40,34 @@ class KeycloakUserDirectory(UserDirectory):
     def _client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=self._transport, timeout=10.0)
 
+    @property
+    def _client_id(self) -> str:
+        return (
+            self._auth.manager_admin_sa_client_id
+            if self._is_manager
+            else self._auth.admin_sa_client_id
+        )
+
+    @property
+    def _client_secret(self) -> str:
+        secret = (
+            self._auth.manager_admin_sa_client_secret
+            if self._is_manager
+            else self._auth.admin_sa_client_secret
+        )
+        return secret.get_secret_value()
+
     async def _admin_token(self) -> str:
         if self._token is not None and time.monotonic() < self._token_expiry:
             return self._token
         data = {
             "grant_type": "client_credentials",
-            "client_id": self._auth.admin_sa_client_id,
-            "client_secret": self._auth.admin_sa_client_secret.get_secret_value(),
+            "client_id": self._client_id,
+            "client_secret": self._client_secret,
         }
         try:
             async with self._client() as client:
-                resp = await client.post(self._auth.corp_token_endpoint, data=data)
+                resp = await client.post(self._auth.token_endpoint(self._realm), data=data)
                 resp.raise_for_status()
                 payload = resp.json()
         except (httpx.HTTPError, ValueError) as exc:
@@ -57,7 +79,7 @@ class KeycloakUserDirectory(UserDirectory):
 
     async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
         token = await self._admin_token()
-        url = f"{self._auth.corp_admin_api}{path}"
+        url = f"{self._auth.admin_api(self._realm)}{path}"
         headers = {"Authorization": f"Bearer {token}"}
         try:
             async with self._client() as client:

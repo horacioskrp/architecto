@@ -16,7 +16,8 @@ import {
   listUsers,
   updateRole,
 } from "@/api/client";
-import type { Permission, RealmRoles, Role, RolesCatalog, User } from "@/api/types";
+import type { Permission, RealmRoles, Resource, Role, RolesCatalog, User } from "@/api/types";
+import { usePermissions } from "@/auth/permissions";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
 import { Select } from "@/components/radix/Select";
@@ -29,25 +30,111 @@ type Modal =
   | { kind: "create" }
   | { kind: "show" | "edit" | "assign" | "delete"; role: Role };
 
-/** Liste de permissions mise en forme (utilisée dans Afficher). */
-function PermissionList({ permissions }: { permissions: Permission[] }) {
+/** Ressource d'une clé `ressource:action` (préfixe avant les deux-points). */
+const resourceOf = (key: string) => key.split(":", 1)[0];
+
+/** Liste de permissions groupée par ressource (utilisée dans Afficher). */
+function PermissionList({
+  permissions,
+  resources,
+}: {
+  permissions: Permission[];
+  resources: Resource[];
+}) {
   if (permissions.length === 0) {
     return <p className="text-sm text-muted-foreground">Aucune permission.</p>;
   }
+  const labelFor = new Map(resources.map((r) => [r.key, r.label]));
+  const groups = new Map<string, Permission[]>();
+  for (const p of permissions) {
+    const g = resourceOf(p.key);
+    (groups.get(g) ?? groups.set(g, []).get(g)!).push(p);
+  }
   return (
-    <ul className="divide-y rounded-lg border">
-      {permissions.map((p) => (
-        <li key={p.key} className="flex flex-col gap-0.5 px-3 py-2">
-          <span className="font-mono text-xs text-foreground">{p.key}</span>
-          <span className="text-xs text-muted-foreground">{p.label}</span>
-        </li>
+    <div className="space-y-3">
+      {[...groups.entries()].map(([res, perms]) => (
+        <div key={res} className="rounded-lg border">
+          <div className="border-b bg-muted/50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {labelFor.get(res) ?? res}
+          </div>
+          <ul className="divide-y">
+            {perms.map((p) => (
+              <li key={p.key} className="flex flex-col gap-0.5 px-3 py-2">
+                <span className="font-mono text-xs text-foreground">{p.key}</span>
+                <span className="text-xs text-muted-foreground">{p.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
-    </ul>
+    </div>
+  );
+}
+
+/** Éditeur de permissions groupé par ressource (sections + cases par action). */
+function PermissionEditor({
+  resources,
+  selected,
+  onToggle,
+  onToggleResource,
+}: {
+  resources: Resource[];
+  selected: string[];
+  onToggle: (key: string) => void;
+  onToggleResource: (keys: string[], allOn: boolean) => void;
+}) {
+  if (resources.length === 0) {
+    return <p className="text-xs text-muted-foreground">Aucune ressource pour ce realm.</p>;
+  }
+  const set = new Set(selected);
+  return (
+    <div className="space-y-3">
+      {resources.map((res) => {
+        const keys = res.actions.map((a) => a.key);
+        const allOn = keys.every((k) => set.has(k));
+        return (
+          <div key={res.key} className="rounded-lg border">
+            <div className="flex items-center justify-between border-b bg-muted/50 px-3 py-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {res.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => onToggleResource(keys, !allOn)}
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                {allOn ? "Tout décocher" : "Tout cocher"}
+              </button>
+            </div>
+            <div className="grid gap-2 p-2 sm:grid-cols-2">
+              {res.actions.map((a) => (
+                <label
+                  key={a.key}
+                  className="flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 transition-colors hover:bg-accent"
+                >
+                  <input
+                    type="checkbox"
+                    checked={set.has(a.key)}
+                    onChange={() => onToggle(a.key)}
+                    className="mt-0.5 size-4 accent-primary"
+                  />
+                  <span>
+                    <span className="font-mono text-xs text-foreground">{a.key}</span>
+                    <span className="block text-xs text-muted-foreground">{a.label}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 export function RolesPage() {
   const { notify } = useToast();
+  const { can } = usePermissions();
   const [data, setData] = useState<RolesCatalog | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeRealm, setActiveRealm] = useState<string>("");
@@ -81,8 +168,16 @@ export function RolesPage() {
     () => data?.realms.find((r) => r.realm === activeRealm),
     [data, activeRealm],
   );
-  const catalog = data?.catalog ?? [];
   const managed = group?.managed ?? false;
+  // Ressources (actions attribuables) du realm actif, pour l'éditeur.
+  const realmResources = useMemo(
+    () => (data?.resources ?? []).filter((r) => r.realm === activeRealm),
+    [data, activeRealm],
+  );
+  const canCreate = can("roles:create");
+  const canUpdate = can("roles:update");
+  const canDelete = can("roles:delete");
+  const canAssign = can("users:assign_role");
 
   const closeModal = () => {
     setModal(null);
@@ -113,6 +208,15 @@ export function RolesPage() {
 
   const togglePerm = (key: string) =>
     setPermKeys((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
+  const toggleResource = (keys: string[], allOn: boolean) =>
+    setPermKeys((cur) => {
+      const set = new Set(cur);
+      for (const k of keys) {
+        if (allOn) set.add(k);
+        else set.delete(k);
+      }
+      return [...set];
+    });
 
   async function submitCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -120,7 +224,7 @@ export function RolesPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await createRole(name.trim(), description.trim() || null);
+      await createRole(activeRealm, name.trim(), description.trim() || null);
       notify(`Rôle « ${name.trim()} » créé.`);
       closeModal();
       await refresh();
@@ -143,7 +247,7 @@ export function RolesPage() {
     setBusy(true);
     setFormError(null);
     try {
-      await updateRole(modal.role.name, {
+      await updateRole(modal.role.realm, modal.role.name, {
         description: description.trim(),
         permissions: permKeys,
       });
@@ -175,7 +279,7 @@ export function RolesPage() {
   const confirmDelete = useCallback(
     async (role: Role) => {
       try {
-        await deleteRole(role.name);
+        await deleteRole(role.realm, role.name);
         notify(`Rôle « ${role.name} » supprimé.`);
         await refresh();
       } catch (err) {
@@ -213,7 +317,7 @@ export function RolesPage() {
         icon={<MdVisibility />}
         onClick={() => setModal({ kind: "show", role })}
       />
-      {managed && (
+      {managed && canAssign && (
         <IconButton
           label="Assigner à un utilisateur"
           variant="secondary"
@@ -221,16 +325,16 @@ export function RolesPage() {
           onClick={() => void openAssign(role)}
         />
       )}
-      {managed && role.editable && (
-        <>
-          <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
-          <IconButton
-            label="Supprimer"
-            variant="danger"
-            icon={<MdDeleteOutline />}
-            onClick={() => setModal({ kind: "delete", role })}
-          />
-        </>
+      {managed && role.editable && canUpdate && (
+        <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
+      )}
+      {managed && role.editable && canDelete && (
+        <IconButton
+          label="Supprimer"
+          variant="danger"
+          icon={<MdDeleteOutline />}
+          onClick={() => setModal({ kind: "delete", role })}
+        />
       )}
     </div>
   );
@@ -242,7 +346,7 @@ export function RolesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Rôles & permissions"
-        subtitle="Rôles de la plateforme, par realm. Le realm manager est en lecture seule ; le realm corp est géré via Keycloak."
+        subtitle="Rôles de la plateforme, par ressource et par realm. Les permissions pilotent l'accès (console manager et app client)."
       />
 
       <ErrorText message={loadError} />
@@ -286,7 +390,7 @@ export function RolesPage() {
               emptyLabel="Aucun rôle."
               actions={rowActions}
               headerAction={
-                managed ? (
+                managed && canCreate ? (
                   <Button onClick={openCreate}>
                     <MdAdd className="size-4" />
                     Créer un rôle
@@ -303,7 +407,7 @@ export function RolesPage() {
         open={modal?.kind === "create"}
         onOpenChange={(o) => !o && closeModal()}
         title="Créer un rôle"
-        description="Crée un rôle dans le realm corp (Keycloak)."
+        description={`Crée un rôle personnalisé dans « ${group?.label ?? activeRealm} » (Keycloak).`}
         footer={
           <>
             <Button variant="secondary" onClick={closeModal}>
@@ -341,7 +445,7 @@ export function RolesPage() {
         open={modal?.kind === "edit"}
         onOpenChange={(o) => !o && closeModal()}
         title={modal?.kind === "edit" ? `Éditer « ${modal.role.name} »` : ""}
-        description="Modifie la description et les permissions du rôle corp."
+        description="Modifie la description et les permissions (par ressource) du rôle."
         footer={
           <>
             <Button variant="secondary" onClick={closeModal}>
@@ -365,29 +469,15 @@ export function RolesPage() {
 
           <div>
             <div className="mb-1 text-sm font-medium text-foreground">Permissions</div>
-            <p className="mb-2 text-xs text-muted-foreground">Descriptives (non appliquées par Keycloak).</p>
-            <div className="space-y-2">
-              {catalog.map((p) => {
-                const checked = permKeys.includes(p.key);
-                return (
-                  <label
-                    key={p.key}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-accent"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => togglePerm(p.key)}
-                      className="mt-0.5 size-4 accent-primary"
-                    />
-                    <span>
-                      <span className="font-mono text-xs text-foreground">{p.key}</span>
-                      <span className="block text-xs text-muted-foreground">{p.label}</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Cochez les actions autorisées, par ressource. Elles pilotent l'accès réel.
+            </p>
+            <PermissionEditor
+              resources={realmResources}
+              selected={permKeys}
+              onToggle={togglePerm}
+              onToggleResource={toggleResource}
+            />
           </div>
           <ErrorText message={formError} />
         </form>
@@ -445,7 +535,7 @@ export function RolesPage() {
             </div>
             <div>
               <div className="mb-2 text-sm font-medium text-foreground">Permissions</div>
-              <PermissionList permissions={showRole.permissions} />
+              <PermissionList permissions={showRole.permissions} resources={data?.resources ?? []} />
             </div>
           </div>
         )}
@@ -457,7 +547,7 @@ export function RolesPage() {
         title="Supprimer le rôle ?"
         description={
           deleteTarget
-            ? `Le rôle « ${deleteTarget.name} » sera retiré du realm corp (Keycloak). Les utilisateurs qui le portent le perdront.`
+            ? `Le rôle « ${deleteTarget.name} » sera retiré de son realm (Keycloak). Les utilisateurs qui le portent le perdront.`
             : ""
         }
         confirmLabel="Supprimer"

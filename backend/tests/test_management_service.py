@@ -416,16 +416,16 @@ async def test_update_custom_corp_role_sets_permissions_and_audits() -> None:
         actor_sub="a",
         name="beta-tester",
         description="Accès beta",
-        permissions=["use:app", "read:audit"],
+        permissions=["chat:use", "knowledge:read"],
     )
     assert directory.realm_roles["beta-tester"] == "Accès beta"
-    assert directory.realm_role_perms["beta-tester"] == ["use:app", "read:audit"]
+    assert directory.realm_role_perms["beta-tester"] == ["chat:use", "knowledge:read"]
     assert audit.events[-1].action == "role.update"
     # les permissions ressortent dans la vue
     groups = await svc.list_roles()
     corp = next(g for g in groups if g.realm == "architecto-corp")
     beta = next(r for r in corp.roles if r.name == "beta-tester")
-    assert {p.key for p in beta.permissions} == {"use:app", "read:audit"}
+    assert {p.key for p in beta.permissions} == {"chat:use", "knowledge:read"}
 
 
 async def test_update_builtin_corp_role_is_protected() -> None:
@@ -443,4 +443,4 @@ async def test_update_unknown_corp_role_raises() -> None:
 async def test_update_corp_role_rejects_unknown_permission() -> None:
     svc, _, _ = _service_with_dir()
     with pytest.raises(RoleInvalidPermissionError):
-        await svc.update_corp_role(actor_sub="a", name="beta-tester", permissions=["use:app", "bogus"])
+        await svc.update_corp_role(actor_sub="a", name="beta-tester", permissions=["chat:use", "bogus"])
