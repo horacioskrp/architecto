@@ -16,7 +16,8 @@ const STARTERS = [
 ];
 
 export const ChatPage = observer(function ChatPage() {
-  const { chat } = useStores();
+  const { chat, permissions } = useStores();
+  const canChat = permissions.can("chat:use");
   const endRef = useRef<HTMLDivElement>(null);
 
   const count = chat.messages.length;
@@ -45,18 +46,20 @@ export const ChatPage = observer(function ChatPage() {
               de données, revue de dépendances. Associe un projet pour que je
               me souvienne de tes décisions.
             </p>
-            <div className="mt-6 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
-              {STARTERS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => void chat.sendText(prompt)}
-                  className="rounded-xl border border-border bg-card px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:border-muted-foreground/40 hover:bg-accent hover:text-foreground"
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
+            {canChat && (
+              <div className="mt-6 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+                {STARTERS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void chat.sendText(prompt)}
+                    className="rounded-xl border border-border bg-card px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:border-muted-foreground/40 hover:bg-accent hover:text-foreground"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div
