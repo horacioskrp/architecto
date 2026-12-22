@@ -2,28 +2,76 @@ import * as LabelPrimitive from "@radix-ui/react-label";
 import * as SeparatorPrimitive from "@radix-ui/react-separator";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
+import { Tooltip } from "@/components/radix/Tooltip";
 import { cn } from "@/lib/cn";
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonSize = "default" | "sm" | "icon";
+
+const BUTTON_BASE =
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
+
+const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
+  primary: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+  secondary:
+    "border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
+  ghost: "text-foreground hover:bg-accent hover:text-accent-foreground",
+  danger:
+    "border border-destructive/30 bg-background text-destructive shadow-sm hover:bg-destructive hover:text-destructive-foreground",
+};
+
+const BUTTON_SIZES: Record<ButtonSize, string> = {
+  default: "h-9 px-4 py-2",
+  sm: "h-8 rounded-md px-3 text-xs",
+  icon: "size-9",
+};
 
 export function Button({
   className,
   variant = "primary",
+  size = "default",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger" }) {
-  const styles = {
-    primary: "bg-primary text-primary-fg hover:bg-primary-hover disabled:opacity-50",
-    secondary: "border border-primary/40 bg-white text-primary hover:bg-primary/5",
-    ghost: "border border-line bg-white text-ink hover:bg-page",
-    danger: "border border-danger/40 bg-white text-danger hover:bg-danger/5",
-  }[variant];
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize }) {
   return (
-    <button
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed",
-        styles,
-        className,
-      )}
-      {...props}
-    />
+    <button className={cn(BUTTON_BASE, BUTTON_VARIANTS[variant], BUTTON_SIZES[size], className)} {...props} />
+  );
+}
+
+/**
+ * Action « icône seule » pour les colonnes d'actions : infobulle au survol/focus
+ * + libellé accessible (`aria-label`). Réutilise les styles du Button.
+ */
+export function IconButton({
+  label,
+  icon,
+  onClick,
+  variant = "secondary",
+  className,
+  disabled,
+  type = "button",
+  side = "top",
+}: {
+  label: string;
+  icon: ReactNode;
+  onClick?: () => void;
+  variant?: ButtonVariant;
+  className?: string;
+  disabled?: boolean;
+  type?: "button" | "submit";
+  side?: "top" | "right" | "bottom" | "left";
+}) {
+  return (
+    <Tooltip label={label} side={side}>
+      <button
+        type={type}
+        aria-label={label}
+        onClick={onClick}
+        disabled={disabled}
+        className={cn(BUTTON_BASE, BUTTON_VARIANTS[variant], "size-8", className)}
+      >
+        {icon}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -31,7 +79,22 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        "w-full rounded border border-line bg-white px-3 py-1.5 text-sm text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-1 focus:ring-accent",
+        "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function Textarea({
+  className,
+  ...props
+}: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <textarea
+      className={cn(
+        "flex min-h-[72px] w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}
@@ -51,8 +114,11 @@ export function Field({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      <LabelPrimitive.Root htmlFor={htmlFor} className="text-xs font-semibold uppercase tracking-wide text-muted">
+    <div className={cn("flex flex-col gap-2", className)}>
+      <LabelPrimitive.Root
+        htmlFor={htmlFor}
+        className="text-sm font-medium leading-none text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+      >
         {label}
       </LabelPrimitive.Root>
       {children}
@@ -62,10 +128,10 @@ export function Field({
 
 export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded border border-line bg-card shadow-sm">
+    <section className="rounded-lg border bg-card text-card-foreground">
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-          {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
+        <header className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+          {title && <h2 className="text-sm font-semibold">{title}</h2>}
           {actions}
         </header>
       )}
@@ -76,12 +142,17 @@ export function Card({ title, actions, children }: { title?: string; actions?: R
 
 export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?: "slate" | "teal" | "red" }) {
   const styles = {
-    slate: "bg-page text-muted ring-1 ring-line",
-    teal: "bg-teal/10 text-teal ring-1 ring-teal/30",
-    red: "bg-danger/10 text-danger ring-1 ring-danger/30",
+    slate: "border-transparent bg-secondary text-secondary-foreground",
+    teal: "border-transparent bg-success/15 text-success",
+    red: "border-transparent bg-destructive/15 text-destructive",
   }[tone];
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold", styles)}>
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
+        styles,
+      )}
+    >
       {children}
     </span>
   );
@@ -90,54 +161,34 @@ export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?
 export function Separator({ className }: { className?: string }) {
   return (
     <SeparatorPrimitive.Root
-      className={cn("my-4 h-px w-full bg-line", className)}
+      className={cn("my-4 h-px w-full shrink-0 bg-border", className)}
       decorative
       orientation="horizontal"
     />
   );
 }
 
-export function Table({ head, children }: { head: ReactNode; children: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">{head}</tr>
-        </thead>
-        <tbody className="divide-y divide-line/70">{children}</tbody>
-      </table>
+    <div className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
-  );
-}
-
-export function Th({ children, className }: { children: ReactNode; className?: string }) {
-  return <th className={cn("px-3 py-2.5 font-semibold", className)}>{children}</th>;
-}
-
-export function Td({ children, className }: { children: ReactNode; className?: string }) {
-  return <td className={cn("px-3 py-2.5", className)}>{children}</td>;
-}
-
-export function EmptyRow({ colSpan, label }: { colSpan: number; label: string }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="px-3 py-10 text-center text-sm text-muted">
-        {label}
-      </td>
-    </tr>
   );
 }
 
 export function ErrorText({ message }: { message: string | null }) {
   if (!message) return null;
-  return <p className="mt-2 text-xs font-medium text-danger">{message}</p>;
-}
-
-export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <div className="border-b border-line pb-4">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-      <p className="mt-1 text-sm text-muted">{subtitle}</p>
-    </div>
-  );
+  return <p className="mt-2 text-xs font-medium text-destructive">{message}</p>;
 }

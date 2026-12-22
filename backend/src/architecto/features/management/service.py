@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from architecto.features.identity import GLOBAL_SCOPE
+from architecto.features.management.keycloak_admin import UserDirectoryError
 from architecto.features.management.ports import (
     AuditRecord,
     AuditStore,
@@ -10,6 +11,17 @@ from architecto.features.management.ports import (
     OrgStore,
     UserDirectory,
     UserRecord,
+)
+from architecto.features.management.roles_catalog import (
+    CORP_REALM,
+    MANAGER_REALM,
+    REALM_LABELS,
+    RealmRolesView,
+    builtin_corp_role_names,
+    builtin_corp_roles,
+    builtin_manager_roles,
+    merge_corp_live_roles,
+    valid_permission_keys,
 )
 
 
@@ -31,6 +43,22 @@ class OrganizationActiveError(Exception):
 
 class DirectoryUnavailableError(Exception):
     """Aucun annuaire d'utilisateurs n'est configuré (Keycloak requis)."""
+
+
+class RoleExistsError(Exception):
+    """Un rôle porte déjà ce nom dans le realm corp."""
+
+
+class RoleNotFoundError(Exception):
+    """Le rôle visé n'existe pas dans le realm corp."""
+
+
+class RoleProtectedError(Exception):
+    """Rôle builtin : non modifiable/supprimable via l'API (catalogue en code)."""
+
+
+class RoleInvalidPermissionError(Exception):
+    """Une clé de permission demandée n'existe pas dans le catalogue."""
 
 
 class ManagementService:
@@ -183,6 +211,105 @@ class ManagementService:
             target=user_id,
             realm="corp",
             detail=f"role={role}",
+        )
+
+    # --- rôles & permissions (catalogue + live corp) ----------------------------
+
+    async def list_roles(self) -> list[RealmRolesView]:
+        """Rôles groupés par realm : catalogue builtin + rôles live du realm corp.
+
+        Le realm manager est en lecture seule (non administrable par le compte).
+        Le realm corp est enrichi en live quand l'annuaire répond ; en cas
+        d'indisponibilité, on retombe sur le catalogue builtin (pas d'échec dur).
+        """
+        manager = RealmRolesView(
+            realm=MANAGER_REALM,
+            label=REALM_LABELS[MANAGER_REALM],
+            managed=False,
+            roles=builtin_manager_roles(),
+        )
+        corp_roles = builtin_corp_roles()
+        if self._directory is not None:
+            try:
+                live = await self._directory.list_realm_roles()
+                corp_roles = merge_corp_live_roles(live)
+            except (UserDirectoryError, DirectoryUnavailableError):
+                pass  # repli sur le catalogue builtin
+        corp = RealmRolesView(
+            realm=CORP_REALM,
+            label=REALM_LABELS[CORP_REALM],
+            managed=True,
+            roles=corp_roles,
+        )
+        return [manager, corp]
+
+    async def create_corp_role(
+        self, *, actor_sub: str, name: str, description: str | None = None
+    ) -> None:
+        """Crée un rôle dans le realm corp (le seul administrable par le compte)."""
+        directory = self._require_directory()
+        existing = {n for n, _, _ in await directory.list_realm_roles()}
+        if name in existing:
+            raise RoleExistsError(name)
+        await directory.create_realm_role(name, description)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="role.create",
+            target=name,
+            realm="corp",
+            detail=f"description={description}" if description else "",
+        )
+
+    async def update_corp_role(
+        self,
+        *,
+        actor_sub: str,
+        name: str,
+        description: str | None = None,
+        permissions: list[str] | None = None,
+    ) -> None:
+        """Édite un rôle **personnalisé** du realm corp (description et/ou permissions).
+
+        Les rôles builtin sont protégés : leur description et leurs permissions
+        sont la source de vérité du catalogue (en code), jamais éditables ici.
+        """
+        if name in builtin_corp_role_names():
+            raise RoleProtectedError(name)
+        if permissions is not None:
+            unknown = set(permissions) - valid_permission_keys()
+            if unknown:
+                raise RoleInvalidPermissionError(", ".join(sorted(unknown)))
+        directory = self._require_directory()
+        existing = {n for n, _, _ in await directory.list_realm_roles()}
+        if name not in existing:
+            raise RoleNotFoundError(name)
+        await directory.update_realm_role(name, description=description, permissions=permissions)
+        changed = ",".join(
+            k for k, v in (("description", description), ("permissions", permissions)) if v is not None
+        )
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="role.update",
+            target=name,
+            realm="corp",
+            detail=f"fields={changed}" if changed else "",
+        )
+
+    async def delete_corp_role(self, *, actor_sub: str, name: str) -> None:
+        """Supprime un rôle personnalisé du realm corp (jamais un rôle builtin)."""
+        if name in builtin_corp_role_names():
+            raise RoleProtectedError(name)
+        directory = self._require_directory()
+        existing = {n for n, _, _ in await directory.list_realm_roles()}
+        if name not in existing:
+            raise RoleNotFoundError(name)
+        await directory.delete_realm_role(name)
+        self._audit.record(
+            actor_sub=actor_sub,
+            action="role.delete",
+            target=name,
+            realm="corp",
+            detail="",
         )
 
     # --- base de connaissances (ingestion admin) --------------------------------

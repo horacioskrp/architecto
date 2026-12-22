@@ -24,17 +24,17 @@ export function ConfirmDialog({
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 animate-fade-in" />
-        <AlertDialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded border border-line bg-white p-6 shadow-xl animate-fade-in">
-          <AlertDialogPrimitive.Title className="text-base font-semibold text-ink">
+        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] animate-fade-in" />
+        <AlertDialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-background p-6 shadow-lg animate-zoom-in">
+          <AlertDialogPrimitive.Title className="text-lg font-semibold text-foreground">
             {title}
           </AlertDialogPrimitive.Title>
-          <AlertDialogPrimitive.Description className="mt-2 text-sm text-muted">
+          <AlertDialogPrimitive.Description className="mt-2 text-sm text-muted-foreground">
             {description}
           </AlertDialogPrimitive.Description>
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialogPrimitive.Cancel asChild>
-              <Button variant="ghost">{cancelLabel}</Button>
+              <Button variant="secondary">{cancelLabel}</Button>
             </AlertDialogPrimitive.Cancel>
             <AlertDialogPrimitive.Action asChild>
               <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm}>

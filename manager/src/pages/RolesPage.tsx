@@ -1,0 +1,472 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  MdAdd,
+  MdDeleteOutline,
+  MdEdit,
+  MdPersonAddAlt1,
+  MdVisibility,
+} from "react-icons/md";
+
+import {
+  ApiError,
+  assignRole,
+  createRole,
+  deleteRole,
+  listRoles,
+  listUsers,
+  updateRole,
+} from "@/api/client";
+import type { Permission, RealmRoles, Role, RolesCatalog, User } from "@/api/types";
+import { ConfirmDialog } from "@/components/radix/AlertDialog";
+import { Drawer } from "@/components/radix/Drawer";
+import { Select } from "@/components/radix/Select";
+import { useToast } from "@/components/radix/Toast";
+import { DataTable, type Column } from "@/components/DataTable";
+import { Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
+import { cn } from "@/lib/cn";
+
+type Modal =
+  | { kind: "create" }
+  | { kind: "show" | "edit" | "assign" | "delete"; role: Role };
+
+/** Liste de permissions mise en forme (utilisée dans Afficher). */
+function PermissionList({ permissions }: { permissions: Permission[] }) {
+  if (permissions.length === 0) {
+    return <p className="text-sm text-muted-foreground">Aucune permission.</p>;
+  }
+  return (
+    <ul className="divide-y rounded-lg border">
+      {permissions.map((p) => (
+        <li key={p.key} className="flex flex-col gap-0.5 px-3 py-2">
+          <span className="font-mono text-xs text-foreground">{p.key}</span>
+          <span className="text-xs text-muted-foreground">{p.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function RolesPage() {
+  const { notify } = useToast();
+  const [data, setData] = useState<RolesCatalog | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeRealm, setActiveRealm] = useState<string>("");
+  const [modal, setModal] = useState<Modal | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Champs de formulaire (partagés selon le modal ouvert).
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [permKeys, setPermKeys] = useState<string[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [userId, setUserId] = useState("");
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await listRoles();
+      setData(res);
+      setActiveRealm((cur) => cur || res.realms[0]?.realm || "");
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const group: RealmRoles | undefined = useMemo(
+    () => data?.realms.find((r) => r.realm === activeRealm),
+    [data, activeRealm],
+  );
+  const catalog = data?.catalog ?? [];
+  const managed = group?.managed ?? false;
+
+  const closeModal = () => {
+    setModal(null);
+    setFormError(null);
+  };
+
+  function openCreate() {
+    setName("");
+    setDescription("");
+    setFormError(null);
+    setModal({ kind: "create" });
+  }
+  function openEdit(role: Role) {
+    setDescription(role.description);
+    setPermKeys(role.permissions.map((p) => p.key));
+    setFormError(null);
+    setModal({ kind: "edit", role });
+  }
+  async function openAssign(role: Role) {
+    setUserId("");
+    setModal({ kind: "assign", role });
+    try {
+      setUsers(await listUsers());
+    } catch {
+      setUsers([]);
+    }
+  }
+
+  const togglePerm = (key: string) =>
+    setPermKeys((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
+
+  async function submitCreate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await createRole(name.trim(), description.trim() || null);
+      notify(`Rôle « ${name.trim()} » créé.`);
+      closeModal();
+      await refresh();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.status === 422
+            ? "Nom invalide (lettres, chiffres, . _ : - ; 2 car. min)."
+            : err.message
+          : "Création impossible.";
+      setFormError(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (modal?.kind !== "edit") return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await updateRole(modal.role.name, {
+        description: description.trim(),
+        permissions: permKeys,
+      });
+      notify(`Rôle « ${modal.role.name} » mis à jour.`);
+      closeModal();
+      await refresh();
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : "Mise à jour impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitAssign() {
+    if (modal?.kind !== "assign" || !userId) return;
+    setBusy(true);
+    try {
+      await assignRole(userId, modal.role.name);
+      const u = users.find((x) => x.id === userId);
+      notify(`Rôle « ${modal.role.name} » attribué à ${u?.username ?? userId}.`);
+      closeModal();
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : "Attribution impossible.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const confirmDelete = useCallback(
+    async (role: Role) => {
+      try {
+        await deleteRole(role.name);
+        notify(`Rôle « ${role.name} » supprimé.`);
+        await refresh();
+      } catch (err) {
+        notify(err instanceof ApiError ? err.message : "Suppression impossible.", "error");
+      }
+    },
+    [notify, refresh],
+  );
+
+  const columns: Column<Role>[] = [
+    {
+      key: "name",
+      header: "Rôle",
+      render: (r) => (
+        <div className="flex items-baseline gap-2">
+          <span className="font-mono font-medium text-foreground">{r.name}</span>
+          {r.source === "keycloak" && (
+            <span className="text-[11px] text-muted-foreground">personnalisé</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "description",
+      header: "Description",
+      render: (r) => <span className="text-foreground">{r.description}</span>,
+    },
+  ];
+
+  const rowActions = (role: Role) => (
+    <div className="flex items-center justify-end gap-1">
+      <IconButton
+        label="Afficher"
+        variant="ghost"
+        icon={<MdVisibility />}
+        onClick={() => setModal({ kind: "show", role })}
+      />
+      {managed && (
+        <IconButton
+          label="Assigner à un utilisateur"
+          variant="secondary"
+          icon={<MdPersonAddAlt1 />}
+          onClick={() => void openAssign(role)}
+        />
+      )}
+      {managed && role.editable && (
+        <>
+          <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
+          <IconButton
+            label="Supprimer"
+            variant="danger"
+            icon={<MdDeleteOutline />}
+            onClick={() => setModal({ kind: "delete", role })}
+          />
+        </>
+      )}
+    </div>
+  );
+
+  const showRole = modal?.kind === "show" ? modal.role : null;
+  const deleteTarget = modal?.kind === "delete" ? modal.role : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Rôles & permissions"
+        subtitle="Rôles de la plateforme, par realm. Le realm manager est en lecture seule ; le realm corp est géré via Keycloak."
+      />
+
+      <ErrorText message={loadError} />
+
+      {data && (
+        <>
+          {/* Onglets par realm */}
+          <div className="flex gap-1 border-b" role="tablist">
+            {data.realms.map((g) => {
+              const active = g.realm === activeRealm;
+              return (
+                <button
+                  key={g.realm}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveRealm(g.realm)}
+                  className={cn(
+                    "-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm transition-colors",
+                    active
+                      ? "border-brand font-medium text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {g.label}
+                  <span className="ml-1.5 tabular-nums text-muted-foreground">{g.roles.length}</span>
+                  {!g.managed && <span className="ml-2 text-muted-foreground">· lecture seule</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          {group && (
+            <DataTable<Role>
+              title={group.label}
+              columns={columns}
+              rows={group.roles}
+              getRowId={(r) => r.name}
+              searchText={(r) => `${r.name} ${r.description}`}
+              searchPlaceholder="Filtrer les rôles…"
+              emptyLabel="Aucun rôle."
+              actions={rowActions}
+              headerAction={
+                managed ? (
+                  <Button onClick={openCreate}>
+                    <MdAdd className="size-4" />
+                    Créer un rôle
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+        </>
+      )}
+
+      {/* Créer un rôle */}
+      <Drawer
+        open={modal?.kind === "create"}
+        onOpenChange={(o) => !o && closeModal()}
+        title="Créer un rôle"
+        description="Crée un rôle dans le realm corp (Keycloak)."
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeModal}>
+              Annuler
+            </Button>
+            <Button type="submit" form="role-create-form" disabled={busy}>
+              {busy ? "Création…" : "Créer"}
+            </Button>
+          </>
+        }
+      >
+        <form id="role-create-form" onSubmit={submitCreate} className="space-y-4">
+          <Field label="Nom du rôle" htmlFor="role-name">
+            <Input
+              id="role-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="beta-tester"
+            />
+          </Field>
+          <Field label="Description (optionnelle)" htmlFor="role-desc">
+            <Input
+              id="role-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Accès anticipé aux nouveautés"
+            />
+          </Field>
+          <ErrorText message={formError} />
+        </form>
+      </Drawer>
+
+      {/* Éditer : description + permissions */}
+      <Drawer
+        open={modal?.kind === "edit"}
+        onOpenChange={(o) => !o && closeModal()}
+        title={modal?.kind === "edit" ? `Éditer « ${modal.role.name} »` : ""}
+        description="Modifie la description et les permissions du rôle corp."
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeModal}>
+              Annuler
+            </Button>
+            <Button type="submit" form="role-edit-form" disabled={busy}>
+              {busy ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+          </>
+        }
+      >
+        <form id="role-edit-form" onSubmit={submitEdit} className="space-y-5">
+          <Field label="Description" htmlFor="role-edit-desc">
+            <Input
+              id="role-edit-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Description du rôle"
+            />
+          </Field>
+
+          <div>
+            <div className="mb-1 text-sm font-medium text-foreground">Permissions</div>
+            <p className="mb-2 text-xs text-muted-foreground">Descriptives (non appliquées par Keycloak).</p>
+            <div className="space-y-2">
+              {catalog.map((p) => {
+                const checked = permKeys.includes(p.key);
+                return (
+                  <label
+                    key={p.key}
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-accent"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => togglePerm(p.key)}
+                      className="mt-0.5 size-4 accent-primary"
+                    />
+                    <span>
+                      <span className="font-mono text-xs text-foreground">{p.key}</span>
+                      <span className="block text-xs text-muted-foreground">{p.label}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <ErrorText message={formError} />
+        </form>
+      </Drawer>
+
+      {/* Assigner */}
+      <Drawer
+        open={modal?.kind === "assign"}
+        onOpenChange={(o) => !o && closeModal()}
+        title={modal?.kind === "assign" ? `Assigner « ${modal.role.name} »` : ""}
+        description="Attribue ce rôle realm à un utilisateur corp."
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeModal}>
+              Annuler
+            </Button>
+            <Button disabled={!userId || busy} onClick={() => void submitAssign()}>
+              {busy ? "Attribution…" : "Assigner"}
+            </Button>
+          </>
+        }
+      >
+        <Field label="Utilisateur" htmlFor="assign-user">
+          <Select
+            ariaLabel="Utilisateur"
+            value={userId}
+            onValueChange={setUserId}
+            placeholder={users.length ? "Choisir un utilisateur…" : "Aucun utilisateur"}
+            className="w-full"
+            options={users.map((u) => ({
+              value: u.id,
+              label: u.email ? `${u.username} (${u.email})` : u.username,
+            }))}
+          />
+        </Field>
+      </Drawer>
+
+      {/* Afficher (détail) */}
+      <Drawer
+        open={modal?.kind === "show"}
+        onOpenChange={(o) => !o && closeModal()}
+        title={showRole ? showRole.name : ""}
+        description={showRole ? showRole.realm : ""}
+        footer={
+          <Button variant="secondary" onClick={closeModal}>
+            Fermer
+          </Button>
+        }
+      >
+        {showRole && (
+          <div className="space-y-5 text-sm">
+            <div>
+              <div className="mb-1 text-sm font-medium text-foreground">Description</div>
+              <p className="text-muted-foreground">{showRole.description}</p>
+            </div>
+            <div>
+              <div className="mb-2 text-sm font-medium text-foreground">Permissions</div>
+              <PermissionList permissions={showRole.permissions} />
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      <ConfirmDialog
+        open={modal?.kind === "delete"}
+        onOpenChange={(o) => !o && closeModal()}
+        title="Supprimer le rôle ?"
+        description={
+          deleteTarget
+            ? `Le rôle « ${deleteTarget.name} » sera retiré du realm corp (Keycloak). Les utilisateurs qui le portent le perdront.`
+            : ""
+        }
+        confirmLabel="Supprimer"
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) void confirmDelete(deleteTarget);
+          closeModal();
+        }}
+      />
+    </div>
+  );
+}

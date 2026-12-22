@@ -4,8 +4,10 @@ import { useAuth } from "@/auth/useAuth";
 import { Layout } from "@/components/Layout";
 import { LoginScreen } from "@/components/LoginScreen";
 import { AuditPage } from "@/pages/AuditPage";
+import { DashboardPage } from "@/pages/DashboardPage";
 import { KnowledgePage } from "@/pages/KnowledgePage";
 import { OrgsPage } from "@/pages/OrgsPage";
+import { RolesPage } from "@/pages/RolesPage";
 import { UsersPage } from "@/pages/UsersPage";
 
 export function App() {
@@ -13,7 +15,7 @@ export function App() {
 
   if (booting) {
     return (
-      <div className="flex h-screen items-center justify-center text-sm text-slate-400">
+      <div className="flex h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         Chargement…
       </div>
     );
@@ -24,12 +26,14 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Layout />}>
-        <Route index element={<Navigate to="/orgs" replace />} />
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="orgs" element={<OrgsPage />} />
         <Route path="users" element={<UsersPage />} />
+        <Route path="roles" element={<RolesPage />} />
         <Route path="knowledge" element={<KnowledgePage />} />
         <Route path="audit" element={<AuditPage />} />
-        <Route path="*" element={<Navigate to="/orgs" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>
   );

@@ -35,7 +35,7 @@ import {
 import { Drawer } from "@/components/radix/Drawer";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
-import { Badge, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 
 // Rôles proposés (le backend accepte toute chaîne ; ceux-ci couvrent les cas usuels).
@@ -264,8 +264,8 @@ export function OrgsPage() {
         header: "Nom",
         render: (o) => (
           <div>
-            <div className="font-medium text-ink">{o.name}</div>
-            <div className="font-mono text-[11px] text-muted">{o.slug}</div>
+            <div className="font-medium text-foreground">{o.name}</div>
+            <div className="font-mono text-[11px] text-muted-foreground">{o.slug}</div>
           </div>
         ),
       },
@@ -278,19 +278,19 @@ export function OrgsPage() {
       {
         key: "description",
         header: "Description",
-        render: (o) => <span className="text-muted">{o.description || "—"}</span>,
+        render: (o) => <span className="text-muted-foreground">{o.description || "—"}</span>,
       },
       {
         key: "members",
         header: "Membres rattachés",
         render: (o) => {
           const grants = membersByOrg[o.slug] ?? [];
-          if (grants.length === 0) return <span className="text-muted">—</span>;
+          if (grants.length === 0) return <span className="text-muted-foreground">—</span>;
           const names = grants.slice(0, 3).map((g) => userLabel(g.subject_sub));
           return (
             <div className="flex items-center gap-2">
               <Badge tone="teal">{grants.length}</Badge>
-              <span className="truncate text-xs text-muted">
+              <span className="truncate text-xs text-muted-foreground">
                 {names.join(", ")}
                 {grants.length > names.length ? ` +${grants.length - names.length}` : ""}
               </span>
@@ -307,6 +307,12 @@ export function OrgsPage() {
       <PageHeader
         title="Teams"
         subtitle="Teams isolées de la plateforme : rattachez les utilisateurs et gérez chaque team."
+        actions={
+          <Button onClick={openCreate}>
+            <MdAdd className="size-4" />
+            Créer
+          </Button>
+        }
       />
 
       <DataTable
@@ -318,15 +324,12 @@ export function OrgsPage() {
         emptyLabel="Aucune team."
         error={loadError}
         actions={(o) => (
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="secondary" onClick={() => openManage(o)}>
-              <MdTune className="size-4" />
-              Gérer
-            </Button>
+          <div className="flex items-center justify-end gap-1">
+            <IconButton label="Gérer la team" variant="secondary" icon={<MdTune />} onClick={() => openManage(o)} />
             <DropdownMenu>
               <DropdownTrigger
                 aria-label={`Actions pour ${o.name}`}
-                className="grid size-8 place-items-center rounded border border-line bg-white text-muted outline-none transition-colors hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                className="grid size-8 place-items-center rounded-md border border-input bg-background text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <MdMoreVert className="size-5" />
               </DropdownTrigger>
@@ -357,12 +360,6 @@ export function OrgsPage() {
             </DropdownMenu>
           </div>
         )}
-        headerAction={
-          <Button onClick={openCreate}>
-            <MdAdd className="size-4" />
-            Créer
-          </Button>
-        }
       />
 
       {/* Création */}
@@ -399,11 +396,11 @@ export function OrgsPage() {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Rôle de cette team (optionnel)…"
               rows={3}
-              className="w-full resize-y rounded border border-line bg-white px-3 py-1.5 text-sm text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-1 focus:ring-accent"
+              className="w-full resize-y rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
-          <div className="rounded border border-line bg-page px-3 py-2 text-xs text-muted">
-            Slug généré : <span className="font-mono text-ink">{slug || "—"}</span>
+          <div className="rounded border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+            Slug généré : <span className="font-mono text-foreground">{slug || "—"}</span>
           </div>
           <ErrorText message={createError} />
         </form>
@@ -438,7 +435,7 @@ export function OrgsPage() {
               value={editDesc}
               onChange={(e) => setEditDesc(e.target.value)}
               rows={3}
-              className="w-full resize-y rounded border border-line bg-white px-3 py-1.5 text-sm text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-1 focus:ring-accent"
+              className="w-full resize-y rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
           <ErrorText message={editError} />
@@ -456,14 +453,14 @@ export function OrgsPage() {
       >
         {managed && (
           <div className="space-y-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Membres rattachés ({members.length})
             </h3>
 
             {members.length === 0 ? (
-              <p className="text-sm text-muted">Aucun utilisateur rattaché.</p>
+              <p className="text-sm text-muted-foreground">Aucun utilisateur rattaché.</p>
             ) : (
-              <ul className="divide-y divide-line/70 rounded border border-line">
+              <ul className="divide-y divide-border/70 rounded border border-border">
                 {members.map((g) => {
                   const u = usersById.get(g.subject_sub);
                   const roleOptions = ROLE_OPTIONS.some((r) => r.value === g.role)
@@ -472,10 +469,10 @@ export function OrgsPage() {
                   return (
                     <li key={g.id} className="flex items-center gap-2 px-3 py-2">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-ink">
+                        <div className="truncate text-sm font-medium text-foreground">
                           {u?.username ?? g.subject_sub}
                         </div>
-                        {u?.email && <div className="truncate text-xs text-muted">{u.email}</div>}
+                        {u?.email && <div className="truncate text-xs text-muted-foreground">{u.email}</div>}
                       </div>
                       <Select
                         ariaLabel={`Rôle de ${u?.username ?? g.subject_sub}`}
@@ -489,7 +486,7 @@ export function OrgsPage() {
                         onClick={() => void detach(g)}
                         title="Détacher"
                         aria-label={`Détacher ${u?.username ?? g.subject_sub}`}
-                        className="grid size-8 shrink-0 place-items-center rounded text-muted outline-none transition-colors hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-accent"
+                        className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <MdClose className="size-4" />
                       </button>
@@ -500,8 +497,8 @@ export function OrgsPage() {
             )}
 
             {/* Rattacher */}
-            <form onSubmit={attach} className="space-y-2 rounded border border-line bg-page p-3">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+            <form onSubmit={attach} className="space-y-2 rounded border border-border bg-muted p-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <MdPersonAddAlt className="size-4" />
                 Rattacher un utilisateur
               </p>

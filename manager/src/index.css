@@ -2,21 +2,120 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
+
+    /* Primaire : noir */
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
+
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 0 0% 9%;
+
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 0 0% 9%;
+
+    --destructive: 0 72.2% 50.6%;
+    --destructive-foreground: 0 0% 98%;
+
+    /* Marque : vert #87e64b */
+    --brand: 97 76% 60%;
+    --brand-foreground: 0 0% 9%;
+
+    --success: 97 52% 36%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    --ring: 97 76% 60%;
+
+    /* Barre latérale : noire dans les deux thèmes */
+    --sidebar: 0 0% 7%;
+    --sidebar-foreground: 0 0% 72%;
+    --sidebar-accent: 97 76% 60%;
+    --sidebar-border: 0 0% 16%;
+
+    --radius: 0.5rem;
+
+    color-scheme: light;
+  }
+
+  .dark {
+    --background: 0 0% 7%;
+    --foreground: 0 0% 98%;
+
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 98%;
+
+    /* Primaire : blanc en sombre (le noir n'y serait pas lisible) */
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 64%;
+
+    --accent: 0 0% 15%;
+    --accent-foreground: 0 0% 98%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+
+    --brand: 97 76% 60%;
+    --brand-foreground: 0 0% 9%;
+
+    --success: 97 60% 45%;
+    --success-foreground: 0 0% 9%;
+
+    --border: 0 0% 16%;
+    --input: 0 0% 18%;
+    --ring: 97 76% 60%;
+
+    --sidebar: 0 0% 5%;
+    --sidebar-foreground: 0 0% 70%;
+    --sidebar-accent: 97 76% 60%;
+    --sidebar-border: 0 0% 14%;
+
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings:
+      "rlig" 1,
+      "calt" 1;
+  }
 }
 
-body {
-  @apply bg-page text-ink antialiased;
-  font-family:
-    "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-}
-
-/* Scrollbar discrète dans la barre latérale sombre */
-.sidebar-scroll::-webkit-scrollbar {
+/* Barre de défilement discrète */
+.scroll-thin::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  background: #3c434a;
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
   border-radius: 4px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
 }
