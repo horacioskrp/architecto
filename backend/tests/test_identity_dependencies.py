@@ -10,7 +10,11 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from architecto.core.config import settings
-from architecto.features.identity.dependencies import require_corp_user, require_manager
+from architecto.features.identity.dependencies import (
+    require_corp_user,
+    require_manager,
+    require_permission,
+)
 from architecto.features.identity.ports import (
     CurrentUser,
     InvalidTokenError,
@@ -20,13 +24,23 @@ from architecto.features.identity.ports import (
 
 
 class StaticTokenVerifier:
-    """Verifier de test : le token encode directement les rôles, `"bad"` est refusé."""
+    """Verifier de test : le token encode les rôles (et, après `#`, des permissions).
+
+    Syntaxe : `"role1,role2#perm1,perm2"`. `"bad"` est refusé.
+    """
 
     async def verify(self, token: str, *, realm: Realm) -> Mapping[str, Any]:
         if token == "bad":
             raise InvalidTokenError("token de test refusé")
-        roles = token.split(",") if token else []
-        return {"sub": f"{realm}-user", "email": "t@test", "realm_access": {"roles": roles}}
+        roles_part, _, perms_part = token.partition("#")
+        roles = roles_part.split(",") if roles_part else []
+        perms = perms_part.split(",") if perms_part else []
+        return {
+            "sub": f"{realm}-user",
+            "email": "t@test",
+            "realm_access": {"roles": roles},
+            "permissions": perms,
+        }
 
 
 @pytest.fixture
@@ -43,6 +57,12 @@ def client() -> TestClient:
         user: CurrentUser = Depends(require_manager("user-manager")),  # noqa: B008
     ) -> dict:
         return {"sub": user.sub, "roles": sorted(user.roles)}
+
+    @app.get("/perm")
+    async def perm(
+        user: CurrentUser = Depends(require_permission("teams:view")),  # noqa: B008
+    ) -> dict:
+        return {"sub": user.sub}
 
     return TestClient(app)
 
@@ -98,3 +118,35 @@ def test_manager_with_required_role_ok(client: TestClient, auth_on: None) -> Non
 def test_manager_without_required_role_is_403(client: TestClient, auth_on: None) -> None:
     res = client.get("/manager", headers={"Authorization": "Bearer auditor"})
     assert res.status_code == 403
+
+
+# --- require_permission : enforcement par permission ----------------------------
+
+
+def test_permission_disabled_allows_dev_admin(client: TestClient) -> None:
+    # auth off → dev-admin (platform-admin) a toutes les permissions manager
+    assert client.get("/perm").status_code == 200
+
+
+def test_permission_from_builtin_role_ok(client: TestClient, auth_on: None) -> None:
+    # user-manager résout vers teams:view via le catalogue
+    res = client.get("/perm", headers={"Authorization": "Bearer user-manager"})
+    assert res.status_code == 200
+
+
+def test_permission_missing_is_403(client: TestClient, auth_on: None) -> None:
+    # auditor n'a que dashboard:view + audit:view, pas teams:view
+    res = client.get("/perm", headers={"Authorization": "Bearer auditor"})
+    assert res.status_code == 403
+
+
+def test_permission_from_token_claim_ok(client: TestClient, auth_on: None) -> None:
+    # rôle sans la perm, mais claim `permissions` l'apporte (mapper Keycloak)
+    res = client.get("/perm", headers={"Authorization": "Bearer auditor#teams:view"})
+    assert res.status_code == 200
+
+
+def test_permission_alias_claim_ok(client: TestClient, auth_on: None) -> None:
+    # ancienne clé `manage:teams` → aliasée vers teams:view
+    res = client.get("/perm", headers={"Authorization": "Bearer auditor#manage:teams"})
+    assert res.status_code == 200

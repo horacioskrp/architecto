@@ -45,6 +45,20 @@ def client_with_dir() -> TestClient:
     return _app_for(svc)
 
 
+@pytest.fixture
+def client_both_realms() -> TestClient:
+    # Annuaire corp ET manager → les deux realms sont administrables.
+    orgs = FakeOrgStore()
+    svc = ManagementService(
+        orgs,
+        FakeGrantStore(orgs),
+        FakeAuditStore(),
+        FakeUserDirectory(),
+        manager_directory=FakeUserDirectory(),
+    )
+    return _app_for(svc)
+
+
 def test_create_and_list_org(client: TestClient) -> None:
     res = client.post("/management/orgs", json={"slug": "acme", "name": "ACME"})
     assert res.status_code == 201
@@ -185,9 +199,11 @@ def test_list_roles_grouped_by_realm(client_with_dir: TestClient) -> None:
     corp_names = {r["name"] for r in realms["architecto-corp"]["roles"]}
     assert {"copilot-user", "beta-tester"} <= corp_names
     pa = next(r for r in realms["architecto-manager"]["roles"] if r["name"] == "platform-admin")
-    assert {p["key"] for p in pa["permissions"]} >= {"manage:teams", "read:audit"}
-    # catalogue de permissions attribuables exposé pour l'UI
-    assert {p["key"] for p in data["catalog"]} >= {"use:app", "manage:teams", "read:audit"}
+    assert {p["key"] for p in pa["permissions"]} >= {"teams:view", "teams:create", "audit:view"}
+    # catalogue de permissions attribuables exposé pour l'UI (à plat + par ressource)
+    assert {p["key"] for p in data["catalog"]} >= {"app:use", "teams:view", "audit:view"}
+    resource_keys = {r["key"] for r in data["resources"]}
+    assert {"teams", "audit", "app"} <= resource_keys
 
 
 def test_list_roles_without_directory_builtin_only(client: TestClient) -> None:
@@ -232,14 +248,14 @@ def test_roles_create_without_directory_is_503(client: TestClient) -> None:
 def test_update_custom_role_permissions_is_204(client_with_dir: TestClient) -> None:
     res = client_with_dir.put(
         "/management/roles/beta-tester",
-        json={"description": "Accès beta", "permissions": ["use:app", "read:audit"]},
+        json={"description": "Accès beta", "permissions": ["chat:use", "knowledge:read"]},
     )
     assert res.status_code == 204
     # la vue reflète les nouvelles permissions
     data = client_with_dir.get("/management/roles").json()
     corp = next(g for g in data["realms"] if g["realm"] == "architecto-corp")
     beta = next(r for r in corp["roles"] if r["name"] == "beta-tester")
-    assert {p["key"] for p in beta["permissions"]} == {"use:app", "read:audit"}
+    assert {p["key"] for p in beta["permissions"]} == {"chat:use", "knowledge:read"}
     actions = [e["action"] for e in client_with_dir.get("/management/audit").json()["events"]]
     assert "role.update" in actions
 
@@ -247,6 +263,52 @@ def test_update_custom_role_permissions_is_204(client_with_dir: TestClient) -> N
 def test_update_builtin_role_is_409(client_with_dir: TestClient) -> None:
     res = client_with_dir.put("/management/roles/copilot-user", json={"description": "x"})
     assert res.status_code == 409
+
+
+def test_me_returns_roles_and_permissions(client: TestClient) -> None:
+    # auth off → dev-admin : toutes les permissions manager
+    data = client.get("/management/me").json()
+    assert "platform-admin" in data["roles"]
+    assert {"teams:view", "audit:view", "roles:update"} <= set(data["permissions"])
+
+
+def test_manager_realm_managed_when_directory_present(client_both_realms: TestClient) -> None:
+    data = client_both_realms.get("/management/roles").json()
+    mgr = next(g for g in data["realms"] if g["realm"] == "architecto-manager")
+    assert mgr["managed"] is True
+
+
+def test_create_manager_realm_role(client_both_realms: TestClient) -> None:
+    res = client_both_realms.post(
+        "/management/roles",
+        json={"name": "ops-admin", "realm": "architecto-manager"},
+    )
+    assert res.status_code == 201
+    assert res.json()["realm"] == "architecto-manager"
+    names = {
+        r["name"]
+        for g in client_both_realms.get("/management/roles").json()["realms"]
+        if g["realm"] == "architecto-manager"
+        for r in g["roles"]
+    }
+    assert "ops-admin" in names
+
+
+def test_update_manager_role_rejects_corp_permission(client_both_realms: TestClient) -> None:
+    client_both_realms.post(
+        "/management/roles", json={"name": "ops-admin", "realm": "architecto-manager"}
+    )
+    # `chat:use` est une permission corp → invalide pour un rôle manager
+    res = client_both_realms.put(
+        "/management/roles/ops-admin",
+        json={"realm": "architecto-manager", "permissions": ["teams:view", "chat:use"]},
+    )
+    assert res.status_code == 422
+
+
+def test_create_role_unknown_realm_is_422(client_with_dir: TestClient) -> None:
+    res = client_with_dir.post("/management/roles", json={"name": "x", "realm": "bogus"})
+    assert res.status_code == 422
 
 
 def test_update_unknown_role_is_404(client_with_dir: TestClient) -> None:

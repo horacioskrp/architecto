@@ -81,6 +81,13 @@ def _realm_roles_out(group: RealmRolesView) -> RealmRolesOut:
         ],
     )
 
+def _validated_realm(realm: str) -> str:
+    """Garantit un realm administrable connu (corp ou manager)."""
+    if realm not in (CORP_REALM, MANAGER_REALM):
+        raise HTTPException(status_code=422, detail="Realm inconnu")
+    return realm
+
+
 router = APIRouter(prefix="/management", tags=["management"])
 
 
@@ -310,17 +317,18 @@ async def create_role(
     user: CurrentUser = Depends(require_permission("roles:create")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> RoleOut:
-    """Crée un rôle personnalisé dans le realm **corp** (seul realm administrable)."""
+    """Crée un rôle personnalisé dans un realm administrable (corp ou manager)."""
+    realm = _validated_realm(payload.realm)
     try:
-        await service.create_corp_role(
-            actor_sub=user.sub, name=payload.name, description=payload.description
+        await service.create_role(
+            actor_sub=user.sub, realm=realm, name=payload.name, description=payload.description
         )
     except RoleExistsError as exc:
         raise HTTPException(status_code=409, detail="Rôle déjà existant") from exc
     except (DirectoryUnavailableError, UserDirectoryError) as exc:
         raise _directory_error(exc) from exc
     return RoleOut(
-        realm=CORP_REALM,
+        realm=realm,
         name=payload.name,
         description=payload.description or "Rôle personnalisé (Keycloak).",
         permissions=[],
@@ -336,10 +344,12 @@ async def update_role(
     user: CurrentUser = Depends(require_permission("roles:update")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
-    """Édite un rôle **personnalisé** du realm corp (description et/ou permissions)."""
+    """Édite un rôle **personnalisé** (corp ou manager) : description et/ou permissions."""
+    realm = _validated_realm(payload.realm)
     try:
-        await service.update_corp_role(
+        await service.update_role(
             actor_sub=user.sub,
+            realm=realm,
             name=name,
             description=payload.description,
             permissions=payload.permissions,
@@ -357,12 +367,14 @@ async def update_role(
 @router.delete("/roles/{name}", status_code=204)
 async def delete_role(
     name: str,
+    realm: str = Query(default=CORP_REALM),
     user: CurrentUser = Depends(require_permission("roles:delete")),  # noqa: B008
     service: ManagementService = Depends(get_management_service),  # noqa: B008
 ) -> None:
-    """Supprime un rôle **personnalisé** du realm corp (jamais un rôle builtin)."""
+    """Supprime un rôle **personnalisé** (corp ou manager) ; jamais un rôle builtin."""
+    realm = _validated_realm(realm)
     try:
-        await service.delete_corp_role(actor_sub=user.sub, name=name)
+        await service.delete_role(actor_sub=user.sub, realm=realm, name=name)
     except RoleProtectedError as exc:
         raise HTTPException(status_code=409, detail="Rôle intégré non supprimable") from exc
     except RoleNotFoundError as exc:

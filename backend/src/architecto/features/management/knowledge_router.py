@@ -2,8 +2,9 @@
 
 Un administrateur de plateforme alimente et gère la base pour le compte des
 employés : soit la **KB entreprise** partagée par tous (`scope=global`), soit
-celle d'une **team** précise (`scope=<slug>`). Toutes les routes exigent un rôle
-`require_manager` et journalisent les mutations (audit append-only).
+celle d'une **team** précise (`scope=<slug>`). Chaque route est gardée par la
+permission `knowledge:*` idoine (`require_permission`) et journalise les
+mutations (audit append-only).
 
 On réutilise l'ingestor et les stores de la feature `knowledge` (import
 intra-couche autorisé) ; la **résolution du scope** et l'**audit** passent par

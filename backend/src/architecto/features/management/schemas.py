@@ -117,13 +117,16 @@ class MeOut(BaseModel):
 class RoleCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$")
     description: str | None = Field(default=None, max_length=255)
+    # Realm cible : "corp" ou "manager" (défaut corp pour compat).
+    realm: str = Field(default="architecto-corp")
 
 
 class RoleUpdateIn(BaseModel):
-    """Édition d'un rôle corp personnalisé : description et/ou permissions (partiel)."""
+    """Édition d'un rôle personnalisé : description et/ou permissions (partiel)."""
 
     description: str | None = Field(default=None, max_length=255)
     permissions: list[str] | None = Field(default=None)
+    realm: str = Field(default="architecto-corp")
 
 
 class AuditOut(BaseModel):

@@ -8,7 +8,7 @@ Fournisseur d'identité OIDC d'Architecto. Voir la conception :
 | Realm | Population | Clients |
 |---|---|---|
 | `architecto-corp` | utilisateurs de l'entreprise | `architecto-desktop` (PKCE), `architecto-api` (audience), `architecto-admin-sa` (service-account backend) |
-| `architecto-manager` | administrateurs plateforme | `manager-web` (PKCE) |
+| `architecto-manager` | administrateurs plateforme | `manager-web` (PKCE), `architecto-manager-admin-sa` (service-account backend, **optionnel**) |
 
 Les fichiers `realms/*.json` sont **importés au démarrage** du conteneur
 (`start-dev --import-realm`), de façon idempotente.
@@ -42,8 +42,31 @@ les rôles `realm-management` **`view-realm`** (lister les rôles) et
 > modifier la configuration du realm corp, pas seulement les rôles). Il est
 > accordé ici pour la gestion active des rôles depuis la console. En
 > durcissement, restreindre ce compte ou dédier un service-account distinct à la
-> gestion des rôles. Le realm **manager** reste, lui, non administrable par ce
-> compte (page en lecture seule).
+> gestion des rôles.
+
+### Realm manager administrable (optionnel)
+
+La page **Rôles & permissions** peut aussi gérer les rôles du realm **manager**
+(créer/éditer/supprimer + éditer les permissions fines par ressource) **dès
+qu'un service-account manager est configuré**. Sans lui, le realm manager reste
+en lecture seule (repli sur le catalogue builtin), sans erreur.
+
+Prérequis côté Keycloak (réalisé par l'exploitant) :
+
+1. Dans le realm `architecto-manager`, créer un client confidentiel
+   `architecto-manager-admin-sa` avec *Service accounts enabled*.
+2. Lui attribuer, sur le client `realm-management` de **ce** realm, les rôles
+   `view-realm` et `manage-realm` (créer/lister/éditer/supprimer des rôles).
+3. Renseigner côté backend :
+   - `AUTH_MANAGER_ADMIN_SA_CLIENT_ID` (défaut `architecto-manager-admin-sa`)
+   - `AUTH_MANAGER_ADMIN_SA_CLIENT_SECRET` (le secret du client ; **jamais
+     commité**).
+
+En **dev (`AUTH_ENABLED=false`)** rien de tout cela n'est requis : le repli
+dev-admin donne déjà accès à tout, et l'édition manager est testable via l'UI.
+Les permissions des rôles personnalisés sont portées par l'attribut `permissions`
+du rôle Keycloak ; un mapper de protocole peut les injecter dans le token
+(claim `permissions`) pour l'enforcement des rôles non-builtin.
 
 ## Secrets
 
@@ -51,6 +74,10 @@ Le secret du client `architecto-admin-sa` est `change-me-dev-secret` **en dev
 uniquement** (défini dans le realm importé et dans `docker-compose.yml`). En
 staging/prod : régénérer le secret côté Keycloak et l'injecter via
 `AUTH_ADMIN_SA_CLIENT_SECRET` (jamais commité).
+
+Le client manager `architecto-manager-admin-sa` (optionnel) suit la même règle :
+son secret est injecté via `AUTH_MANAGER_ADMIN_SA_CLIENT_SECRET`, jamais commité.
+Tant qu'il est vide, le realm manager reste en lecture seule.
 
 ## Thème de connexion `architecto`
 
