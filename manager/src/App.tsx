@@ -9,6 +9,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { KnowledgePage } from "@/pages/KnowledgePage";
 import { MemoryPage } from "@/pages/MemoryPage";
 import { OrgsPage } from "@/pages/OrgsPage";
+import { PermissionsPage } from "@/pages/PermissionsPage";
 import { RolesPage } from "@/pages/RolesPage";
 import { UsersPage } from "@/pages/UsersPage";
 
@@ -34,6 +35,7 @@ export function App() {
           <Route path="orgs" element={<OrgsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="roles" element={<RolesPage />} />
+          <Route path="permissions" element={<PermissionsPage />} />
           <Route path="knowledge" element={<KnowledgePage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="audit" element={<AuditPage />} />
