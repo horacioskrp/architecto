@@ -36,14 +36,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onOpenChange={(open) => {
               if (!open) setItems((cur) => cur.filter((i) => i.id !== t.id));
             }}
-            className="flex items-center gap-2.5 rounded border border-line bg-white px-4 py-3 shadow-lg animate-slide-in data-[state=closed]:opacity-0"
+            className="flex items-center gap-3 rounded-lg border bg-popover px-4 py-3 text-popover-foreground shadow-lg animate-toast-in data-[state=closed]:opacity-0"
           >
             {t.tone === "success" ? (
-              <MdCheckCircle className="size-5 shrink-0 text-teal" />
+              <MdCheckCircle className="size-5 shrink-0 text-success" />
             ) : (
-              <MdError className="size-5 shrink-0 text-danger" />
+              <MdError className="size-5 shrink-0 text-destructive" />
             )}
-            <ToastPrimitive.Title className={cn("text-sm font-medium", t.tone === "error" ? "text-danger" : "text-ink")}>
+            <ToastPrimitive.Title
+              className={cn("text-sm font-medium", t.tone === "error" ? "text-destructive" : "text-foreground")}
+            >
               {t.title}
             </ToastPrimitive.Title>
           </ToastPrimitive.Root>

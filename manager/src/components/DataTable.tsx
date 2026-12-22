@@ -57,16 +57,16 @@ export function DataTable<T>({
   const colCount = columns.length + (actions ? 1 : 0);
 
   return (
-    <section className="rounded border border-line bg-card shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
-        <h2 className="text-sm font-semibold text-ink">
-          {title} <span className="ml-1 font-normal text-muted">({total})</span>
-        </h2>
-
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-4">
+      {/* Barre d'outils */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className="text-sm font-medium text-foreground">
+            {title} <span className="text-muted-foreground">({total})</span>
+          </h2>
           {searchText && (
             <div className="relative">
-              <MdSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <MdSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(e) => {
@@ -74,32 +74,98 @@ export function DataTable<T>({
                   setPage(0);
                 }}
                 placeholder={searchPlaceholder}
-                className="w-44 rounded border border-line bg-white py-1.5 pl-8 pr-3 text-sm text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-accent focus:ring-1 focus:ring-accent"
+                className="h-9 w-56 rounded-md border border-input bg-transparent py-1.5 pl-8 pr-3 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
           )}
+        </div>
+        {headerAction}
+      </div>
 
-          <Select
-            ariaLabel="Lignes par page"
-            value={String(perPage)}
-            onValueChange={(v) => {
-              setPerPage(Number(v));
-              setPage(0);
-            }}
-            options={PER_PAGE.map((n) => ({ value: String(n), label: `${n} / page` }))}
-            className="min-w-0 w-28"
-          />
+      {/* Table */}
+      <div className="scroll-thin overflow-x-auto rounded-lg border bg-card">
+        <table className="w-full caption-bottom text-sm">
+          <thead>
+            <tr className="border-b bg-muted/50">
+              {columns.map((c) => (
+                <th
+                  key={c.key}
+                  className={cn(
+                    "h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground",
+                    c.align === "right" && "text-right",
+                  )}
+                >
+                  {c.header}
+                </th>
+              ))}
+              {actions && (
+                <th className="h-10 whitespace-nowrap px-4 text-right align-middle text-xs font-medium text-muted-foreground">
+                  {actionsHeader}
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {error ? (
+              <tr>
+                <td colSpan={colCount} className="px-4 py-12 text-center text-sm text-destructive">
+                  {error}
+                </td>
+              </tr>
+            ) : slice.length === 0 ? (
+              <tr>
+                <td colSpan={colCount} className="px-4 py-12 text-center text-sm text-muted-foreground">
+                  {query.trim() ? "Aucun résultat pour ce filtre." : emptyLabel}
+                </td>
+              </tr>
+            ) : (
+              slice.map((row) => (
+                <tr key={getRowId(row)} className="border-b transition-colors last:border-0 hover:bg-muted/50">
+                  {columns.map((c) => (
+                    <td
+                      key={c.key}
+                      className={cn("px-4 py-3 align-middle", c.align === "right" && "text-right", c.className)}
+                    >
+                      {c.render(row)}
+                    </td>
+                  ))}
+                  {actions && <td className="px-4 py-2 text-right align-middle">{actions(row)}</td>}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
 
-          <div className="flex items-center gap-1 text-xs text-muted">
+      {/* Pagination */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          {total === 0 ? "Aucun résultat" : `${total} résultat${total > 1 ? "s" : ""}`}
+        </p>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs text-muted-foreground sm:inline">Lignes par page</span>
+            <Select
+              ariaLabel="Lignes par page"
+              value={String(perPage)}
+              onValueChange={(v) => {
+                setPerPage(Number(v));
+                setPage(0);
+              }}
+              options={PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
+              className="h-8 min-w-0 w-16"
+            />
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="tabular-nums">
-              {total === 0 ? "0" : `${start + 1}–${Math.min(start + perPage, total)}`} / {total}
+              Page {current + 1} / {pageCount}
             </span>
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={current === 0}
               aria-label="Page précédente"
-              className="grid size-7 place-items-center rounded border border-line bg-white text-ink transition-colors hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid size-8 place-items-center rounded-md border border-input bg-transparent text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               <MdChevronLeft className="size-4" />
             </button>
@@ -108,56 +174,13 @@ export function DataTable<T>({
               onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               disabled={current >= pageCount - 1}
               aria-label="Page suivante"
-              className="grid size-7 place-items-center rounded border border-line bg-white text-ink transition-colors hover:bg-page disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid size-8 place-items-center rounded-md border border-input bg-transparent text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               <MdChevronRight className="size-4" />
             </button>
           </div>
-
-          {headerAction}
         </div>
-      </header>
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
-              {columns.map((c) => (
-                <th key={c.key} className={cn("px-5 py-2.5 font-semibold", c.align === "right" && "text-right")}>
-                  {c.header}
-                </th>
-              ))}
-              {actions && <th className="px-5 py-2.5 text-right font-semibold">{actionsHeader}</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line/70">
-            {error ? (
-              <tr>
-                <td colSpan={colCount} className="px-5 py-10 text-center text-sm text-danger">
-                  {error}
-                </td>
-              </tr>
-            ) : slice.length === 0 ? (
-              <tr>
-                <td colSpan={colCount} className="px-5 py-10 text-center text-sm text-muted">
-                  {query.trim() ? "Aucun résultat pour ce filtre." : emptyLabel}
-                </td>
-              </tr>
-            ) : (
-              slice.map((row) => (
-                <tr key={getRowId(row)} className="hover:bg-page/60">
-                  {columns.map((c) => (
-                    <td key={c.key} className={cn("px-5 py-2.5", c.align === "right" && "text-right", c.className)}>
-                      {c.render(row)}
-                    </td>
-                  ))}
-                  {actions && <td className="px-5 py-2.5 text-right">{actions(row)}</td>}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
       </div>
-    </section>
+    </div>
   );
 }

@@ -9,11 +9,11 @@ const columns: Column<AuditEvent>[] = [
   {
     key: "created_at",
     header: "Horodatage",
-    render: (e) => <span className="whitespace-nowrap text-xs text-muted">{e.created_at}</span>,
+    render: (e) => <span className="whitespace-nowrap text-xs text-muted-foreground">{e.created_at}</span>,
   },
   { key: "action", header: "Action", render: (e) => <Badge>{e.action}</Badge> },
-  { key: "actor", header: "Acteur", render: (e) => <span className="font-mono text-xs text-muted">{e.actor_sub}</span> },
-  { key: "target", header: "Cible", render: (e) => <span className="font-mono text-xs text-muted">{e.target}</span> },
+  { key: "actor", header: "Acteur", render: (e) => <span className="font-mono text-xs text-muted-foreground">{e.actor_sub}</span> },
+  { key: "target", header: "Cible", render: (e) => <span className="font-mono text-xs text-muted-foreground">{e.target}</span> },
 ];
 
 export function AuditPage() {
