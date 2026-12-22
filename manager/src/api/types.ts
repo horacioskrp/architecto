@@ -128,3 +128,20 @@ export function isAccepted(r: IngestResult | IngestionAccepted): r is IngestionA
 
 // Portée partagée (entreprise). Doit matcher backend GLOBAL_SCOPE.
 export const GLOBAL_SCOPE = "__all__";
+
+// --- Mémoire (projets & décisions d'architecture / ADR) ---------------------
+
+export interface MemoryProject {
+  slug: string;
+  name: string;
+  decision_count: number;
+}
+
+export interface Decision {
+  id: string;
+  title: string;
+  status: string;
+  context: string;
+  decision: string;
+  consequences: string;
+}
