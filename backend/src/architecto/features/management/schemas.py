@@ -89,22 +89,44 @@ class RealmRolesOut(BaseModel):
     roles: list[RoleOut]
 
 
+class ResourceOut(BaseModel):
+    """Une ressource et ses actions (permissions) attribuables, pour l'UI."""
+
+    key: str
+    label: str
+    realm: str
+    actions: list[PermissionOut]
+
+
 class RolesByRealm(BaseModel):
     realms: list[RealmRolesOut]
-    # Permissions attribuables (pour l'UI « Ajouter des permissions »).
+    # Permissions attribuables, à plat (compat) et groupées par ressource/realm.
     catalog: list[PermissionOut] = []
+    resources: list[ResourceOut] = []
+
+
+class MeOut(BaseModel):
+    """Identité courante résolue : rôles + permissions effectives."""
+
+    sub: str
+    realm: str
+    roles: list[str]
+    permissions: list[str]
 
 
 class RoleCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$")
     description: str | None = Field(default=None, max_length=255)
+    # Realm cible : "corp" ou "manager" (défaut corp pour compat).
+    realm: str = Field(default="architecto-corp")
 
 
 class RoleUpdateIn(BaseModel):
-    """Édition d'un rôle corp personnalisé : description et/ou permissions (partiel)."""
+    """Édition d'un rôle personnalisé : description et/ou permissions (partiel)."""
 
     description: str | None = Field(default=None, max_length=255)
     permissions: list[str] | None = Field(default=None)
+    realm: str = Field(default="architecto-corp")
 
 
 class AuditOut(BaseModel):

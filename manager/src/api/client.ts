@@ -12,6 +12,7 @@ import type {
   IngestResult,
   KnowledgeSource,
   KnowledgeSourceDetail,
+  Me,
   MemoryProject,
   Org,
   Role,
@@ -133,19 +134,32 @@ export function listRoles(): Promise<RolesCatalog> {
   return request<RolesCatalog>("/roles");
 }
 
-export function createRole(name: string, description?: string | null): Promise<Role> {
-  return request<Role>("/roles", jsonBody({ name, description: description || null }));
+export function createRole(
+  realm: string,
+  name: string,
+  description?: string | null,
+): Promise<Role> {
+  return request<Role>("/roles", jsonBody({ realm, name, description: description || null }));
 }
 
 export function updateRole(
+  realm: string,
   name: string,
   patch: { description?: string | null; permissions?: string[] },
 ): Promise<void> {
-  return request<void>(`/roles/${encodeURIComponent(name)}`, jsonBody(patch, "PUT"));
+  return request<void>(`/roles/${encodeURIComponent(name)}`, jsonBody({ ...patch, realm }, "PUT"));
 }
 
-export function deleteRole(name: string): Promise<void> {
-  return request<void>(`/roles/${encodeURIComponent(name)}`, { method: "DELETE" });
+export function deleteRole(realm: string, name: string): Promise<void> {
+  return request<void>(
+    `/roles/${encodeURIComponent(name)}?realm=${encodeURIComponent(realm)}`,
+    { method: "DELETE" },
+  );
+}
+
+// Identité courante : rôles + permissions effectives (gating du front).
+export function me(): Promise<Me> {
+  return request<Me>("/me");
 }
 
 // --- Audit ------------------------------------------------------------------

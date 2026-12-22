@@ -204,7 +204,21 @@ class SqlAuditStore:
 
 
 def build_default_service() -> ManagementService:
-    """Fabrique injectée au composition root : stores SQL + annuaire Keycloak."""
+    """Fabrique injectée au composition root : stores SQL + annuaires Keycloak.
+
+    L'annuaire manager n'est câblé que si un service-account manager est
+    configuré (`AUTH_MANAGER_ADMIN_SA_*`) ; sinon le realm manager reste en
+    lecture seule (repli sur le catalogue builtin).
+    """
+    from architecto.core.config import settings
+
+    manager_directory = None
+    if settings.auth.manager_admin_configured:
+        manager_directory = KeycloakUserDirectory(realm=settings.auth.manager_realm)
     return ManagementService(
-        SqlOrgStore(), SqlGrantStore(), SqlAuditStore(), KeycloakUserDirectory()
+        SqlOrgStore(),
+        SqlGrantStore(),
+        SqlAuditStore(),
+        KeycloakUserDirectory(),
+        manager_directory=manager_directory,
     )

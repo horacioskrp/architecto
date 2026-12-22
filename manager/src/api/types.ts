@@ -55,10 +55,31 @@ export interface RealmRoles {
   roles: Role[];
 }
 
+// Une ressource de l'app et ses actions (permissions) attribuables.
+export interface Resource {
+  key: string;
+  label: string;
+  realm: string;
+  actions: Permission[];
+}
+
 export interface RolesCatalog {
   realms: RealmRoles[];
-  catalog: Permission[]; // permissions attribuables (UI « Ajouter des permissions »)
+  catalog: Permission[]; // permissions attribuables, à plat (compat)
+  resources: Resource[]; // catalogue groupé par ressource et par realm
 }
+
+// Identité courante résolue (GET /management/me) : rôles + permissions effectives.
+export interface Me {
+  sub: string;
+  realm: string;
+  roles: string[];
+  permissions: string[];
+}
+
+// Realms connus (doit matcher le backend).
+export const MANAGER_REALM = "architecto-manager";
+export const CORP_REALM = "architecto-corp";
 
 // Base de connaissances (ingestion admin).
 

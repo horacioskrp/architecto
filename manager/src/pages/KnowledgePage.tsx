@@ -19,6 +19,7 @@ import {
   listOrgs,
 } from "@/api/client";
 import { GLOBAL_SCOPE, isAccepted } from "@/api/types";
+import { usePermissions } from "@/auth/permissions";
 import type { IngestionJob, KnowledgeSource, KnowledgeSourceDetail, Org } from "@/api/types";
 import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
@@ -57,6 +58,10 @@ function fmtDate(iso: string | null): string {
 
 export function KnowledgePage() {
   const { notify } = useToast();
+  const { can } = usePermissions();
+  const canIngest = can("knowledge:ingest");
+  const canUpdate = can("knowledge:update");
+  const canDelete = can("knowledge:delete");
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -360,17 +365,19 @@ export function KnowledgePage() {
         title="Connaissances"
         subtitle="Alimentez la base RAG utilisée par le copilote des employés (documents .md, .txt, .pdf)."
         actions={
-          <Button
-            onClick={() => {
-              setError(null);
-              setFiles([]);
-              setIngestScope(GLOBAL);
-              setIngestOpen(true);
-            }}
-          >
-            <MdUploadFile className="size-4" />
-            Ingérer
-          </Button>
+          canIngest ? (
+            <Button
+              onClick={() => {
+                setError(null);
+                setFiles([]);
+                setIngestScope(GLOBAL);
+                setIngestOpen(true);
+              }}
+            >
+              <MdUploadFile className="size-4" />
+              Ingérer
+            </Button>
+          ) : undefined
         }
       />
 
@@ -423,8 +430,12 @@ export function KnowledgePage() {
         actions={(s) => (
           <div className="flex items-center justify-end gap-1">
             <IconButton label="Afficher" variant="ghost" icon={<MdVisibility />} onClick={() => void openView(s)} />
-            <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(s)} />
-            <IconButton label="Supprimer" variant="danger" icon={<MdDeleteOutline />} onClick={() => setToDelete(s)} />
+            {canUpdate && (
+              <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(s)} />
+            )}
+            {canDelete && (
+              <IconButton label="Supprimer" variant="danger" icon={<MdDeleteOutline />} onClick={() => setToDelete(s)} />
+            )}
           </div>
         )}
         headerAction={

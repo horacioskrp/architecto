@@ -3,6 +3,7 @@ import { MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
 
 import { ApiError, assignRole, inviteUser, listUsers, setUserEnabled } from "@/api/client";
 import type { User } from "@/api/types";
+import { usePermissions } from "@/auth/permissions";
 import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
@@ -12,6 +13,10 @@ import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "
 
 export function UsersPage() {
   const { notify } = useToast();
+  const { can } = usePermissions();
+  const canInvite = can("users:invite");
+  const canUpdate = can("users:update");
+  const canAssign = can("users:assign_role");
   const [users, setUsers] = useState<User[]>([]);
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState("");
@@ -96,14 +101,16 @@ export function UsersPage() {
       header: "Statut",
       render: (u) => (
         <div className="flex items-center gap-2">
-          <Switch
-            checked={u.enabled}
-            onCheckedChange={(next) => {
-              if (next) void applyEnabled(u, true);
-              else setToDisable(u);
-            }}
-            ariaLabel={`Activer ${u.username}`}
-          />
+          {canUpdate && (
+            <Switch
+              checked={u.enabled}
+              onCheckedChange={(next) => {
+                if (next) void applyEnabled(u, true);
+                else setToDisable(u);
+              }}
+              ariaLabel={`Activer ${u.username}`}
+            />
+          )}
           {u.enabled ? <Badge tone="teal">Actif</Badge> : <Badge tone="red">Désactivé</Badge>}
         </div>
       ),
@@ -116,15 +123,17 @@ export function UsersPage() {
         title="Utilisateurs"
         subtitle="Annuaire du realm corp (via l'Admin API Keycloak)."
         actions={
-          <Button
-            onClick={() => {
-              setError(null);
-              setOpen(true);
-            }}
-          >
-            <MdPersonAddAlt className="size-4" />
-            Inviter
-          </Button>
+          canInvite ? (
+            <Button
+              onClick={() => {
+                setError(null);
+                setOpen(true);
+              }}
+            >
+              <MdPersonAddAlt className="size-4" />
+              Inviter
+            </Button>
+          ) : undefined
         }
       />
 
@@ -136,16 +145,20 @@ export function UsersPage() {
         searchText={(u) => `${u.username} ${u.email ?? ""}`}
         error={loadError}
         emptyLabel="Aucun utilisateur."
-        actions={(u) => (
-          <div className="flex items-center justify-end gap-1">
-            <IconButton
-              label="Attribuer le rôle copilot"
-              variant="secondary"
-              icon={<MdVerifiedUser />}
-              onClick={() => void makeCopilot(u)}
-            />
-          </div>
-        )}
+        actions={
+          canAssign
+            ? (u) => (
+                <div className="flex items-center justify-end gap-1">
+                  <IconButton
+                    label="Attribuer le rôle copilot"
+                    variant="secondary"
+                    icon={<MdVerifiedUser />}
+                    onClick={() => void makeCopilot(u)}
+                  />
+                </div>
+              )
+            : undefined
+        }
       />
 
       <Drawer

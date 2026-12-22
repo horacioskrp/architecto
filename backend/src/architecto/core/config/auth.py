@@ -35,9 +35,28 @@ class AuthSettings(SectionSettings):
     admin_sa_client_id: str = "architecto-admin-sa"
     admin_sa_client_secret: SecretStr = SecretStr("")
 
+    # Service-account confidentiel (realm **manager**) pour administrer les rôles
+    # du realm manager (console éditable). Optionnel : s'il n'est pas renseigné,
+    # le realm manager reste en lecture seule (repli sur le catalogue builtin).
+    manager_admin_sa_client_id: str = "architecto-manager-admin-sa"
+    manager_admin_sa_client_secret: SecretStr = SecretStr("")
+
     def _realm_base(self, realm: str) -> str:
         """Racine OIDC d'un realm, sans slash final superflu."""
         return f"{self.keycloak_base_url.rstrip('/')}/realms/{realm}"
+
+    def token_endpoint(self, realm: str) -> str:
+        """Endpoint token OIDC d'un realm donné."""
+        return f"{self._realm_base(realm)}/protocol/openid-connect/token"
+
+    def admin_api(self, realm: str) -> str:
+        """Base de l'Admin REST API pour administrer un realm donné."""
+        return f"{self.keycloak_base_url.rstrip('/')}/admin/realms/{realm}"
+
+    @property
+    def manager_admin_configured(self) -> bool:
+        """Vrai si un service-account manager est renseigné (realm éditable)."""
+        return bool(self.manager_admin_sa_client_secret.get_secret_value())
 
     @property
     def corp_issuer(self) -> str:
