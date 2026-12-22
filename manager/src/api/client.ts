@@ -5,19 +5,22 @@ import { config } from "@/config";
 
 import type {
   AuditEvent,
+  Decision,
   Grant,
   IngestionAccepted,
   IngestionJob,
   IngestResult,
   KnowledgeSource,
   KnowledgeSourceDetail,
+  MemoryProject,
   Org,
   Role,
   RolesCatalog,
   User,
 } from "./types";
 
-const BASE = `${config.apiBaseUrl}/api/v1/management`;
+const API_V1 = `${config.apiBaseUrl}/api/v1`;
+const BASE = `${API_V1}/management`;
 
 export class ApiError extends Error {
   constructor(
@@ -34,8 +37,8 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+async function requestAbs<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(url, {
     ...init,
     headers: { ...(init.headers ?? {}), ...(await authHeaders()) },
   });
@@ -44,6 +47,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return requestAbs<T>(`${BASE}${path}`, init);
 }
 
 function messageForStatus(status: number): string {
@@ -195,4 +202,19 @@ export function deleteKnowledgeSource(scope: string, source: string): Promise<vo
     `/knowledge/sources?scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(source)}`,
     { method: "DELETE" },
   );
+}
+
+// --- Mémoire (projets & décisions d'architecture) ---------------------------
+// Note : endpoints sous /api/v1/memory (pas /management).
+
+export async function listProjects(): Promise<MemoryProject[]> {
+  const data = await requestAbs<{ projects: MemoryProject[] }>(`${API_V1}/memory/projects`);
+  return data.projects;
+}
+
+export async function listDecisions(projectSlug: string): Promise<Decision[]> {
+  const data = await requestAbs<{ decisions: Decision[] }>(
+    `${API_V1}/memory/decisions?project=${encodeURIComponent(projectSlug)}`,
+  );
+  return data.decisions;
 }

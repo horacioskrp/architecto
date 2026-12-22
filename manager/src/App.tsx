@@ -6,6 +6,7 @@ import { LoginScreen } from "@/components/LoginScreen";
 import { AuditPage } from "@/pages/AuditPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { KnowledgePage } from "@/pages/KnowledgePage";
+import { MemoryPage } from "@/pages/MemoryPage";
 import { OrgsPage } from "@/pages/OrgsPage";
 import { RolesPage } from "@/pages/RolesPage";
 import { UsersPage } from "@/pages/UsersPage";
@@ -32,6 +33,7 @@ export function App() {
         <Route path="users" element={<UsersPage />} />
         <Route path="roles" element={<RolesPage />} />
         <Route path="knowledge" element={<KnowledgePage />} />
+        <Route path="memory" element={<MemoryPage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
