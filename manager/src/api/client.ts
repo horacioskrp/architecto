@@ -157,7 +157,7 @@ export function roleMembers(realm: string, name: string): Promise<RoleMembers> {
 export function updateRole(
   realm: string,
   name: string,
-  patch: { description?: string | null; permissions?: string[] },
+  patch: { new_name?: string; description?: string | null; permissions?: string[] },
 ): Promise<void> {
   return request<void>(`/roles/${encodeURIComponent(name)}`, jsonBody({ ...patch, realm }, "PUT"));
 }

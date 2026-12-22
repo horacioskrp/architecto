@@ -230,6 +230,7 @@ export function RolesPage() {
     setModal({ kind: "create" });
   }
   function openEdit(role: Role) {
+    setName(role.name);
     setDescription(role.description);
     setPermKeys(role.permissions.map((p) => p.key));
     setFormError(null);
@@ -290,16 +291,26 @@ export function RolesPage() {
     if (modal?.kind !== "edit") return;
     setBusy(true);
     setFormError(null);
+    const renamed = name.trim() && name.trim() !== modal.role.name;
     try {
       await updateRole(modal.role.realm, modal.role.name, {
+        new_name: renamed ? name.trim() : undefined,
         description: description.trim(),
         permissions: permKeys,
       });
-      notify(`Rôle « ${modal.role.name} » mis à jour.`);
+      notify(`Rôle « ${renamed ? name.trim() : modal.role.name} » mis à jour.`);
       closeModal();
       await refresh();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Mise à jour impossible.");
+      const msg =
+        err instanceof ApiError
+          ? err.status === 409
+            ? "Un rôle porte déjà ce nom."
+            : err.status === 422
+              ? "Nom invalide (lettres, chiffres, . _ : - ; 2 car. min)."
+              : err.message
+          : "Mise à jour impossible.";
+      setFormError(msg);
     } finally {
       setBusy(false);
     }
@@ -523,6 +534,14 @@ export function RolesPage() {
         }
       >
         <form id="role-edit-form" onSubmit={submitEdit} className="space-y-5">
+          <Field label="Nom du rôle" htmlFor="role-edit-name">
+            <Input
+              id="role-edit-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="beta-tester"
+            />
+          </Field>
           <Field label="Description" htmlFor="role-edit-desc">
             <Input
               id="role-edit-desc"
