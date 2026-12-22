@@ -26,7 +26,7 @@ import { Drawer } from "@/components/radix/Drawer";
 import { Modal } from "@/components/radix/Modal";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
-import { Badge, Button, Card, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 
 function jobStatusBadge(status: IngestionJob["status"]) {
   switch (status) {
@@ -421,19 +421,10 @@ export function KnowledgePage() {
         error={loadError}
         emptyLabel="Aucun document ingéré."
         actions={(s) => (
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" onClick={() => void openView(s)}>
-              <MdVisibility className="size-4" />
-              Afficher
-            </Button>
-            <Button variant="secondary" onClick={() => openEdit(s)}>
-              <MdEdit className="size-4" />
-              Éditer
-            </Button>
-            <Button variant="danger" onClick={() => setToDelete(s)}>
-              <MdDeleteOutline className="size-4" />
-              Supprimer
-            </Button>
+          <div className="flex items-center justify-end gap-1">
+            <IconButton label="Afficher" variant="ghost" icon={<MdVisibility />} onClick={() => void openView(s)} />
+            <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(s)} />
+            <IconButton label="Supprimer" variant="danger" icon={<MdDeleteOutline />} onClick={() => setToDelete(s)} />
           </div>
         )}
         headerAction={

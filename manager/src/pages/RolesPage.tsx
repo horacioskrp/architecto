@@ -22,7 +22,7 @@ import { Drawer } from "@/components/radix/Drawer";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { DataTable, type Column } from "@/components/DataTable";
-import { Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 type Modal =
@@ -207,26 +207,29 @@ export function RolesPage() {
 
   const rowActions = (role: Role) => (
     <div className="flex items-center justify-end gap-1">
-      <Button variant="ghost" size="sm" onClick={() => setModal({ kind: "show", role })}>
-        <MdVisibility className="size-4" />
-        Afficher
-      </Button>
+      <IconButton
+        label="Afficher"
+        variant="ghost"
+        icon={<MdVisibility />}
+        onClick={() => setModal({ kind: "show", role })}
+      />
       {managed && (
-        <Button variant="secondary" size="sm" onClick={() => void openAssign(role)}>
-          <MdPersonAddAlt1 className="size-4" />
-          Assigner
-        </Button>
+        <IconButton
+          label="Assigner à un utilisateur"
+          variant="secondary"
+          icon={<MdPersonAddAlt1 />}
+          onClick={() => void openAssign(role)}
+        />
       )}
       {managed && role.editable && (
         <>
-          <Button variant="secondary" size="sm" onClick={() => openEdit(role)}>
-            <MdEdit className="size-4" />
-            Éditer
-          </Button>
-          <Button variant="danger" size="sm" onClick={() => setModal({ kind: "delete", role })}>
-            <MdDeleteOutline className="size-4" />
-            Supprimer
-          </Button>
+          <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
+          <IconButton
+            label="Supprimer"
+            variant="danger"
+            icon={<MdDeleteOutline />}
+            onClick={() => setModal({ kind: "delete", role })}
+          />
         </>
       )}
     </div>

@@ -86,7 +86,7 @@ export function DataTable<T>({
       <div className="scroll-thin overflow-x-auto rounded-lg border bg-card">
         <table className="w-full caption-bottom text-sm">
           <thead>
-            <tr className="border-b">
+            <tr className="border-b bg-muted/50">
               {columns.map((c) => (
                 <th
                   key={c.key}

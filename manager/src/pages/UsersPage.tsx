@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MdPersonAddAlt } from "react-icons/md";
+import { MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
 
 import { ApiError, assignRole, inviteUser, listUsers, setUserEnabled } from "@/api/client";
 import type { User } from "@/api/types";
@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
 import { Switch } from "@/components/radix/Switch";
 import { useToast } from "@/components/radix/Toast";
-import { Badge, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 
 export function UsersPage() {
   const { notify } = useToast();
@@ -137,9 +137,14 @@ export function UsersPage() {
         error={loadError}
         emptyLabel="Aucun utilisateur."
         actions={(u) => (
-          <Button variant="secondary" onClick={() => void makeCopilot(u)}>
-            Rôle copilot
-          </Button>
+          <div className="flex items-center justify-end gap-1">
+            <IconButton
+              label="Attribuer le rôle copilot"
+              variant="secondary"
+              icon={<MdVerifiedUser />}
+              onClick={() => void makeCopilot(u)}
+            />
+          </div>
         )}
       />
 

@@ -35,7 +35,7 @@ import {
 import { Drawer } from "@/components/radix/Drawer";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
-import { Badge, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 
 // Rôles proposés (le backend accepte toute chaîne ; ceux-ci couvrent les cas usuels).
@@ -324,15 +324,12 @@ export function OrgsPage() {
         emptyLabel="Aucune team."
         error={loadError}
         actions={(o) => (
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="secondary" onClick={() => openManage(o)}>
-              <MdTune className="size-4" />
-              Gérer
-            </Button>
+          <div className="flex items-center justify-end gap-1">
+            <IconButton label="Gérer la team" variant="secondary" icon={<MdTune />} onClick={() => openManage(o)} />
             <DropdownMenu>
               <DropdownTrigger
                 aria-label={`Actions pour ${o.name}`}
-                className="grid size-8 place-items-center rounded border border-border bg-background text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid size-8 place-items-center rounded-md border border-input bg-background text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <MdMoreVert className="size-5" />
               </DropdownTrigger>

@@ -2,6 +2,7 @@ import * as LabelPrimitive from "@radix-ui/react-label";
 import * as SeparatorPrimitive from "@radix-ui/react-separator";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
+import { Tooltip } from "@/components/radix/Tooltip";
 import { cn } from "@/lib/cn";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -33,6 +34,44 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize }) {
   return (
     <button className={cn(BUTTON_BASE, BUTTON_VARIANTS[variant], BUTTON_SIZES[size], className)} {...props} />
+  );
+}
+
+/**
+ * Action « icône seule » pour les colonnes d'actions : infobulle au survol/focus
+ * + libellé accessible (`aria-label`). Réutilise les styles du Button.
+ */
+export function IconButton({
+  label,
+  icon,
+  onClick,
+  variant = "secondary",
+  className,
+  disabled,
+  type = "button",
+  side = "top",
+}: {
+  label: string;
+  icon: ReactNode;
+  onClick?: () => void;
+  variant?: ButtonVariant;
+  className?: string;
+  disabled?: boolean;
+  type?: "button" | "submit";
+  side?: "top" | "right" | "bottom" | "left";
+}) {
+  return (
+    <Tooltip label={label} side={side}>
+      <button
+        type={type}
+        aria-label={label}
+        onClick={onClick}
+        disabled={disabled}
+        className={cn(BUTTON_BASE, BUTTON_VARIANTS[variant], "size-8", className)}
+      >
+        {icon}
+      </button>
+    </Tooltip>
   );
 }
 
