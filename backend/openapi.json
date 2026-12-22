@@ -550,6 +550,41 @@
         "title": "ManagedSourcesList",
         "type": "object"
       },
+      "MeOut": {
+        "description": "Identité courante résolue : rôles + permissions effectives.",
+        "properties": {
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "realm": {
+            "title": "Realm",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "sub": {
+            "title": "Sub",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sub",
+          "realm",
+          "roles",
+          "permissions"
+        ],
+        "title": "MeOut",
+        "type": "object"
+      },
       "OrgEditIn": {
         "description": "Édition d'une team : nom, description et/ou état actif (partiel).",
         "properties": {
@@ -770,6 +805,38 @@
         "title": "RealmRolesOut",
         "type": "object"
       },
+      "ResourceOut": {
+        "description": "Une ressource et ses actions (permissions) attribuables, pour l'UI.",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionOut"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "realm": {
+            "title": "Realm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "realm",
+          "actions"
+        ],
+        "title": "ResourceOut",
+        "type": "object"
+      },
       "RoleCreateIn": {
         "properties": {
           "description": {
@@ -789,6 +856,11 @@
             "minLength": 2,
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$",
             "title": "Name",
+            "type": "string"
+          },
+          "realm": {
+            "default": "architecto-corp",
+            "title": "Realm",
             "type": "string"
           }
         },
@@ -840,7 +912,7 @@
         "type": "object"
       },
       "RoleUpdateIn": {
-        "description": "Édition d'un rôle corp personnalisé : description et/ou permissions (partiel).",
+        "description": "Édition d'un rôle personnalisé : description et/ou permissions (partiel).",
         "properties": {
           "description": {
             "anyOf": [
@@ -867,6 +939,11 @@
               }
             ],
             "title": "Permissions"
+          },
+          "realm": {
+            "default": "architecto-corp",
+            "title": "Realm",
+            "type": "string"
           }
         },
         "title": "RoleUpdateIn",
@@ -887,6 +964,14 @@
               "$ref": "#/components/schemas/RealmRolesOut"
             },
             "title": "Realms",
+            "type": "array"
+          },
+          "resources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ResourceOut"
+            },
+            "title": "Resources",
             "type": "array"
           }
         },
@@ -1865,6 +1950,28 @@
         ]
       }
     },
+    "/api/v1/management/me": {
+      "get": {
+        "description": "Identité courante : rôles + permissions effectives (pour le gating du front).",
+        "operationId": "me_api_v1_management_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "management"
+        ]
+      }
+    },
     "/api/v1/management/orgs": {
       "get": {
         "description": "Liste les organisations (les plus récentes d'abord).",
@@ -2059,7 +2166,7 @@
     },
     "/api/v1/management/roles": {
       "get": {
-        "description": "Rôles & permissions, groupés par realm (manager en lecture seule, corp géré).",
+        "description": "Rôles & permissions, groupés par realm, avec le catalogue par ressource.",
         "operationId": "list_roles_api_v1_management_roles_get",
         "responses": {
           "200": {
@@ -2079,7 +2186,7 @@
         ]
       },
       "post": {
-        "description": "Crée un rôle personnalisé dans le realm **corp** (seul realm administrable).",
+        "description": "Crée un rôle personnalisé dans un realm administrable (corp ou manager).",
         "operationId": "create_role_api_v1_management_roles_post",
         "requestBody": {
           "content": {
@@ -2121,7 +2228,7 @@
     },
     "/api/v1/management/roles/{name}": {
       "delete": {
-        "description": "Supprime un rôle **personnalisé** du realm corp (jamais un rôle builtin).",
+        "description": "Supprime un rôle **personnalisé** (corp ou manager) ; jamais un rôle builtin.",
         "operationId": "delete_role_api_v1_management_roles__name__delete",
         "parameters": [
           {
@@ -2130,6 +2237,16 @@
             "required": true,
             "schema": {
               "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "realm",
+            "required": false,
+            "schema": {
+              "default": "architecto-corp",
+              "title": "Realm",
               "type": "string"
             }
           }
@@ -2155,7 +2272,7 @@
         ]
       },
       "put": {
-        "description": "Édite un rôle **personnalisé** du realm corp (description et/ou permissions).",
+        "description": "Édite un rôle **personnalisé** (corp ou manager) : description et/ou permissions.",
         "operationId": "update_role_api_v1_management_roles__name__put",
         "parameters": [
           {
