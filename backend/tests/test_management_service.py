@@ -19,6 +19,7 @@ from architecto.features.management.service import (
     OrganizationNotFoundError,
     RoleExistsError,
     RoleInvalidPermissionError,
+    RoleLockoutError,
     RoleNotFoundError,
     RoleProtectedError,
 )
@@ -440,10 +441,86 @@ async def test_update_custom_corp_role_sets_permissions_and_audits() -> None:
     assert {p.key for p in beta.permissions} == {"chat:use", "knowledge:read"}
 
 
-async def test_update_builtin_corp_role_is_protected() -> None:
+async def test_update_builtin_corp_role_name_or_description_is_protected() -> None:
+    # Builtin : renommage et changement de description refusés (catalogue figé).
     svc, _, _ = _service_with_dir()
     with pytest.raises(RoleProtectedError):
         await svc.update_corp_role(actor_sub="a", name="copilot-user", description="x")
+    with pytest.raises(RoleProtectedError):
+        await svc.update_role(
+            actor_sub="a", realm="architecto-corp", name="copilot-user", new_name="copilot2"
+        )
+
+
+async def test_update_builtin_corp_role_permissions_is_allowed() -> None:
+    # Builtin : les permissions sont éditables ; l'override ressort dans la vue.
+    svc, audit, directory = _service_with_dir()
+    await svc.update_role(
+        actor_sub="a",
+        realm="architecto-corp",
+        name="copilot-user",
+        permissions=["app:use", "chat:use"],
+    )
+    assert directory.realm_role_perms["copilot-user"] == ["app:use", "chat:use"]
+    assert audit.events[-1].action == "role.update"
+    groups = await svc.list_roles()
+    corp = next(g for g in groups if g.realm == "architecto-corp")
+    copilot = next(r for r in corp.roles if r.name == "copilot-user")
+    assert copilot.source == "builtin"
+    assert copilot.editable is False
+    assert copilot.permissions_editable is True
+    assert {p.key for p in copilot.permissions} == {"app:use", "chat:use"}
+
+
+def _service_with_both() -> tuple[ManagementService, FakeAuditStore, FakeUserDirectory]:
+    """Service avec annuaires corp **et** manager (realm manager administrable)."""
+    orgs = FakeOrgStore()
+    audit = FakeAuditStore()
+    corp = FakeUserDirectory()
+    manager = FakeUserDirectory()
+    manager.realm_roles = {
+        "platform-admin": "Admin plateforme",
+        "user-manager": "Gestion",
+        "auditor": "Audit",
+        "default-roles-architecto-manager": "technique",
+    }
+    manager.realm_role_perms = {}
+    svc = ManagementService(orgs, FakeGrantStore(orgs), audit, corp, manager)
+    return svc, audit, manager
+
+
+async def test_update_builtin_manager_role_permissions_is_allowed() -> None:
+    svc, audit, manager = _service_with_both()
+    await svc.update_role(
+        actor_sub="a",
+        realm="architecto-manager",
+        name="auditor",
+        permissions=["dashboard:view", "audit:view", "roles:view"],
+    )
+    assert manager.realm_role_perms["auditor"] == ["dashboard:view", "audit:view", "roles:view"]
+    assert audit.events[-1].action == "role.update"
+
+
+async def test_update_platform_admin_dropping_roles_update_is_lockout() -> None:
+    svc, _, _ = _service_with_both()
+    with pytest.raises(RoleLockoutError):
+        await svc.update_role(
+            actor_sub="a",
+            realm="architecto-manager",
+            name="platform-admin",
+            permissions=["dashboard:view"],  # sans roles:update
+        )
+
+
+async def test_update_platform_admin_keeping_roles_update_is_allowed() -> None:
+    svc, _, manager = _service_with_both()
+    await svc.update_role(
+        actor_sub="a",
+        realm="architecto-manager",
+        name="platform-admin",
+        permissions=["roles:update", "roles:view", "dashboard:view"],
+    )
+    assert "roles:update" in manager.realm_role_perms["platform-admin"]
 
 
 async def test_update_unknown_corp_role_raises() -> None:

@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
 
-import { ApiError, assignRole, inviteUser, listUsers, setUserEnabled } from "@/api/client";
-import type { User } from "@/api/types";
+import { ApiError, assignRole, inviteUser, listRoles, listUsers, setUserEnabled } from "@/api/client";
+import type { Role, User } from "@/api/types";
 import { usePermissions } from "@/auth/permissions";
 import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
+import { Select } from "@/components/radix/Select";
 import { Switch } from "@/components/radix/Switch";
 import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
+
+const CORP_REALM = "architecto-corp";
 
 export function UsersPage() {
   const { notify } = useToast();
@@ -25,6 +28,11 @@ export function UsersPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toDisable, setToDisable] = useState<User | null>(null);
+  // Attribution de rôle (realm corp) à un utilisateur.
+  const [assignTarget, setAssignTarget] = useState<User | null>(null);
+  const [corpRoles, setCorpRoles] = useState<Role[]>([]);
+  const [roleName, setRoleName] = useState("");
+  const [assignBusy, setAssignBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -73,17 +81,31 @@ export function UsersPage() {
     [notify, refresh],
   );
 
-  const makeCopilot = useCallback(
-    async (user: User) => {
-      try {
-        await assignRole(user.id, "copilot-user");
-        notify(`Rôle copilot attribué à ${user.username}.`);
-      } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Action impossible.", "error");
-      }
-    },
-    [notify],
-  );
+  async function openAssign(user: User): Promise<void> {
+    setRoleName("");
+    setAssignTarget(user);
+    try {
+      const cat = await listRoles();
+      const corp = cat.realms.find((r) => r.realm === CORP_REALM);
+      setCorpRoles(corp?.roles ?? []);
+    } catch {
+      setCorpRoles([]);
+    }
+  }
+
+  async function submitAssign(): Promise<void> {
+    if (!assignTarget || !roleName) return;
+    setAssignBusy(true);
+    try {
+      await assignRole(assignTarget.id, roleName);
+      notify(`Rôle « ${roleName} » attribué à ${assignTarget.username}.`);
+      setAssignTarget(null);
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : "Attribution impossible.", "error");
+    } finally {
+      setAssignBusy(false);
+    }
+  }
 
   const columns: Column<User>[] = [
     {
@@ -150,10 +172,10 @@ export function UsersPage() {
             ? (u) => (
                 <div className="flex items-center justify-end gap-1">
                   <IconButton
-                    label="Attribuer le rôle copilot"
+                    label="Assigner un rôle"
                     variant="secondary"
                     icon={<MdVerifiedUser />}
-                    onClick={() => void makeCopilot(u)}
+                    onClick={() => void openAssign(u)}
                   />
                 </div>
               )
@@ -192,6 +214,39 @@ export function UsersPage() {
           </Field>
           <ErrorText message={error} />
         </form>
+      </Drawer>
+
+      <Drawer
+        open={assignTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setAssignTarget(null);
+        }}
+        title={assignTarget ? `Assigner un rôle à ${assignTarget.username}` : ""}
+        description="Attribue un rôle du realm corp (application) à cet utilisateur."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAssignTarget(null)}>
+              Annuler
+            </Button>
+            <Button disabled={!roleName || assignBusy} onClick={() => void submitAssign()}>
+              {assignBusy ? "Attribution…" : "Assigner"}
+            </Button>
+          </>
+        }
+      >
+        <Field label="Rôle" htmlFor="assign-role">
+          <Select
+            ariaLabel="Rôle"
+            value={roleName}
+            onValueChange={setRoleName}
+            placeholder={corpRoles.length ? "Choisir un rôle…" : "Aucun rôle"}
+            className="w-full"
+            options={corpRoles.map((r) => ({
+              value: r.name,
+              label: r.description ? `${r.name} — ${r.description}` : r.name,
+            }))}
+          />
+        </Field>
       </Drawer>
 
       <ConfirmDialog
