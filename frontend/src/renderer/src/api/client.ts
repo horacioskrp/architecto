@@ -27,6 +27,18 @@ export type KnowledgeSource = Schemas["SourceOut"];
 export type IngestResult = Schemas["IngestResult"];
 export type DecisionProject = Schemas["ProjectOut"];
 export type Decision = Schemas["DecisionOut"];
+export type Me = Schemas["Me"];
+
+/** Identité corp courante : rôles + permissions effectives (gating de l'UI). */
+export async function fetchMe(): Promise<Me> {
+  const res = await fetch(`${BASE}/me`, {
+    headers: { ...(await authHeaders()) },
+  });
+  if (!res.ok) {
+    throw new Error(`Erreur API : ${res.status}`);
+  }
+  return res.json() as Promise<Me>;
+}
 
 export async function sendChat(
   message: string,

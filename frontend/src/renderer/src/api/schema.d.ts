@@ -97,16 +97,414 @@ export interface paths {
         };
         /**
          * List Sources
-         * @description Liste les sources déjà ingérées (les plus récentes d'abord).
+         * @description Liste les sources de l'organisation (les plus récentes d'abord).
          */
         get: operations["list_sources_api_v1_knowledge_sources_get"];
         put?: never;
         post?: never;
         /**
          * Delete Source
-         * @description Supprime une source et ses chunks vectoriels.
+         * @description Supprime une source de l'organisation et ses chunks vectoriels.
          */
         delete: operations["delete_source_api_v1_knowledge_sources_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit
+         * @description Journal d'audit append-only (les évènements les plus récents d'abord).
+         */
+        get: operations["list_audit_api_v1_management_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant Access
+         * @description Rattache un utilisateur (sub Keycloak) à une organisation avec un rôle.
+         */
+        post: operations["grant_access_api_v1_management_grants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/grants/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Grant
+         * @description Détache un utilisateur d'une team (supprime le rattachement).
+         */
+        delete: operations["revoke_grant_api_v1_management_grants__grant_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/knowledge/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingest
+         * @description Ingère des documents (`.md`, `.txt`, `.pdf`) dans le scope demandé.
+         *
+         *     `scope` = `"global"` (KB entreprise, lue par tous) ou le slug d'une team.
+         *     Par défaut (`KNOWLEDGE_ASYNC_INGEST=true`) le traitement part en **arrière-plan**
+         *     (worker arq) : réponse `202` avec un `job_id` à suivre via `/ingest/jobs/{id}`.
+         *     En mode synchrone, répond `200` avec le bilan complet. Idempotent par nom de
+         *     fichier (contenu identique ignoré, modifié remplacé).
+         */
+        post: operations["ingest_api_v1_management_knowledge_ingest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/knowledge/ingest/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Jobs
+         * @description Jobs d'ingestion, toutes portées (ou filtrés par `scope`).
+         */
+        get: operations["list_jobs_api_v1_management_knowledge_ingest_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/knowledge/ingest/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job
+         * @description État d'un job d'ingestion.
+         */
+        get: operations["get_job_api_v1_management_knowledge_ingest_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/knowledge/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sources
+         * @description Liste les sources. Sans `scope` → **toutes les portées** (vue admin) ;
+         *     avec `scope` → la KB entreprise ou une team précise.
+         */
+        get: operations["list_sources_api_v1_management_knowledge_sources_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Source
+         * @description Supprime une source d'un scope et ses chunks vectoriels.
+         */
+        delete: operations["delete_source_api_v1_management_knowledge_sources_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit Source
+         * @description Édite une source : renomme le titre et/ou **déplace** sa portée.
+         *
+         *     Les deux sont optionnels mais au moins un est requis. Le déplacement réindexe
+         *     les chunks dans la portée cible (409 si une source de même nom y existe déjà).
+         */
+        patch: operations["edit_source_api_v1_management_knowledge_sources_patch"];
+        trace?: never;
+    };
+    "/api/v1/management/knowledge/sources/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Source Detail
+         * @description Métadonnées d'une source + le texte de ses chunks indexés.
+         */
+        get: operations["source_detail_api_v1_management_knowledge_sources_detail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me
+         * @description Identité courante : rôles + permissions effectives (pour le gating du front).
+         */
+        get: operations["me_api_v1_management_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Orgs
+         * @description Liste les organisations (les plus récentes d'abord).
+         */
+        get: operations["list_orgs_api_v1_management_orgs_get"];
+        put?: never;
+        /**
+         * Create Org
+         * @description Crée une organisation (cloisonnement multi-tenant).
+         */
+        post: operations["create_org_api_v1_management_orgs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/orgs/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Org
+         * @description Supprime une team désactivée et ses rattachements (action destructive).
+         */
+        delete: operations["delete_org_api_v1_management_orgs__slug__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Org
+         * @description Édite une team (nom, description et/ou état actif).
+         */
+        patch: operations["update_org_api_v1_management_orgs__slug__patch"];
+        trace?: never;
+    };
+    "/api/v1/management/orgs/{slug}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Grants
+         * @description Rattachements (utilisateurs → rôle) d'une organisation.
+         */
+        get: operations["list_grants_api_v1_management_orgs__slug__grants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Roles
+         * @description Rôles & permissions, groupés par realm, avec le catalogue par ressource.
+         */
+        get: operations["list_roles_api_v1_management_roles_get"];
+        put?: never;
+        /**
+         * Create Role
+         * @description Crée un rôle personnalisé dans un realm administrable (corp ou manager).
+         */
+        post: operations["create_role_api_v1_management_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/roles/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Role
+         * @description Édite un rôle **personnalisé** (corp ou manager) : description et/ou permissions.
+         */
+        put: operations["update_role_api_v1_management_roles__name__put"];
+        post?: never;
+        /**
+         * Delete Role
+         * @description Supprime un rôle **personnalisé** (corp ou manager) ; jamais un rôle builtin.
+         */
+        delete: operations["delete_role_api_v1_management_roles__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Users
+         * @description Liste les utilisateurs du realm corp (via l'Admin API Keycloak).
+         */
+        get: operations["list_users_api_v1_management_users_get"];
+        put?: never;
+        /**
+         * Invite User
+         * @description Crée (invite) un utilisateur corp.
+         */
+        post: operations["invite_user_api_v1_management_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set User Enabled
+         * @description Active ou désactive un utilisateur corp.
+         */
+        patch: operations["set_user_enabled_api_v1_management_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/management/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign User Role
+         * @description Attribue un rôle realm à un utilisateur corp (ex. `copilot-user`).
+         */
+        post: operations["assign_user_role_api_v1_management_users__user_id__roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me
+         * @description Identité corp courante : rôles + permissions effectives.
+         */
+        get: operations["me_api_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -141,7 +539,7 @@ export interface paths {
         };
         /**
          * List Projects
-         * @description Projets ayant des décisions enregistrées (les plus récents d'abord).
+         * @description Projets de l'organisation ayant des décisions (les plus récents d'abord).
          */
         get: operations["list_projects_api_v1_memory_projects_get"];
         put?: never;
@@ -156,10 +554,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AuditList */
+        AuditList: {
+            /** Events */
+            events: components["schemas"]["AuditOut"][];
+        };
+        /** AuditOut */
+        AuditOut: {
+            /** Action */
+            action: string;
+            /** Actor Sub */
+            actor_sub: string;
+            /** Created At */
+            created_at: string;
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: string;
+            /** Realm */
+            realm: string;
+            /** Target */
+            target: string;
+        };
         /** Body_ingest_api_v1_knowledge_ingest_post */
         Body_ingest_api_v1_knowledge_ingest_post: {
             /** Files */
             files: string[];
+        };
+        /** Body_ingest_api_v1_management_knowledge_ingest_post */
+        Body_ingest_api_v1_management_knowledge_ingest_post: {
+            /** Files */
+            files: string[];
+            /**
+             * Scope
+             * @default global
+             */
+            scope: string;
         };
         /** ChatRequest */
         ChatRequest: {
@@ -188,6 +618,13 @@ export interface components {
             /** Thread Id */
             thread_id: string;
         };
+        /** ChunkOut */
+        ChunkOut: {
+            /** Index */
+            index: number;
+            /** Text */
+            text: string;
+        };
         /** DecisionOut */
         DecisionOut: {
             /** Consequences */
@@ -207,6 +644,34 @@ export interface components {
         DecisionsList: {
             /** Decisions */
             decisions: components["schemas"]["DecisionOut"][];
+        };
+        /** GrantIn */
+        GrantIn: {
+            /** Org Slug */
+            org_slug: string;
+            /**
+             * Role
+             * @default member
+             */
+            role: string;
+            /** Subject Sub */
+            subject_sub: string;
+        };
+        /** GrantOut */
+        GrantOut: {
+            /** Id */
+            id: string;
+            /** Org Slug */
+            org_slug: string;
+            /** Role */
+            role: string;
+            /** Subject Sub */
+            subject_sub: string;
+        };
+        /** GrantsList */
+        GrantsList: {
+            /** Grants */
+            grants: components["schemas"]["GrantOut"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -232,6 +697,158 @@ export interface components {
             /** Skipped Unchanged */
             skipped_unchanged: number;
         };
+        /**
+         * IngestionAccepted
+         * @description Réponse `202` : l'ingestion a été enfilée.
+         */
+        IngestionAccepted: {
+            /** Job Id */
+            job_id: number;
+            /** Status */
+            status: string;
+        };
+        /**
+         * IngestionJobOut
+         * @description État d'une tâche d'ingestion asynchrone.
+         */
+        IngestionJobOut: {
+            /** Chunks */
+            chunks: number;
+            /** Created At */
+            created_at?: string | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Files */
+            files: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Id */
+            id: number;
+            /** Processed */
+            processed: number;
+            /**
+             * Rejected
+             * @default []
+             */
+            rejected: string[];
+            /** Scope */
+            scope: string;
+            /** Skipped Empty */
+            skipped_empty: number;
+            /** Skipped Unchanged */
+            skipped_unchanged: number;
+            /** Started At */
+            started_at?: string | null;
+            /** Status */
+            status: string;
+        };
+        /** IngestionJobsList */
+        IngestionJobsList: {
+            /** Jobs */
+            jobs: components["schemas"]["IngestionJobOut"][];
+        };
+        /**
+         * ManagedSourceOut
+         * @description Une source ingérée, vue admin : porte sa portée, son auteur et sa date.
+         */
+        ManagedSourceOut: {
+            /** Chunk Count */
+            chunk_count: number;
+            /** Ingested By */
+            ingested_by?: string | null;
+            /** Scope */
+            scope: string;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** ManagedSourcesList */
+        ManagedSourcesList: {
+            /** Sources */
+            sources: components["schemas"]["ManagedSourceOut"][];
+        };
+        /**
+         * Me
+         * @description Identité corp courante : rôles + permissions effectives (gating du client).
+         */
+        Me: {
+            /** Permissions */
+            permissions: string[];
+            /** Realm */
+            realm: string;
+            /** Roles */
+            roles: string[];
+            /** Sub */
+            sub: string;
+        };
+        /**
+         * MeOut
+         * @description Identité courante résolue : rôles + permissions effectives.
+         */
+        MeOut: {
+            /** Permissions */
+            permissions: string[];
+            /** Realm */
+            realm: string;
+            /** Roles */
+            roles: string[];
+            /** Sub */
+            sub: string;
+        };
+        /**
+         * OrgEditIn
+         * @description Édition d'une team : nom, description et/ou état actif (partiel).
+         */
+        OrgEditIn: {
+            /** Description */
+            description?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** OrgIn */
+        OrgIn: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** OrgOut */
+        OrgOut: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** OrgsList */
+        OrgsList: {
+            /** Organizations */
+            organizations: components["schemas"]["OrgOut"][];
+        };
+        /** PermissionOut */
+        PermissionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** ProjectOut */
         ProjectOut: {
             /** Decision Count */
@@ -245,6 +862,122 @@ export interface components {
         ProjectsList: {
             /** Projects */
             projects: components["schemas"]["ProjectOut"][];
+        };
+        /** RealmRolesOut */
+        RealmRolesOut: {
+            /** Label */
+            label: string;
+            /** Managed */
+            managed: boolean;
+            /** Realm */
+            realm: string;
+            /** Roles */
+            roles: components["schemas"]["RoleOut"][];
+        };
+        /**
+         * ResourceOut
+         * @description Une ressource et ses actions (permissions) attribuables, pour l'UI.
+         */
+        ResourceOut: {
+            /** Actions */
+            actions: components["schemas"]["PermissionOut"][];
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Realm */
+            realm: string;
+        };
+        /** RoleCreateIn */
+        RoleCreateIn: {
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Realm
+             * @default architecto-corp
+             */
+            realm: string;
+        };
+        /** RoleOut */
+        RoleOut: {
+            /** Description */
+            description: string;
+            /** Editable */
+            editable: boolean;
+            /** Name */
+            name: string;
+            /** Permissions */
+            permissions: components["schemas"]["PermissionOut"][];
+            /** Realm */
+            realm: string;
+            /** Source */
+            source: string;
+        };
+        /**
+         * RoleUpdateIn
+         * @description Édition d'un rôle personnalisé : description et/ou permissions (partiel).
+         */
+        RoleUpdateIn: {
+            /** Description */
+            description?: string | null;
+            /** Permissions */
+            permissions?: string[] | null;
+            /**
+             * Realm
+             * @default architecto-corp
+             */
+            realm: string;
+        };
+        /** RolesByRealm */
+        RolesByRealm: {
+            /**
+             * Catalog
+             * @default []
+             */
+            catalog: components["schemas"]["PermissionOut"][];
+            /** Realms */
+            realms: components["schemas"]["RealmRolesOut"][];
+            /**
+             * Resources
+             * @default []
+             */
+            resources: components["schemas"]["ResourceOut"][];
+        };
+        /**
+         * SourceDetail
+         * @description Métadonnées complètes d'une source + le texte de ses chunks.
+         */
+        SourceDetail: {
+            /** Chunk Count */
+            chunk_count: number;
+            /** Chunks */
+            chunks: components["schemas"]["ChunkOut"][];
+            /** Content Hash */
+            content_hash: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Ingested By */
+            ingested_by?: string | null;
+            /** Scope */
+            scope: string;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /**
+         * SourceEditIn
+         * @description Édition d'une source : nouveau titre et/ou nouvelle portée (déplacement).
+         */
+        SourceEditIn: {
+            /** Scope */
+            scope?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /**
          * SourceOut
@@ -262,6 +995,39 @@ export interface components {
         SourcesList: {
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
+        };
+        /** UserEnabledIn */
+        UserEnabledIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** UserInviteIn */
+        UserInviteIn: {
+            /** Email */
+            email: string;
+            /** Username */
+            username: string;
+        };
+        /** UserOut */
+        UserOut: {
+            /** Email */
+            email: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /** Username */
+            username: string;
+        };
+        /** UserRoleIn */
+        UserRoleIn: {
+            /** Role */
+            role: string;
+        };
+        /** UsersList */
+        UsersList: {
+            /** Users */
+            users: components["schemas"]["UserOut"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -451,6 +1217,756 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_audit_api_v1_management_audit_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grant_access_api_v1_management_grants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_grant_api_v1_management_grants__grant_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_api_v1_management_knowledge_ingest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_ingest_api_v1_management_knowledge_ingest_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestResult"] | components["schemas"]["IngestionAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_jobs_api_v1_management_knowledge_ingest_jobs_get: {
+        parameters: {
+            query?: {
+                scope?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionJobsList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_api_v1_management_knowledge_ingest_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sources_api_v1_management_knowledge_sources_get: {
+        parameters: {
+            query?: {
+                scope?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedSourcesList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_source_api_v1_management_knowledge_sources_delete: {
+        parameters: {
+            query: {
+                source: string;
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_source_api_v1_management_knowledge_sources_patch: {
+        parameters: {
+            query: {
+                source: string;
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_detail_api_v1_management_knowledge_sources_detail_get: {
+        parameters: {
+            query: {
+                source: string;
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_v1_management_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    list_orgs_api_v1_management_orgs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgsList"];
+                };
+            };
+        };
+    };
+    create_org_api_v1_management_orgs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_org_api_v1_management_orgs__slug__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_org_api_v1_management_orgs__slug__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_grants_api_v1_management_orgs__slug__grants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantsList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_roles_api_v1_management_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolesByRealm"];
+                };
+            };
+        };
+    };
+    create_role_api_v1_management_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_role_api_v1_management_roles__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_role_api_v1_management_roles__name__delete: {
+        parameters: {
+            query?: {
+                realm?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_management_users_get: {
+        parameters: {
+            query?: {
+                max?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsersList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_user_api_v1_management_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserInviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_user_enabled_api_v1_management_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEnabledIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_user_role_api_v1_management_users__user_id__roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_api_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
                 };
             };
         };

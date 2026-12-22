@@ -13,7 +13,8 @@ const KBD =
   "inline-flex min-w-[1.4rem] items-center justify-center rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px] leading-none text-foreground shadow-sm";
 
 export const Composer = observer(function Composer() {
-  const { chat } = useStores();
+  const { chat, permissions } = useStores();
+  const canChat = permissions.can("chat:use");
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-agrandissement du textarea jusqu'à MAX_HEIGHT.
@@ -27,8 +28,22 @@ export const Composer = observer(function Composer() {
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      void chat.send();
+      if (canChat) void chat.send();
     }
+  }
+
+  if (!canChat) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+        <div
+          role="note"
+          className="rounded-[1.4rem] border border-border bg-muted/40 p-4 text-center text-sm text-muted-foreground"
+        >
+          Vous n'avez pas la permission d'utiliser le chat. Contactez un
+          administrateur pour obtenir l'accès.
+        </div>
+      </div>
+    );
   }
 
   return (
