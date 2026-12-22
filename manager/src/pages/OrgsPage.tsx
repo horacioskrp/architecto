@@ -23,6 +23,7 @@ import {
   updateOrg,
 } from "@/api/client";
 import type { Grant, Org, User } from "@/api/types";
+import { usePermissions } from "@/auth/permissions";
 import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import {
@@ -48,6 +49,10 @@ const ROLE_OPTIONS = [
 
 export function OrgsPage() {
   const { notify } = useToast();
+  const { can } = usePermissions();
+  const canCreate = can("teams:create");
+  const canUpdate = can("teams:update");
+  const canDelete = can("teams:delete");
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [usersById, setUsersById] = useState<Map<string, User>>(new Map());
   const [directoryUsers, setDirectoryUsers] = useState<User[]>([]);
@@ -308,10 +313,12 @@ export function OrgsPage() {
         title="Teams"
         subtitle="Teams isolées de la plateforme : rattachez les utilisateurs et gérez chaque team."
         actions={
-          <Button onClick={openCreate}>
-            <MdAdd className="size-4" />
-            Créer
-          </Button>
+          canCreate ? (
+            <Button onClick={openCreate}>
+              <MdAdd className="size-4" />
+              Créer
+            </Button>
+          ) : undefined
         }
       />
 
@@ -326,38 +333,43 @@ export function OrgsPage() {
         actions={(o) => (
           <div className="flex items-center justify-end gap-1">
             <IconButton label="Gérer la team" variant="secondary" icon={<MdTune />} onClick={() => openManage(o)} />
-            <DropdownMenu>
-              <DropdownTrigger
-                aria-label={`Actions pour ${o.name}`}
-                className="grid size-8 place-items-center rounded-md border border-input bg-background text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                <MdMoreVert className="size-5" />
-              </DropdownTrigger>
-              <DropdownContent>
-                <DropdownItem onSelect={() => openEdit(o)}>
-                  <MdEdit className="size-4" />
-                  Éditer
-                </DropdownItem>
-                <DropdownSeparator />
-                {o.enabled ? (
-                  <DropdownItem onSelect={() => void setEnabled(o, false)}>
-                    <MdToggleOff className="size-4" />
-                    Désactiver
-                  </DropdownItem>
-                ) : (
-                  <>
+            {(canUpdate || canDelete) && (
+              <DropdownMenu>
+                <DropdownTrigger
+                  aria-label={`Actions pour ${o.name}`}
+                  className="grid size-8 place-items-center rounded-md border border-input bg-background text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <MdMoreVert className="size-5" />
+                </DropdownTrigger>
+                <DropdownContent>
+                  {canUpdate && (
+                    <DropdownItem onSelect={() => openEdit(o)}>
+                      <MdEdit className="size-4" />
+                      Éditer
+                    </DropdownItem>
+                  )}
+                  {canUpdate && <DropdownSeparator />}
+                  {canUpdate && o.enabled && (
+                    <DropdownItem onSelect={() => void setEnabled(o, false)}>
+                      <MdToggleOff className="size-4" />
+                      Désactiver
+                    </DropdownItem>
+                  )}
+                  {canUpdate && !o.enabled && (
                     <DropdownItem onSelect={() => void setEnabled(o, true)}>
                       <MdToggleOn className="size-4" />
                       Réactiver
                     </DropdownItem>
+                  )}
+                  {canDelete && !o.enabled && (
                     <DropdownItem tone="danger" onSelect={() => setToDelete(o)}>
                       <MdDeleteOutline className="size-4" />
                       Supprimer
                     </DropdownItem>
-                  </>
-                )}
-              </DropdownContent>
-            </DropdownMenu>
+                  )}
+                </DropdownContent>
+              </DropdownMenu>
+            )}
           </div>
         )}
       />
