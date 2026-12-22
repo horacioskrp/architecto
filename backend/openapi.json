@@ -977,6 +977,11 @@
             "title": "Permissions",
             "type": "array"
           },
+          "permissions_editable": {
+            "default": false,
+            "title": "Permissions Editable",
+            "type": "boolean"
+          },
           "realm": {
             "title": "Realm",
             "type": "string"
@@ -2372,7 +2377,7 @@
         ]
       },
       "put": {
-        "description": "Édite un rôle **personnalisé** (corp ou manager) : description et/ou permissions.",
+        "description": "Édite un rôle (corp ou manager).\n\nRôle personnalisé : nom, description et permissions. Rôle builtin : permissions\nuniquement (nom/description = catalogue), avec garde-fou anti-verrouillage.",
         "operationId": "update_role_api_v1_management_roles__name__put",
         "parameters": [
           {

@@ -1,20 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  MdAdd,
-  MdDeleteOutline,
-  MdEdit,
-  MdPersonAddAlt1,
-  MdTune,
-  MdVisibility,
-} from "react-icons/md";
+import { MdAdd, MdDeleteOutline, MdEdit, MdTune, MdVisibility } from "react-icons/md";
 
 import {
   ApiError,
-  assignRole,
   createRole,
   deleteRole,
   listRoles,
-  listUsers,
   roleMembers,
   updateRole,
 } from "@/api/client";
@@ -25,12 +16,10 @@ import type {
   Role,
   RoleMembers,
   RolesCatalog,
-  User,
 } from "@/api/types";
 import { usePermissions } from "@/auth/permissions";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
-import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
@@ -38,7 +27,7 @@ import { cn } from "@/lib/cn";
 
 type Modal =
   | { kind: "create" }
-  | { kind: "show" | "edit" | "assign" | "delete" | "managePerms"; role: Role };
+  | { kind: "show" | "edit" | "delete" | "managePerms"; role: Role };
 
 /** Ressource d'une clé `ressource:action` (préfixe avant les deux-points). */
 const resourceOf = (key: string) => key.split(":", 1)[0];
@@ -87,21 +76,26 @@ function PermissionEditor({
   selected,
   onToggle,
   onToggleResource,
+  locked,
 }: {
   resources: Resource[];
   selected: string[];
   onToggle: (key: string) => void;
   onToggleResource: (keys: string[], allOn: boolean) => void;
+  // Permissions imposées (cochées + non décochables), ex. garde-fou platform-admin.
+  locked?: Set<string>;
 }) {
   if (resources.length === 0) {
     return <p className="text-xs text-muted-foreground">Aucune ressource pour ce realm.</p>;
   }
+  const lockedSet = locked ?? new Set<string>();
   const set = new Set(selected);
   return (
     <div className="space-y-3">
       {resources.map((res) => {
         const keys = res.actions.map((a) => a.key);
-        const allOn = keys.every((k) => set.has(k));
+        const togglable = keys.filter((k) => !lockedSet.has(k));
+        const allOn = keys.every((k) => set.has(k) || lockedSet.has(k));
         return (
           <div key={res.key} className="rounded-lg border">
             <div className="flex items-center justify-between border-b bg-muted/50 px-3 py-1.5">
@@ -110,30 +104,43 @@ function PermissionEditor({
               </span>
               <button
                 type="button"
-                onClick={() => onToggleResource(keys, !allOn)}
-                className="text-xs font-medium text-brand hover:underline"
+                disabled={togglable.length === 0}
+                onClick={() => onToggleResource(togglable, !allOn)}
+                className="text-xs font-medium text-brand hover:underline disabled:opacity-40 disabled:no-underline"
               >
                 {allOn ? "Tout décocher" : "Tout cocher"}
               </button>
             </div>
             <div className="grid gap-2 p-2 sm:grid-cols-2">
-              {res.actions.map((a) => (
-                <label
-                  key={a.key}
-                  className="flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 transition-colors hover:bg-accent"
-                >
-                  <input
-                    type="checkbox"
-                    checked={set.has(a.key)}
-                    onChange={() => onToggle(a.key)}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span>
-                    <span className="font-mono text-xs text-foreground">{a.key}</span>
-                    <span className="block text-xs text-muted-foreground">{a.label}</span>
-                  </span>
-                </label>
-              ))}
+              {res.actions.map((a) => {
+                const isLocked = lockedSet.has(a.key);
+                return (
+                  <label
+                    key={a.key}
+                    className={cn(
+                      "flex items-start gap-2.5 rounded-md border p-2.5 transition-colors",
+                      isLocked
+                        ? "cursor-not-allowed bg-muted/40"
+                        : "cursor-pointer hover:bg-accent",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={set.has(a.key) || isLocked}
+                      disabled={isLocked}
+                      onChange={() => !isLocked && onToggle(a.key)}
+                      className="mt-0.5 size-4 accent-primary disabled:opacity-60"
+                    />
+                    <span>
+                      <span className="font-mono text-xs text-foreground">{a.key}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {a.label}
+                        {isLocked && " · requise"}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </div>
         );
@@ -166,8 +173,6 @@ export function RolesPage() {
   const [description, setDescription] = useState("");
   const [permKeys, setPermKeys] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
-  const [userId, setUserId] = useState("");
   // Utilisateurs portant le rôle (détail + garde-fou de suppression). `null` = en cours.
   const [members, setMembers] = useState<RoleMembers | null>(null);
 
@@ -199,7 +204,13 @@ export function RolesPage() {
   const canCreate = can("roles:create");
   const canUpdate = can("roles:update");
   const canDelete = can("roles:delete");
-  const canAssign = can("users:assign_role");
+
+  // Garde-fou : « platform-admin » doit conserver roles:update (anti-verrouillage).
+  const managedRole = modal?.kind === "managePerms" ? modal.role : null;
+  const lockedPerms = useMemo(
+    () => (managedRole?.name === "platform-admin" ? new Set(["roles:update"]) : new Set<string>()),
+    [managedRole],
+  );
 
   const closeModal = () => {
     setModal(null);
@@ -241,16 +252,6 @@ export function RolesPage() {
     setFormError(null);
     setModal({ kind: "managePerms", role });
   }
-  async function openAssign(role: Role) {
-    setUserId("");
-    setModal({ kind: "assign", role });
-    try {
-      setUsers(await listUsers());
-    } catch {
-      setUsers([]);
-    }
-  }
-
   const togglePerm = (key: string) =>
     setPermKeys((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   const toggleResource = (keys: string[], allOn: boolean) =>
@@ -324,28 +325,15 @@ export function RolesPage() {
     if (modal?.kind !== "managePerms") return;
     setBusy(true);
     setFormError(null);
+    // On impose les permissions verrouillées (garde-fou) dans l'envoi.
+    const perms = [...new Set([...permKeys, ...lockedPerms])];
     try {
-      await updateRole(modal.role.realm, modal.role.name, { permissions: permKeys });
+      await updateRole(modal.role.realm, modal.role.name, { permissions: perms });
       notify(`Permissions de « ${modal.role.name} » mises à jour.`);
       closeModal();
       await refresh();
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Mise à jour impossible.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitAssign() {
-    if (modal?.kind !== "assign" || !userId) return;
-    setBusy(true);
-    try {
-      await assignRole(userId, modal.role.name);
-      const u = users.find((x) => x.id === userId);
-      notify(`Rôle « ${modal.role.name} » attribué à ${u?.username ?? userId}.`);
-      closeModal();
-    } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Attribution impossible.", "error");
     } finally {
       setBusy(false);
     }
@@ -401,18 +389,10 @@ export function RolesPage() {
         icon={<MdVisibility />}
         onClick={() => openShow(role)}
       />
-      {managed && canAssign && (
-        <IconButton
-          label="Assigner à un utilisateur"
-          variant="secondary"
-          icon={<MdPersonAddAlt1 />}
-          onClick={() => void openAssign(role)}
-        />
-      )}
       {managed && role.editable && canUpdate && (
         <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
       )}
-      {managed && role.editable && canUpdate && (
+      {managed && role.permissions_editable && canUpdate && (
         <IconButton
           label="Gérer les permissions"
           variant="secondary"
@@ -603,46 +583,22 @@ export function RolesPage() {
             <span>Cochez pour ajouter, décochez pour retirer.</span>
             <span className="tabular-nums">{permKeys.length} sélectionnée(s)</span>
           </div>
+          {managedRole?.source === "builtin" && (
+            <p className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              Rôle intégré : son nom et sa description sont figés (catalogue). Seules ses
+              permissions sont ajustables ici.
+              {lockedPerms.size > 0 && " « roles:update » reste requise (anti-verrouillage)."}
+            </p>
+          )}
           <PermissionEditor
             resources={realmResources}
             selected={permKeys}
             onToggle={togglePerm}
             onToggleResource={toggleResource}
+            locked={lockedPerms}
           />
           <ErrorText message={formError} />
         </div>
-      </Drawer>
-
-      {/* Assigner */}
-      <Drawer
-        open={modal?.kind === "assign"}
-        onOpenChange={(o) => !o && closeModal()}
-        title={modal?.kind === "assign" ? `Assigner « ${modal.role.name} »` : ""}
-        description="Attribue ce rôle realm à un utilisateur corp."
-        footer={
-          <>
-            <Button variant="secondary" onClick={closeModal}>
-              Annuler
-            </Button>
-            <Button disabled={!userId || busy} onClick={() => void submitAssign()}>
-              {busy ? "Attribution…" : "Assigner"}
-            </Button>
-          </>
-        }
-      >
-        <Field label="Utilisateur" htmlFor="assign-user">
-          <Select
-            ariaLabel="Utilisateur"
-            value={userId}
-            onValueChange={setUserId}
-            placeholder={users.length ? "Choisir un utilisateur…" : "Aucun utilisateur"}
-            className="w-full"
-            options={users.map((u) => ({
-              value: u.id,
-              label: u.email ? `${u.username} (${u.email})` : u.username,
-            }))}
-          />
-        </Field>
       </Drawer>
 
       {/* Afficher (détail enrichi) */}

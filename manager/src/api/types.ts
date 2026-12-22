@@ -45,7 +45,8 @@ export interface Role {
   description: string;
   permissions: Permission[];
   source: "builtin" | "keycloak";
-  editable: boolean;
+  editable: boolean; // renommer / éditer (nom+description) + supprimer (rôles personnalisés)
+  permissions_editable: boolean; // ajouter / retirer des permissions (perso. + builtin)
 }
 
 export interface RealmRoles {

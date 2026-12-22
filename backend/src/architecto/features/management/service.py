@@ -54,7 +54,18 @@ class RoleNotFoundError(Exception):
 
 
 class RoleProtectedError(Exception):
-    """Rôle builtin : non modifiable/supprimable via l'API (catalogue en code)."""
+    """Rôle builtin : nom/description non modifiables ni suppression (catalogue en code).
+
+    Les **permissions** d'un rôle builtin restent, elles, éditables (ajout/retrait).
+    """
+
+
+class RoleLockoutError(Exception):
+    """Édition refusée car elle verrouillerait l'administration de la plateforme.
+
+    Garde-fou : `platform-admin` doit toujours conserver `roles:update`, sinon
+    plus personne ne pourrait rééditer les permissions des rôles.
+    """
 
 
 class RoleInvalidPermissionError(Exception):
@@ -323,15 +334,33 @@ class ManagementService:
         description: str | None = None,
         permissions: list[str] | None = None,
     ) -> None:
-        """Édite un rôle **personnalisé** d'un realm (nom, description et/ou permissions).
+        """Édite un rôle d'un realm (nom, description et/ou permissions).
 
-        Les rôles builtin sont protégés : leur nom, description et permissions sont
-        la source de vérité du catalogue (en code), jamais éditables ici. Les
-        permissions sont validées contre le catalogue **du realm** visé. Renommer
-        conserve l'id Keycloak du rôle (donc ses attributions aux utilisateurs).
+        Rôles **personnalisés** : nom, description et permissions tous éditables
+        (renommer conserve l'id Keycloak, donc les attributions aux utilisateurs).
+
+        Rôles **builtin** : seules les **permissions** sont éditables ; leur nom et
+        leur description restent la source de vérité du catalogue (en code). Toute
+        tentative de renommage/changement de description d'un builtin est refusée.
+
+        Garde-fou : `platform-admin` doit conserver `roles:update` (sinon plus
+        personne ne pourrait rééditer les permissions). Les permissions sont
+        validées contre le catalogue **du realm** visé.
         """
-        if name in builtin_role_names(realm):
-            raise RoleProtectedError(name)
+        is_builtin = name in builtin_role_names(realm)
+        rename = new_name is not None and new_name != name
+        if is_builtin:
+            # Builtin : permissions uniquement (nom/description = catalogue).
+            if rename or description is not None:
+                raise RoleProtectedError(name)
+            if permissions is None:
+                raise RoleProtectedError(name)
+            if (
+                realm == MANAGER_REALM
+                and name == "platform-admin"
+                and "roles:update" not in set(permissions)
+            ):
+                raise RoleLockoutError(name)
         if permissions is not None:
             unknown = set(permissions) - valid_permission_keys(realm)
             if unknown:
@@ -340,7 +369,6 @@ class ManagementService:
         existing = {n for n, _, _ in await directory.list_realm_roles()}
         if name not in existing:
             raise RoleNotFoundError(name)
-        rename = new_name is not None and new_name != name
         if rename:
             if new_name in builtin_role_names(realm):
                 raise RoleProtectedError(new_name)
