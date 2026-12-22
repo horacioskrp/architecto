@@ -1,20 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  MdAdd,
-  MdDeleteOutline,
-  MdEdit,
-  MdPersonAddAlt1,
-  MdTune,
-  MdVisibility,
-} from "react-icons/md";
+import { MdAdd, MdDeleteOutline, MdEdit, MdTune, MdVisibility } from "react-icons/md";
 
 import {
   ApiError,
-  assignRole,
   createRole,
   deleteRole,
   listRoles,
-  listUsers,
   roleMembers,
   updateRole,
 } from "@/api/client";
@@ -25,12 +16,10 @@ import type {
   Role,
   RoleMembers,
   RolesCatalog,
-  User,
 } from "@/api/types";
 import { usePermissions } from "@/auth/permissions";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
 import { Drawer } from "@/components/radix/Drawer";
-import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
@@ -38,7 +27,7 @@ import { cn } from "@/lib/cn";
 
 type Modal =
   | { kind: "create" }
-  | { kind: "show" | "edit" | "assign" | "delete" | "managePerms"; role: Role };
+  | { kind: "show" | "edit" | "delete" | "managePerms"; role: Role };
 
 /** Ressource d'une clé `ressource:action` (préfixe avant les deux-points). */
 const resourceOf = (key: string) => key.split(":", 1)[0];
@@ -184,8 +173,6 @@ export function RolesPage() {
   const [description, setDescription] = useState("");
   const [permKeys, setPermKeys] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
-  const [userId, setUserId] = useState("");
   // Utilisateurs portant le rôle (détail + garde-fou de suppression). `null` = en cours.
   const [members, setMembers] = useState<RoleMembers | null>(null);
 
@@ -217,7 +204,6 @@ export function RolesPage() {
   const canCreate = can("roles:create");
   const canUpdate = can("roles:update");
   const canDelete = can("roles:delete");
-  const canAssign = can("users:assign_role");
 
   // Garde-fou : « platform-admin » doit conserver roles:update (anti-verrouillage).
   const managedRole = modal?.kind === "managePerms" ? modal.role : null;
@@ -266,16 +252,6 @@ export function RolesPage() {
     setFormError(null);
     setModal({ kind: "managePerms", role });
   }
-  async function openAssign(role: Role) {
-    setUserId("");
-    setModal({ kind: "assign", role });
-    try {
-      setUsers(await listUsers());
-    } catch {
-      setUsers([]);
-    }
-  }
-
   const togglePerm = (key: string) =>
     setPermKeys((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   const toggleResource = (keys: string[], allOn: boolean) =>
@@ -363,21 +339,6 @@ export function RolesPage() {
     }
   }
 
-  async function submitAssign() {
-    if (modal?.kind !== "assign" || !userId) return;
-    setBusy(true);
-    try {
-      await assignRole(userId, modal.role.name);
-      const u = users.find((x) => x.id === userId);
-      notify(`Rôle « ${modal.role.name} » attribué à ${u?.username ?? userId}.`);
-      closeModal();
-    } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Attribution impossible.", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const confirmDelete = useCallback(
     async (role: Role) => {
       try {
@@ -428,14 +389,6 @@ export function RolesPage() {
         icon={<MdVisibility />}
         onClick={() => openShow(role)}
       />
-      {managed && canAssign && (
-        <IconButton
-          label="Assigner à un utilisateur"
-          variant="secondary"
-          icon={<MdPersonAddAlt1 />}
-          onClick={() => void openAssign(role)}
-        />
-      )}
       {managed && role.editable && canUpdate && (
         <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
       )}
@@ -646,38 +599,6 @@ export function RolesPage() {
           />
           <ErrorText message={formError} />
         </div>
-      </Drawer>
-
-      {/* Assigner */}
-      <Drawer
-        open={modal?.kind === "assign"}
-        onOpenChange={(o) => !o && closeModal()}
-        title={modal?.kind === "assign" ? `Assigner « ${modal.role.name} »` : ""}
-        description="Attribue ce rôle realm à un utilisateur corp."
-        footer={
-          <>
-            <Button variant="secondary" onClick={closeModal}>
-              Annuler
-            </Button>
-            <Button disabled={!userId || busy} onClick={() => void submitAssign()}>
-              {busy ? "Attribution…" : "Assigner"}
-            </Button>
-          </>
-        }
-      >
-        <Field label="Utilisateur" htmlFor="assign-user">
-          <Select
-            ariaLabel="Utilisateur"
-            value={userId}
-            onValueChange={setUserId}
-            placeholder={users.length ? "Choisir un utilisateur…" : "Aucun utilisateur"}
-            className="w-full"
-            options={users.map((u) => ({
-              value: u.id,
-              label: u.email ? `${u.username} (${u.email})` : u.username,
-            }))}
-          />
-        </Field>
       </Drawer>
 
       {/* Afficher (détail enrichi) */}
