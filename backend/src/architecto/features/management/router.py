@@ -10,6 +10,7 @@ from architecto.features.management.roles_catalog import (
     SOURCE_KEYCLOAK,
     RealmRolesView,
     catalog_for_realm,
+    permissions_from_keys,
 )
 from architecto.features.management.schemas import (
     AuditList,
@@ -26,6 +27,7 @@ from architecto.features.management.schemas import (
     RealmRolesOut,
     ResourceOut,
     RoleCreateIn,
+    RoleMembersOut,
     RoleOut,
     RolesByRealm,
     RoleUpdateIn,
@@ -321,17 +323,26 @@ async def create_role(
     realm = _validated_realm(payload.realm)
     try:
         await service.create_role(
-            actor_sub=user.sub, realm=realm, name=payload.name, description=payload.description
+            actor_sub=user.sub,
+            realm=realm,
+            name=payload.name,
+            description=payload.description,
+            permissions=payload.permissions,
         )
     except RoleExistsError as exc:
         raise HTTPException(status_code=409, detail="Rôle déjà existant") from exc
+    except RoleInvalidPermissionError as exc:
+        raise HTTPException(status_code=422, detail=f"Permission inconnue : {exc}") from exc
     except (DirectoryUnavailableError, UserDirectoryError) as exc:
         raise _directory_error(exc) from exc
     return RoleOut(
         realm=realm,
         name=payload.name,
         description=payload.description or "Rôle personnalisé (Keycloak).",
-        permissions=[],
+        permissions=[
+            PermissionOut(key=p.key, label=p.label)
+            for p in permissions_from_keys(payload.permissions or [])
+        ],
         source=SOURCE_KEYCLOAK,
         editable=True,
     )
@@ -351,9 +362,12 @@ async def update_role(
             actor_sub=user.sub,
             realm=realm,
             name=name,
+            new_name=payload.new_name,
             description=payload.description,
             permissions=payload.permissions,
         )
+    except RoleExistsError as exc:
+        raise HTTPException(status_code=409, detail="Un rôle porte déjà ce nom") from exc
     except RoleProtectedError as exc:
         raise HTTPException(status_code=409, detail="Rôle intégré non modifiable") from exc
     except RoleNotFoundError as exc:
@@ -381,6 +395,34 @@ async def delete_role(
         raise HTTPException(status_code=404, detail="Rôle inconnu") from exc
     except (DirectoryUnavailableError, UserDirectoryError) as exc:
         raise _directory_error(exc) from exc
+
+
+@router.get("/roles/{name}/members", response_model=RoleMembersOut)
+async def role_members(
+    name: str,
+    realm: str = Query(default=CORP_REALM),
+    _user: CurrentUser = Depends(require_permission("roles:view")),  # noqa: B008
+    service: ManagementService = Depends(get_management_service),  # noqa: B008
+) -> RoleMembersOut:
+    """Utilisateurs portant un rôle (compteur + détail, pour le garde-fou de suppression).
+
+    Si l'annuaire du realm n'est pas administrable (pas de service-account), renvoie
+    `available=false` avec un compteur à 0 au lieu d'une erreur.
+    """
+    realm = _validated_realm(realm)
+    try:
+        members = await service.role_members(realm=realm, name=name)
+    except (DirectoryUnavailableError, UserDirectoryError):
+        return RoleMembersOut(realm=realm, name=name, available=False, count=0, users=[])
+    return RoleMembersOut(
+        realm=realm,
+        name=name,
+        available=True,
+        count=len(members),
+        users=[
+            UserOut(id=u.id, username=u.username, email=u.email, enabled=u.enabled) for u in members
+        ],
+    )
 
 
 @router.get("/audit", response_model=AuditList)

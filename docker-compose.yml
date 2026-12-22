@@ -94,6 +94,9 @@ services:
       # Le secret doit correspondre à celui du realm corp importé.
       AUTH_KEYCLOAK_BASE_URL: http://keycloak:8080
       AUTH_ADMIN_SA_CLIENT_SECRET: change-me-dev-secret
+      # Service-account admin du realm manager → rend l'onglet « manager »
+      # administrable (création/édition/suppression de rôles + permissions).
+      AUTH_MANAGER_ADMIN_SA_CLIENT_SECRET: change-me-dev-secret
     # Initialise le schéma (extension vector + tables) avant de démarrer l'API
     command: >-
       sh -c "python scripts/init_db.py &&

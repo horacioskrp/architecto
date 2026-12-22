@@ -61,6 +61,35 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "architecto-manager-admin-sa",
+      "name": "Architecto Manager Admin Service Account (backend)",
+      "description": "Service-account confidentiel detenu par le backend pour administrer le realm manager (roles + permissions) via l'Admin API.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "secret": "change-me-dev-secret"
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-architecto-manager-admin-sa",
+      "enabled": true,
+      "serviceAccountClientId": "architecto-manager-admin-sa",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "query-groups",
+          "view-realm",
+          "manage-realm"
+        ]
+      }
     }
   ],
   "loginTheme": "architecto"
