@@ -270,6 +270,41 @@ def test_endpoint_platform_usage_periode_invalide_422() -> None:
     assert res.status_code == 422
 
 
+# --- Endpoint self-service corp (/me/usage) ---------------------------------
+
+
+def _corp_client(repo: FakeUsageRepository) -> TestClient:
+    """Client montant l'endpoint corp `/me/usage` (auth off -> utilisateur dev)."""
+    from architecto.features.identity.router import router as identity_router
+
+    app = FastAPI()
+    app.include_router(identity_router)
+    app.dependency_overrides[get_token_verifier] = _NoopVerifier
+    app.dependency_overrides[get_usage_service] = lambda: UsageService(repo)
+    return TestClient(app)
+
+
+def test_endpoint_my_usage_impute_au_porteur() -> None:
+    # Auth désactivée en test -> require_corp_user renvoie l'utilisateur dev (sub="dev-user").
+    repo = FakeUsageRepository()
+    repo.seed(
+        _record(user_sub="dev-user", prompt_tokens=8, completion_tokens=2, total_tokens=10),
+        _record(user_sub="autre", total_tokens=999),  # ne doit PAS être compté
+    )
+    res = _corp_client(repo).get("/me/usage")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["user_id"] == "dev-user"
+    assert body["total_tokens"] == 10
+    assert body["calls"] == 1
+
+
+def test_endpoint_my_usage_vide() -> None:
+    res = _corp_client(FakeUsageRepository()).get("/me/usage")
+    assert res.status_code == 200
+    assert res.json()["total_tokens"] == 0
+
+
 # --- Câblage agent -> recorder ----------------------------------------------
 
 

@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends
 from architecto.features.identity.dependencies import effective_permissions, require_corp_user
 from architecto.features.identity.ports import CurrentUser
 from architecto.features.identity.schemas import Me
+from architecto.features.usage.schemas import UsageBucketOut, UserUsageOut
+from architecto.features.usage.service import UsageService, get_usage_service
 
 router = APIRouter(tags=["identity"])
 
@@ -23,4 +25,26 @@ async def me(user: CurrentUser = Depends(require_corp_user)) -> Me:  # noqa: B00
         realm=user.realm,
         roles=sorted(user.roles),
         permissions=sorted(effective_permissions(user)),
+    )
+
+
+@router.get("/me/usage", response_model=UserUsageOut)
+async def my_usage(
+    user: CurrentUser = Depends(require_corp_user),  # noqa: B008
+    service: UsageService = Depends(get_usage_service),  # noqa: B008
+) -> UserUsageOut:
+    """Consommation de tokens LLM de l'utilisateur corp **courant** (self-service).
+
+    Même agrégation que la vue d'administration par utilisateur, mais imputée au
+    `sub` du porteur du token — chacun ne voit que sa propre consommation.
+    """
+    summary = service.user_usage(user.sub)
+    return UserUsageOut(
+        user_id=summary.user_id,
+        prompt_tokens=summary.prompt_tokens,
+        completion_tokens=summary.completion_tokens,
+        total_tokens=summary.total_tokens,
+        calls=summary.calls,
+        by_day=[UsageBucketOut(**b.__dict__) for b in summary.by_day],
+        by_model=[UsageBucketOut(**b.__dict__) for b in summary.by_model],
     )
