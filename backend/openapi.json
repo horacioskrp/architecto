@@ -770,6 +770,66 @@
         "title": "PermissionOut",
         "type": "object"
       },
+      "PlatformUsageOut": {
+        "description": "Synthèse de consommation de la plateforme sur une période.\n\n`period` : période résolue (`day`/`week`/`month`). `granularity` : maille de\nla série temporelle `by_time` (`hour` le jour, `day` sinon).",
+        "properties": {
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/UsageBucketOut"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "by_time": {
+            "items": {
+              "$ref": "#/components/schemas/UsageBucketOut"
+            },
+            "title": "By Time",
+            "type": "array"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "default": 0,
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "granularity": {
+            "title": "Granularity",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "prompt_tokens": {
+            "default": 0,
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "top_users": {
+            "items": {
+              "$ref": "#/components/schemas/UserUsageTotalOut"
+            },
+            "title": "Top Users",
+            "type": "array"
+          },
+          "total_tokens": {
+            "default": 0,
+            "title": "Total Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "granularity"
+        ],
+        "title": "PlatformUsageOut",
+        "type": "object"
+      },
       "ProjectOut": {
         "properties": {
           "decision_count": {
@@ -1417,6 +1477,40 @@
           "user_id"
         ],
         "title": "UserUsageOut",
+        "type": "object"
+      },
+      "UserUsageTotalOut": {
+        "description": "Total d'usage d'un utilisateur dans le classement « top consommateurs ».",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "title": "Total Tokens",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "prompt_tokens",
+          "completion_tokens",
+          "total_tokens",
+          "calls"
+        ],
+        "title": "UserUsageTotalOut",
         "type": "object"
       },
       "UsersList": {
@@ -2572,6 +2666,51 @@
         "summary": "Role Members",
         "tags": [
           "management"
+        ]
+      }
+    },
+    "/api/v1/management/usage": {
+      "get": {
+        "description": "Consommation de tokens de toute la plateforme sur une période.\n\n`period` : `day` (24 h, par heure), `week` (7 j, par jour) ou `month` (30 j,\npar jour). Renvoie les totaux, la série temporelle, le découpage par modèle et\nle classement des plus gros consommateurs (`top_users`).",
+        "operationId": "platform_usage_api_v1_management_usage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "week",
+              "pattern": "^(day|week|month)$",
+              "title": "Period",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Usage",
+        "tags": [
+          "usage"
         ]
       }
     },

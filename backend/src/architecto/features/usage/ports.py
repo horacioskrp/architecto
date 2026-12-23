@@ -55,4 +55,11 @@ class UsageRepository(UsageRecorder, Protocol):
         """Lignes d'usage d'un utilisateur (les plus récentes d'abord)."""
         ...
 
+    def list_since(self, since: datetime | None) -> list[UsageRecord]:
+        """Lignes d'usage de toute la plateforme depuis `since` (inclus).
+
+        `since=None` renvoie tout l'historique. Les plus récentes d'abord.
+        """
+        ...
+
     def clear(self) -> None: ...
