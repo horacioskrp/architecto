@@ -6,6 +6,7 @@ export class UiStore {
   sidebarOpen = true;
   knowledgeOpen = false;
   decisionsOpen = false;
+  usageOpen = false;
 
   constructor() {
     const saved = localStorage.getItem(KEY);
@@ -37,5 +38,13 @@ export class UiStore {
 
   closeDecisions(): void {
     this.decisionsOpen = false;
+  }
+
+  openUsage(): void {
+    this.usageOpen = true;
+  }
+
+  closeUsage(): void {
+    this.usageOpen = false;
   }
 }

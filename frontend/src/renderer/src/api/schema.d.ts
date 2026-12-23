@@ -412,7 +412,10 @@ export interface paths {
         get?: never;
         /**
          * Update Role
-         * @description Édite un rôle **personnalisé** (corp ou manager) : description et/ou permissions.
+         * @description Édite un rôle (corp ou manager).
+         *
+         *     Rôle personnalisé : nom, description et permissions. Rôle builtin : permissions
+         *     uniquement (nom/description = catalogue), avec garde-fou anti-verrouillage.
          */
         put: operations["update_role_api_v1_management_roles__name__put"];
         post?: never;
@@ -421,6 +424,53 @@ export interface paths {
          * @description Supprime un rôle **personnalisé** (corp ou manager) ; jamais un rôle builtin.
          */
         delete: operations["delete_role_api_v1_management_roles__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/roles/{name}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Role Members
+         * @description Utilisateurs portant un rôle (compteur + détail, pour le garde-fou de suppression).
+         *
+         *     Si l'annuaire du realm n'est pas administrable (pas de service-account), renvoie
+         *     `available=false` avec un compteur à 0 au lieu d'une erreur.
+         */
+        get: operations["role_members_api_v1_management_roles__name__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform Usage
+         * @description Consommation de tokens de toute la plateforme sur une période.
+         *
+         *     `period` : `day` (24 h, par heure), `week` (7 j, par jour) ou `month` (30 j,
+         *     par jour). Renvoie les totaux, la série temporelle, le découpage par modèle et
+         *     le classement des plus gros consommateurs (`top_users`).
+         */
+        get: operations["platform_usage_api_v1_management_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -490,6 +540,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/users/{user_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * User Usage
+         * @description Consommation de tokens LLM d'un utilisateur corp (total + par jour + par modèle).
+         *
+         *     `user_id` est l'identifiant de l'annuaire (= `sub` Keycloak), tel qu'imputé à
+         *     chaque appel LLM. Renvoie des totaux à zéro si l'utilisateur n'a rien consommé.
+         */
+        get: operations["user_usage_api_v1_management_users__user_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -502,6 +575,29 @@ export interface paths {
          * @description Identité corp courante : rôles + permissions effectives.
          */
         get: operations["me_api_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Usage
+         * @description Consommation de tokens LLM de l'utilisateur corp **courant** (self-service).
+         *
+         *     Même agrégation que la vue d'administration par utilisateur, mais imputée au
+         *     `sub` du porteur du token — chacun ne voit que sa propre consommation.
+         */
+        get: operations["my_usage_api_v1_me_usage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -849,6 +945,45 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * PlatformUsageOut
+         * @description Synthèse de consommation de la plateforme sur une période.
+         *
+         *     `period` : période résolue (`day`/`week`/`month`). `granularity` : maille de
+         *     la série temporelle `by_time` (`hour` le jour, `day` sinon).
+         */
+        PlatformUsageOut: {
+            /** By Model */
+            by_model?: components["schemas"]["UsageBucketOut"][];
+            /** By Time */
+            by_time?: components["schemas"]["UsageBucketOut"][];
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Completion Tokens
+             * @default 0
+             */
+            completion_tokens: number;
+            /** Granularity */
+            granularity: string;
+            /** Period */
+            period: string;
+            /**
+             * Prompt Tokens
+             * @default 0
+             */
+            prompt_tokens: number;
+            /** Top Users */
+            top_users?: components["schemas"]["UserUsageTotalOut"][];
+            /**
+             * Total Tokens
+             * @default 0
+             */
+            total_tokens: number;
+        };
         /** ProjectOut */
         ProjectOut: {
             /** Decision Count */
@@ -894,11 +1029,29 @@ export interface components {
             description?: string | null;
             /** Name */
             name: string;
+            /** Permissions */
+            permissions?: string[] | null;
             /**
              * Realm
              * @default architecto-corp
              */
             realm: string;
+        };
+        /**
+         * RoleMembersOut
+         * @description Utilisateurs portant un rôle (compteur + garde-fou de suppression).
+         */
+        RoleMembersOut: {
+            /** Available */
+            available: boolean;
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
+            /** Realm */
+            realm: string;
+            /** Users */
+            users: components["schemas"]["UserOut"][];
         };
         /** RoleOut */
         RoleOut: {
@@ -910,6 +1063,11 @@ export interface components {
             name: string;
             /** Permissions */
             permissions: components["schemas"]["PermissionOut"][];
+            /**
+             * Permissions Editable
+             * @default false
+             */
+            permissions_editable: boolean;
             /** Realm */
             realm: string;
             /** Source */
@@ -917,11 +1075,13 @@ export interface components {
         };
         /**
          * RoleUpdateIn
-         * @description Édition d'un rôle personnalisé : description et/ou permissions (partiel).
+         * @description Édition d'un rôle personnalisé : nom, description et/ou permissions (partiel).
          */
         RoleUpdateIn: {
             /** Description */
             description?: string | null;
+            /** New Name */
+            new_name?: string | null;
             /** Permissions */
             permissions?: string[] | null;
             /**
@@ -996,6 +1156,22 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
         };
+        /**
+         * UsageBucketOut
+         * @description Agrégat d'usage pour une clé (date ISO `YYYY-MM-DD`, ou nom de modèle).
+         */
+        UsageBucketOut: {
+            /** Calls */
+            calls: number;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Key */
+            key: string;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Total Tokens */
+            total_tokens: number;
+        };
         /** UserEnabledIn */
         UserEnabledIn: {
             /** Enabled */
@@ -1010,12 +1186,19 @@ export interface components {
         };
         /** UserOut */
         UserOut: {
+            /** Created At */
+            created_at?: string | null;
             /** Email */
             email: string | null;
             /** Enabled */
             enabled: boolean;
             /** Id */
             id: string;
+            /**
+             * Roles
+             * @default []
+             */
+            roles: string[];
             /** Username */
             username: string;
         };
@@ -1023,6 +1206,54 @@ export interface components {
         UserRoleIn: {
             /** Role */
             role: string;
+        };
+        /**
+         * UserUsageOut
+         * @description Synthèse de consommation de tokens d'un utilisateur corp.
+         */
+        UserUsageOut: {
+            /** By Day */
+            by_day?: components["schemas"]["UsageBucketOut"][];
+            /** By Model */
+            by_model?: components["schemas"]["UsageBucketOut"][];
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Completion Tokens
+             * @default 0
+             */
+            completion_tokens: number;
+            /**
+             * Prompt Tokens
+             * @default 0
+             */
+            prompt_tokens: number;
+            /**
+             * Total Tokens
+             * @default 0
+             */
+            total_tokens: number;
+            /** User Id */
+            user_id: string;
+        };
+        /**
+         * UserUsageTotalOut
+         * @description Total d'usage d'un utilisateur dans le classement « top consommateurs ».
+         */
+        UserUsageTotalOut: {
+            /** Calls */
+            calls: number;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Total Tokens */
+            total_tokens: number;
+            /** User Id */
+            user_id: string;
         };
         /** UsersList */
         UsersList: {
@@ -1821,6 +2052,70 @@ export interface operations {
             };
         };
     };
+    role_members_api_v1_management_roles__name__members_get: {
+        parameters: {
+            query?: {
+                realm?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleMembersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    platform_usage_api_v1_management_usage_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_users_api_v1_management_users_get: {
         parameters: {
             query?: {
@@ -1951,6 +2246,37 @@ export interface operations {
             };
         };
     };
+    user_usage_api_v1_management_users__user_id__usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserUsageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_api_v1_me_get: {
         parameters: {
             query?: never;
@@ -1967,6 +2293,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    my_usage_api_v1_me_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserUsageOut"];
                 };
             };
         };

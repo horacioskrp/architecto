@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import {
+  BarChart3,
   FileText,
   Library,
   LogOut,
@@ -100,6 +101,17 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
           >
             <FileText className="size-4" />
             Décisions
+          </button>
+        )}
+        {permissions.can("app:use") && (
+          <button
+            type="button"
+            onClick={() => ui.openUsage()}
+            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            title="Voir ma consommation de tokens"
+          >
+            <BarChart3 className="size-4" />
+            Ma consommation
           </button>
         )}
         {auth.enabled && auth.authenticated && (
