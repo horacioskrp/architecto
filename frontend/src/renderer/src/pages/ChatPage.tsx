@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
 
+import { AttachmentChip } from "@/components/chat/AttachmentChip";
 import { Composer } from "@/components/chat/Composer";
 import { MessageActions } from "@/components/chat/MessageActions";
 import { ErrorBoundary, InlineErrorFallback } from "@/components/ErrorBoundary";
 import { Markdown } from "@/components/markdown/Markdown";
+import type { Attachment } from "@/lib/attachments";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 
@@ -74,7 +76,7 @@ export const ChatPage = observer(function ChatPage() {
                     <InlineErrorFallback error={error} reset={reset} />
                   )}
                 >
-                  <Message role={m.role} content={m.content} />
+                  <Message role={m.role} content={m.content} attachments={m.attachments} />
                 </ErrorBoundary>
                 {m.role === "assistant" && m.content && (
                   <MessageActions
@@ -104,13 +106,30 @@ export const ChatPage = observer(function ChatPage() {
   );
 });
 
-function Message({ role, content }: { role: string; content: string }) {
+function Message({
+  role,
+  content,
+  attachments,
+}: {
+  role: string;
+  content: string;
+  attachments?: Attachment[];
+}) {
   if (role === "user") {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-muted px-4 py-2.5 text-sm text-foreground">
-          {content}
-        </div>
+      <div className="flex flex-col items-end gap-1.5">
+        {content && (
+          <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-muted px-4 py-2.5 text-sm text-foreground">
+            {content}
+          </div>
+        )}
+        {attachments && attachments.length > 0 && (
+          <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
+            {attachments.map((a) => (
+              <AttachmentChip key={a.name} attachment={a} />
+            ))}
+          </div>
+        )}
       </div>
     );
   }

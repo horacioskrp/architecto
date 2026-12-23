@@ -210,3 +210,80 @@ describe("ChatStore — send (flux mocké)", () => {
     expect(s.messages.at(-1)?.content).toBe("v2");
   });
 });
+
+describe("ChatStore — pièces jointes", () => {
+  it("addFiles ajoute une pièce jointe lisible ; canSend devient vrai", async () => {
+    const s = new ChatStore();
+    expect(s.canSend).toBe(false);
+    await s.addFiles([new File(["SELECT 1;"], "q.sql")]);
+    expect(s.pendingAttachments).toHaveLength(1);
+    expect(s.pendingAttachments[0].name).toBe("q.sql");
+    expect(s.canSend).toBe(true); // envoi possible même sans texte
+  });
+
+  it("addFiles signale les fichiers écartés (binaire)", async () => {
+    const s = new ChatStore();
+    await s.addFiles([new File(["a\u0000b"], "bin.dat")]);
+    expect(s.pendingAttachments).toHaveLength(0);
+    expect(s.attachmentNotice).toContain("bin.dat");
+  });
+
+  it("removeAttachment retire par nom", async () => {
+    const s = new ChatStore();
+    await s.addFiles([new File(["x"], "a.txt"), new File(["y"], "b.txt")]);
+    s.removeAttachment("a.txt");
+    expect(s.pendingAttachments.map((a) => a.name)).toEqual(["b.txt"]);
+  });
+
+  it("send : replie les pièces jointes dans le payload backend, garde la bulle propre", async () => {
+    let sent = "";
+    mockStream.mockImplementation(async (msg, _i, _p, h) => {
+      sent = msg;
+      h?.onDelta("ok");
+    });
+
+    const s = new ChatStore();
+    s.setInput("revois");
+    await s.addFiles([new File(["SELECT 1;"], "q.sql")]);
+    await s.send();
+
+    // payload backend = texte + section repliée
+    expect(sent).toContain("revois");
+    expect(sent).toContain("===== Pièces jointes =====");
+    expect(sent).toContain("```sql\nSELECT 1;\n```");
+
+    // message affiché = texte propre + pièces jointes mémorisées
+    const userMsg = s.messages[0];
+    expect(userMsg.content).toBe("revois");
+    expect(userMsg.attachments?.map((a) => a.name)).toEqual(["q.sql"]);
+
+    // l'attente est vidée après l'envoi
+    expect(s.pendingAttachments).toHaveLength(0);
+  });
+
+  it("send sans texte mais avec pièce jointe : titre depuis le nom de fichier", async () => {
+    mockStream.mockImplementation(async (_m, _i, _p, h) => h?.onDelta("ok"));
+    const s = new ChatStore();
+    await s.addFiles([new File(["# Notes"], "notes.md")]);
+    await s.send();
+    expect(s.messages[0]).toMatchObject({ role: "user", content: "" });
+    expect(s.active.title).toBe("notes.md");
+  });
+
+  it("regenerate conserve les pièces jointes dans le payload", async () => {
+    let sent = "";
+    mockStream.mockImplementation(async (msg, _i, _p, h) => {
+      sent = msg;
+      h?.onDelta("v1");
+    });
+    const s = new ChatStore();
+    s.setInput("q");
+    await s.addFiles([new File(["data"], "d.txt")]);
+    await s.send();
+
+    sent = "";
+    await s.regenerate();
+    expect(sent).toContain("===== Pièces jointes =====");
+    expect(sent).toContain("--- d.txt ---");
+  });
+});
