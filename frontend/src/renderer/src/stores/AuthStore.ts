@@ -5,11 +5,21 @@ export interface AuthStatus {
   authenticated: boolean;
 }
 
+export interface ProfileClaims {
+  username: string | null;
+  name: string | null;
+  email: string | null;
+}
+
+export type AccountAction = "UPDATE_PASSWORD" | "CONFIGURE_TOTP";
+
 export interface AuthBridge {
   status(): Promise<AuthStatus>;
   login(): Promise<AuthStatus>;
   logout(): Promise<AuthStatus>;
   getToken(): Promise<string | null>;
+  getProfile(): Promise<ProfileClaims | null>;
+  startAccountAction(action: AccountAction): Promise<AuthStatus>;
 }
 
 /** Pont IPC exposé par le preload (absent hors Electron : tests, navigateur). */
@@ -28,9 +38,33 @@ export class AuthStore {
   ready = false; // statut initial chargé
   busy = false; // login/logout en cours
   error: string | null = null;
+  profile: ProfileClaims | null = null;
 
   constructor() {
     makeAutoObservable(this);
+  }
+
+  /** Charge les infos de profil (nom/email) depuis le main process. Best-effort. */
+  async loadProfile(): Promise<void> {
+    const bridge = authBridge();
+    if (!bridge?.getProfile) return;
+    try {
+      const profile = await bridge.getProfile();
+      runInAction(() => {
+        this.profile = profile;
+      });
+    } catch {
+      /* pas de profil disponible */
+    }
+  }
+
+  /** Lance une action de compte Keycloak (mot de passe, 2FA) via le main process. */
+  async startAccountAction(action: AccountAction): Promise<void> {
+    const bridge = authBridge();
+    if (!bridge?.startAccountAction) return;
+    const status = await bridge.startAccountAction(action);
+    runInAction(() => this.apply(status));
+    void this.loadProfile();
   }
 
   /** L'UI doit-elle être masquée derrière l'écran de connexion ? */
@@ -58,6 +92,7 @@ export class AuthStore {
         this.apply(status);
         this.ready = true;
       });
+      if (status.authenticated) void this.loadProfile();
     } catch {
       runInAction(() => {
         this.ready = true; // on n'empêche pas l'usage si le statut échoue
@@ -75,6 +110,7 @@ export class AuthStore {
     try {
       const status = await bridge.login();
       runInAction(() => this.apply(status));
+      if (status.authenticated) void this.loadProfile();
     } catch {
       runInAction(() => {
         this.error = "La connexion a échoué. Réessayez.";
@@ -90,7 +126,10 @@ export class AuthStore {
     const bridge = authBridge();
     if (!bridge) return;
     const status = await bridge.logout();
-    runInAction(() => this.apply(status));
+    runInAction(() => {
+      this.apply(status);
+      this.profile = null;
+    });
   }
 
   /**
@@ -100,6 +139,9 @@ export class AuthStore {
    */
   markExpired(): void {
     if (!this.enabled) return;
-    if (this.authenticated) this.authenticated = false;
+    if (this.authenticated) {
+      this.authenticated = false;
+      this.profile = null;
+    }
   }
 }

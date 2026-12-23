@@ -7,6 +7,7 @@ export class UiStore {
   knowledgeOpen = false;
   decisionsOpen = false;
   usageOpen = false;
+  profileOpen = false;
 
   constructor() {
     const saved = localStorage.getItem(KEY);
@@ -46,5 +47,13 @@ export class UiStore {
 
   closeUsage(): void {
     this.usageOpen = false;
+  }
+
+  openProfile(): void {
+    this.profileOpen = true;
+  }
+
+  closeProfile(): void {
+    this.profileOpen = false;
   }
 }

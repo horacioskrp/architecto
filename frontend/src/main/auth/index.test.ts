@@ -114,4 +114,29 @@ describe("AuthService — persistance de session", () => {
 
     expect(svc.status().authenticated).toBe(false);
   });
+
+  it("getProfile : décode les claims du token actif, null sinon", async () => {
+    const payload = Buffer.from(
+      JSON.stringify({ preferred_username: "jdoe", name: "Jane Doe", email: "jane@x.io" }),
+    ).toString("base64url");
+    const store = new FakeStore();
+    store.data = { accessToken: `h.${payload}.s`, refreshToken: "R", expiresAt: future() };
+    vi.stubGlobal("fetch", vi.fn());
+
+    const svc = new AuthService(ENV, store);
+    await svc.restore();
+    expect(svc.getProfile()).toEqual({ username: "jdoe", name: "Jane Doe", email: "jane@x.io" });
+
+    await svc.logout();
+    expect(svc.getProfile()).toBeNull(); // plus de token actif
+  });
+
+  it("startAccountAction : sans session active, ne lance rien", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const svc = new AuthService(ENV, new FakeStore());
+    const status = await svc.startAccountAction("UPDATE_PASSWORD");
+    expect(status.authenticated).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled(); // pas d'échange de code
+  });
 });

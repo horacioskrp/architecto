@@ -5,6 +5,7 @@ import {
   authConfigFromEnv,
   authorizationCodeBody,
   buildAuthUrl,
+  claimsFromToken,
   endpoints,
   isValid,
   logoutBody,
@@ -12,6 +13,11 @@ import {
   refreshTokenBody,
   tokenSetFromResponse,
 } from "./oidc";
+
+/** Fabrique un JWT factice (payload base64url), signature ignorée. */
+function fakeJwt(claims: Record<string, unknown>): string {
+  return `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
+}
 
 describe("authConfigFromEnv", () => {
   it("auth désactivée par défaut, valeurs par défaut sensées", () => {
@@ -131,5 +137,50 @@ describe("corps de requête", () => {
     const body = new URLSearchParams(logoutBody({ refreshToken: "r", clientId: "desktop" }));
     expect(body.get("client_id")).toBe("desktop");
     expect(body.get("refresh_token")).toBe("r");
+  });
+});
+
+describe("buildAuthUrl — kc_action (AIA)", () => {
+  const base = {
+    authorization: "https://kc/auth",
+    clientId: "desktop",
+    redirectUri: "http://127.0.0.1:1/callback",
+    challenge: "c",
+    state: "s",
+    scope: "openid",
+  };
+
+  it("sans kcAction : pas de paramètre kc_action", () => {
+    const url = new URL(buildAuthUrl(base));
+    expect(url.searchParams.has("kc_action")).toBe(false);
+  });
+
+  it("avec kcAction : ajoute kc_action", () => {
+    const url = new URL(buildAuthUrl({ ...base, kcAction: "UPDATE_PASSWORD" }));
+    expect(url.searchParams.get("kc_action")).toBe("UPDATE_PASSWORD");
+  });
+});
+
+describe("claimsFromToken", () => {
+  it("extrait identifiant, nom et email", () => {
+    const token = fakeJwt({ preferred_username: "jdoe", name: "Jane Doe", email: "jane@x.io" });
+    expect(claimsFromToken(token)).toEqual({
+      username: "jdoe",
+      name: "Jane Doe",
+      email: "jane@x.io",
+    });
+  });
+
+  it("reconstruit le nom depuis given/family si `name` absent", () => {
+    const token = fakeJwt({ given_name: "Jane", family_name: "Doe" });
+    expect(claimsFromToken(token).name).toBe("Jane Doe");
+  });
+
+  it("token illisible : champs à null", () => {
+    expect(claimsFromToken("pas-un-jwt")).toEqual({
+      username: null,
+      name: null,
+      email: null,
+    });
   });
 });

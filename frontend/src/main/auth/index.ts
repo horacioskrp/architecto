@@ -10,11 +10,13 @@ import { type IpcMain, shell } from "electron";
 import { challengeFor, createVerifier, randomState } from "./pkce";
 import {
   type AuthConfig,
+  type ProfileClaims,
   type TokenResponse,
   type TokenSet,
   authConfigFromEnv,
   authorizationCodeBody,
   buildAuthUrl,
+  claimsFromToken,
   endpoints,
   isValid,
   logoutBody,
@@ -28,6 +30,9 @@ export interface AuthStatus {
   enabled: boolean;
   authenticated: boolean;
 }
+
+/** Actions de compte initiées par l'app (Keycloak AIA). */
+export type AccountAction = "UPDATE_PASSWORD" | "CONFIGURE_TOTP";
 
 // Fenêtre maximale d'attente du retour navigateur (sécurité : on ne laisse pas
 // un serveur loopback ouvert indéfiniment).
@@ -124,12 +129,38 @@ export class AuthService {
   /** Lance le flux PKCE : loopback + navigateur + échange de code. */
   async login(): Promise<AuthStatus> {
     if (!this.config.enabled) return this.status();
+    return this.runAuthFlow();
+  }
+
+  /** Infos de profil (nom, email, identifiant) du porteur, ou `null`. */
+  getProfile(): ProfileClaims | null {
+    if (!isValid(this.tokens, Date.now())) return null;
+    return claimsFromToken(this.tokens!.accessToken);
+  }
+
+  /**
+   * Lance une action de compte Keycloak (AIA : mot de passe, TOTP) via le même
+   * flux loopback, avec `kc_action`. Exige une session active ; rafraîchit les
+   * jetons au retour (le token reflète l'action effectuée).
+   */
+  async startAccountAction(action: AccountAction): Promise<AuthStatus> {
+    if (!this.config.enabled || !isValid(this.tokens, Date.now())) return this.status();
+    return this.runAuthFlow(action);
+  }
+
+  /** Flux Authorization Code + PKCE, éventuellement porteur d'une AIA. */
+  private async runAuthFlow(kcAction?: AccountAction): Promise<AuthStatus> {
     const verifier = createVerifier();
     const challenge = challengeFor(verifier);
     const state = randomState();
     const eps = endpoints(this.config);
 
-    const { code, redirectUri, close } = await this.awaitCallback(eps.authorization, challenge, state);
+    const { code, redirectUri, close } = await this.awaitCallback(
+      eps.authorization,
+      challenge,
+      state,
+      kcAction,
+    );
     try {
       const resp = await this.exchange(
         eps.token,
@@ -185,6 +216,7 @@ export class AuthService {
     authorization: string,
     challenge: string,
     state: string,
+    kcAction?: AccountAction,
   ): Promise<{ code: string; redirectUri: string; close: () => void }> {
     return new Promise((resolve, reject) => {
       let redirectUri = "";
@@ -227,6 +259,7 @@ export class AuthService {
           challenge,
           state,
           scope: this.config.scope,
+          kcAction,
         });
         void shell.openExternal(url);
       });
@@ -256,4 +289,11 @@ export function registerAuthIpc(
     await ready;
     return service.getToken();
   });
+  ipcMain.handle("auth:getProfile", async () => {
+    await ready;
+    return service.getProfile();
+  });
+  ipcMain.handle("auth:startAccountAction", (_e, action: AccountAction) =>
+    service.startAccountAction(action),
+  );
 }
