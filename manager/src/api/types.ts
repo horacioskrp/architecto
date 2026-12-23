@@ -109,6 +109,30 @@ export interface UserUsage {
   by_model: UsageBucket[];
 }
 
+// Consommation plateforme (GET /management/usage?period=day|week|month).
+
+export type UsagePeriod = "day" | "week" | "month";
+
+export interface UserUsageTotal {
+  user_id: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  calls: number;
+}
+
+export interface PlatformUsage {
+  period: UsagePeriod;
+  granularity: "hour" | "day";
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  calls: number;
+  by_time: UsageBucket[];
+  by_model: UsageBucket[];
+  top_users: UserUsageTotal[];
+}
+
 // Realms connus (doit matcher le backend).
 export const MANAGER_REALM = "architecto-manager";
 export const CORP_REALM = "architecto-corp";

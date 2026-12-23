@@ -1,15 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   MdOutlineAdminPanelSettings,
+  MdOutlineBolt,
   MdOutlineBusiness,
   MdOutlineMenuBook,
   MdOutlinePeople,
 } from "react-icons/md";
 
-import { listAudit, listKnowledgeSources, listOrgs, listRoles, listUsers } from "@/api/client";
+import {
+  ApiError,
+  getPlatformUsage,
+  listAudit,
+  listKnowledgeSources,
+  listOrgs,
+  listRoles,
+  listUsers,
+} from "@/api/client";
 import { GLOBAL_SCOPE } from "@/api/types";
-import type { AuditEvent, KnowledgeSource, Org, RolesCatalog, User } from "@/api/types";
-import { PageHeader } from "@/components/ui";
+import type {
+  AuditEvent,
+  KnowledgeSource,
+  Org,
+  PlatformUsage,
+  RolesCatalog,
+  UsagePeriod,
+  User,
+} from "@/api/types";
+import { ErrorText, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 type Segment = { label: string; value: number; color: string };
@@ -99,6 +116,187 @@ function fmtDate(iso: string): string {
 const BRAND = "hsl(var(--brand))";
 const SLATE = "hsl(var(--muted-foreground))";
 
+const USAGE_PERIODS: { value: UsagePeriod; label: string }[] = [
+  { value: "day", label: "Jour" },
+  { value: "week", label: "Semaine" },
+  { value: "month", label: "Mois" },
+];
+
+function fmtInt(n: number): string {
+  return n.toLocaleString("fr-FR");
+}
+
+/** Clé de bucket temporel → libellé court selon la granularité. */
+function fmtBucket(key: string, granularity: "hour" | "day"): string {
+  if (granularity === "hour") return `${key.slice(11, 13)} h`;
+  const d = new Date(`${key}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? key : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+}
+
+/** Mini-barre horizontale (proportion d'une valeur par rapport au max). */
+function Bar({ value, max, label, right }: { value: number; max: number; label: string; right: string }) {
+  const pct = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <span className="w-24 shrink-0 truncate text-muted-foreground" title={label}>
+        {label}
+      </span>
+      <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+        <span className="block h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+      </span>
+      <span className="w-16 shrink-0 text-right font-medium tabular-nums">{right}</span>
+    </div>
+  );
+}
+
+/** Section Consommation de tokens : KPI + série temporelle + top consommateurs + modèles. */
+function UsageStats({ users }: { users: User[] }) {
+  const [period, setPeriod] = useState<UsagePeriod>("week");
+  const [data, setData] = useState<PlatformUsage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    getPlatformUsage(period)
+      .then((d) => active && setData(d))
+      .catch((e) => active && setError(e instanceof ApiError ? e.message : "Chargement impossible."))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [period]);
+
+  const nameOf = useMemo(() => {
+    const map = new Map(users.map((u) => [u.id, u.username]));
+    return (sub: string) => map.get(sub) ?? sub;
+  }, [users]);
+
+  const empty = !!data && data.calls === 0;
+  const maxTime = Math.max(1, ...(data?.by_time.map((b) => b.total_tokens) ?? [0]));
+  const maxUser = Math.max(1, ...(data?.top_users.map((b) => b.total_tokens) ?? [0]));
+
+  return (
+    <section className="rounded-lg border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <MdOutlineBolt className="size-4 text-brand" />
+          Consommation de tokens
+        </h2>
+        <div className="inline-flex rounded-md border bg-background p-0.5">
+          {USAGE_PERIODS.map((p) => (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => setPeriod(p.value)}
+              className={cn(
+                "rounded px-3 py-1 text-xs font-medium transition-colors",
+                period === p.value
+                  ? "bg-brand text-brand-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="p-5">
+        {loading && !data ? (
+          <div className="py-10 text-center text-sm text-muted-foreground">Chargement…</div>
+        ) : error ? (
+          <ErrorText message={error} />
+        ) : empty ? (
+          <div className="py-10 text-center text-sm text-muted-foreground">
+            Aucune consommation sur cette période.
+          </div>
+        ) : data ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="rounded-lg border bg-background p-4">
+                <div className="text-xs font-medium text-muted-foreground">Tokens au total</div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtInt(data.total_tokens)}</div>
+              </div>
+              <div className="rounded-lg border bg-background p-4">
+                <div className="text-xs font-medium text-muted-foreground">Appels au modèle</div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtInt(data.calls)}</div>
+              </div>
+              <div className="rounded-lg border bg-background p-4">
+                <div className="text-xs font-medium text-muted-foreground">Entrée (prompt)</div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtInt(data.prompt_tokens)}</div>
+              </div>
+              <div className="rounded-lg border bg-background p-4">
+                <div className="text-xs font-medium text-muted-foreground">Sortie (réponse)</div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums">{fmtInt(data.completion_tokens)}</div>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              <div>
+                <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {data.granularity === "hour" ? "Par heure" : "Par jour"}
+                </h3>
+                <div className="space-y-2">
+                  {data.by_time.map((b) => (
+                    <Bar
+                      key={b.key}
+                      label={fmtBucket(b.key, data.granularity)}
+                      value={b.total_tokens}
+                      max={maxTime}
+                      right={fmtInt(b.total_tokens)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Top consommateurs
+                </h3>
+                <div className="space-y-2">
+                  {data.top_users.map((u) => (
+                    <Bar
+                      key={u.user_id}
+                      label={nameOf(u.user_id)}
+                      value={u.total_tokens}
+                      max={maxUser}
+                      right={fmtInt(u.total_tokens)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {data.by_model.length > 0 && (
+              <div>
+                <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Par modèle
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {data.by_model.map((b) => (
+                    <span
+                      key={b.key}
+                      className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-xs"
+                    >
+                      <span className="font-mono text-foreground">{b.key}</span>
+                      <span className="font-semibold tabular-nums text-muted-foreground">
+                        {fmtInt(b.total_tokens)} · {fmtInt(b.calls)} appel{b.calls > 1 ? "s" : ""}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -167,6 +365,8 @@ export function DashboardPage() {
             <StatTile label="Rôles corp" value={m.corpRoles} icon={MdOutlineAdminPanelSettings} />
             <StatTile label="Sources" value={m.sources} icon={MdOutlineMenuBook} />
           </div>
+
+          <UsageStats users={users} />
 
           <section className="rounded-lg border bg-card">
             <div className="flex items-center justify-between border-b px-5 py-3.5">
