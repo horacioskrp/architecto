@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { MdLock, MdSecurity, MdShield } from "react-icons/md";
 
 import { usePermissions } from "@/auth/permissions";
-import { takeActionStatus } from "@/auth/service";
 import { useAuth } from "@/auth/useAuth";
 import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, Card, PageHeader, Separator } from "@/components/ui";
@@ -37,21 +36,6 @@ export function ProfilePage() {
 
   const canManageCredentials = enabled && authenticated;
   const permGroups = useMemo(() => groupPermissions(permissions), [permissions]);
-
-  // Toast au retour d'une Application Initiated Action Keycloak.
-  useEffect(() => {
-    const result = takeActionStatus();
-    if (!result) return;
-    const label =
-      result.action === "UPDATE_PASSWORD"
-        ? "Mot de passe"
-        : result.action === "CONFIGURE_TOTP"
-          ? "Double authentification"
-          : "Action";
-    if (result.status === "success") notify(`${label} mis à jour.`, "success");
-    else if (result.status === "cancelled") notify(`${label} : action annulée.`, "error");
-    else notify(`${label} : l'action a échoué.`, "error");
-  }, [notify]);
 
   async function run(action: "UPDATE_PASSWORD" | "CONFIGURE_TOTP") {
     setBusy(true);

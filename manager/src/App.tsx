@@ -1,7 +1,10 @@
+import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { PermissionsProvider } from "@/auth/permissions";
+import { takeActionStatus } from "@/auth/service";
 import { useAuth } from "@/auth/useAuth";
+import { useToast } from "@/components/radix/Toast";
 import { Layout } from "@/components/Layout";
 import { LoginScreen } from "@/components/LoginScreen";
 import { AuditPage } from "@/pages/AuditPage";
@@ -16,6 +19,25 @@ import { UsersPage } from "@/pages/UsersPage";
 
 export function App() {
   const { booting, enabled, authenticated } = useAuth();
+  const { notify } = useToast();
+
+  // Retour d'une Application Initiated Action Keycloak : Keycloak renvoie sur la
+  // racine, donc le toast est géré ici (au niveau app) pour s'afficher quelle que
+  // soit la page d'atterrissage.
+  useEffect(() => {
+    if (booting) return;
+    const result = takeActionStatus();
+    if (!result) return;
+    const label =
+      result.action === "UPDATE_PASSWORD"
+        ? "Mot de passe"
+        : result.action === "CONFIGURE_TOTP"
+          ? "Double authentification"
+          : "Action";
+    if (result.status === "success") notify(`${label} mis à jour.`, "success");
+    else if (result.status === "cancelled") notify(`${label} : action annulée.`, "error");
+    else notify(`${label} : l'action a échoué.`, "error");
+  }, [booting, notify]);
 
   if (booting) {
     return (
