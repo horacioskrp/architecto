@@ -1,7 +1,8 @@
 import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
-import { ArrowUp, FolderGit2, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 
+import { ProjectPicker } from "@/components/chat/ProjectPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
@@ -61,19 +62,7 @@ export const Composer = observer(function Composer() {
         />
 
         <div className="flex items-center justify-between gap-2">
-          <label
-            className="group flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors focus-within:text-foreground hover:text-foreground"
-            title="Projet associé — cadre la mémoire des décisions"
-          >
-            <FolderGit2 className="size-3.5 shrink-0" />
-            <input
-              value={chat.project}
-              onChange={(e) => chat.setProject(e.target.value)}
-              placeholder="projet"
-              aria-label="Projet"
-              className="w-24 min-w-0 bg-transparent placeholder:text-muted-foreground/60 focus:w-40 focus:outline-none"
-            />
-          </label>
+          <ProjectPicker />
 
           {chat.loading ? (
             <button
