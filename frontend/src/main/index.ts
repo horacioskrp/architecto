@@ -3,8 +3,10 @@ import { join, resolve } from "node:path";
 
 import { electronApp, is, optimizer } from "@electron-toolkit/utils";
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from "electron";
+import { autoUpdater } from "electron-updater";
 
 import { AuthService, registerAuthIpc } from "./auth";
+import { installAutoUpdate, type UpdaterLike } from "./desktop/autoupdate";
 import { appendCrashLog, type CrashKind, formatCrashLine } from "./desktop/crashlog";
 import {
   type DeepLinkAction,
@@ -126,6 +128,14 @@ function dispatchDeepLink(action: DeepLinkAction): void {
   }
 }
 
+/** Vérification manuelle des mises à jour (no-op en dev : app non packagée). */
+function checkForUpdates(): void {
+  if (is.dev) return;
+  void autoUpdater.checkForUpdates().catch(() => {
+    /* réseau indisponible / pas de release : silencieux (déjà journalisé) */
+  });
+}
+
 /** Menu natif localisé : « Nouvelle conversation » relayée au renderer, À propos. */
 function installMenu(): void {
   const template = buildMenuTemplate({
@@ -143,8 +153,39 @@ function installMenu(): void {
         buttons: ["OK"],
       });
     },
+    onCheckUpdates: is.dev ? undefined : checkForUpdates,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** Mise à jour auto (GitHub Releases, non signée) : vérifie au démarrage en prod. */
+function setupAutoUpdate(): void {
+  const logDir = join(app.getPath("userData"), "logs");
+  installAutoUpdate({
+    updater: autoUpdater as unknown as UpdaterLike,
+    platform: process.platform,
+    isDev: is.dev,
+    showRestartPrompt: async (version) => {
+      const { response } = await dialog.showMessageBox({
+        type: "info",
+        title: "Mise à jour prête",
+        message: version
+          ? `La version ${version} a été téléchargée.`
+          : "Une mise à jour a été téléchargée.",
+        detail: "Redémarrer maintenant pour l'installer ?",
+        buttons: ["Redémarrer", "Plus tard"],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      return response === 0;
+    },
+    openReleases: () =>
+      void shell.openExternal(
+        "https://github.com/horacioskrp/architecto/releases/latest",
+      ),
+    log: (line) =>
+      void appendCrashLog(logDir, `${new Date().toISOString()} [update] ${line}\n`),
+  });
 }
 
 /** Enregistre la journalisation locale des incidents (aucun envoi externe). */
@@ -215,6 +256,7 @@ if (!gotLock) {
     });
 
     createWindow();
+    setupAutoUpdate();
 
     // Lien deep au tout premier lancement (Windows/Linux : présent dans argv).
     const initial = deepLinkFromArgv(process.argv);

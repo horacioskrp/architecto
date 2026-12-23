@@ -6,6 +6,13 @@ directories:
 files:
   - out/**
   - package.json
+# Publication des mises à jour : GitHub Releases. electron-updater lit les
+# `latest*.yml` publiés sur la release (owner/repo ci-dessous) via
+# `app-update.yml` embarqué au build. Non signé pour l'instant.
+publish:
+  provider: github
+  owner: horacioskrp
+  repo: architecto
 win:
   target:
     - nsis
