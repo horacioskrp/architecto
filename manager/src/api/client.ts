@@ -15,9 +15,11 @@ import type {
   Me,
   MemoryProject,
   Org,
+  PlatformUsage,
   Role,
   RoleMembers,
   RolesCatalog,
+  UsagePeriod,
   User,
   UserUsage,
 } from "./types";
@@ -133,6 +135,11 @@ export function assignRole(userId: string, role: string): Promise<void> {
 // Consommation de tokens LLM d'un utilisateur (total + par jour + par modèle).
 export function getUserUsage(userId: string): Promise<UserUsage> {
   return request<UserUsage>(`/users/${encodeURIComponent(userId)}/usage`);
+}
+
+// Consommation de tokens de la plateforme sur une période (+ top consommateurs).
+export function getPlatformUsage(period: UsagePeriod): Promise<PlatformUsage> {
+  return request<PlatformUsage>(`/usage?period=${period}`);
 }
 
 // --- Rôles & permissions ----------------------------------------------------
