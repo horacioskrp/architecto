@@ -2957,6 +2957,28 @@
         ]
       }
     },
+    "/api/v1/me/usage": {
+      "get": {
+        "description": "Consommation de tokens LLM de l'utilisateur corp **courant** (self-service).\n\nMême agrégation que la vue d'administration par utilisateur, mais imputée au\n`sub` du porteur du token — chacun ne voit que sa propre consommation.",
+        "operationId": "my_usage_api_v1_me_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Usage",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/api/v1/memory/decisions": {
       "get": {
         "description": "Décisions d'architecture (ADR) d'un projet, les plus récentes d'abord.",

@@ -48,6 +48,7 @@ export type IngestResult = Schemas["IngestResult"];
 export type DecisionProject = Schemas["ProjectOut"];
 export type Decision = Schemas["DecisionOut"];
 export type Me = Schemas["Me"];
+export type UserUsage = Schemas["UserUsageOut"];
 
 /** Identité corp courante : rôles + permissions effectives (gating de l'UI). */
 export async function fetchMe(): Promise<Me> {
@@ -58,6 +59,17 @@ export async function fetchMe(): Promise<Me> {
     throw new Error(`Erreur API : ${res.status}`);
   }
   return res.json() as Promise<Me>;
+}
+
+/** Consommation de tokens de l'utilisateur courant (self-service). */
+export async function fetchMyUsage(): Promise<UserUsage> {
+  const res = await apiFetch(`${BASE}/me/usage`, {
+    headers: { ...(await authHeaders()) },
+  });
+  if (!res.ok) {
+    throw new Error(`Erreur API : ${res.status}`);
+  }
+  return res.json() as Promise<UserUsage>;
 }
 
 export async function sendChat(
