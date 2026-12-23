@@ -83,4 +83,27 @@ describe("AuthStore", () => {
     expect(store.authenticated).toBe(false);
     expect(store.blocked).toBe(true);
   });
+
+  it("markExpired (auth active) : repasse bloqué (retour login)", async () => {
+    setBridge({
+      status: () => Promise.resolve({ enabled: true, authenticated: true }),
+      login: vi.fn(),
+      logout: vi.fn(),
+      getToken: vi.fn(),
+    });
+    const store = new AuthStore();
+    await store.init();
+    expect(store.blocked).toBe(false);
+    store.markExpired();
+    expect(store.authenticated).toBe(false);
+    expect(store.blocked).toBe(true);
+  });
+
+  it("markExpired (auth désactivée) : sans effet, jamais bloqué", async () => {
+    setBridge(undefined);
+    const store = new AuthStore();
+    await store.init(); // enabled=false
+    store.markExpired();
+    expect(store.blocked).toBe(false);
+  });
 });
