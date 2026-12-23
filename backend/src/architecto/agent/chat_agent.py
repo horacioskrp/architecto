@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 
 from architecto.agent.graph import run_agent, stream_agent
+from architecto.agent.usage import UsageCollector
 from architecto.features.chat.ports import ChatAgent
+from architecto.features.usage.ports import UsageEvent, UsageRecorder
+
+logger = logging.getLogger(__name__)
 
 
 class GraphChatAgent(ChatAgent):
@@ -12,7 +17,15 @@ class GraphChatAgent(ChatAgent):
     Vit dans la couche `agent` (autorisée à importer `features`), et est câblée
     à la feature `chat` par la racine de composition (`main.py`). Ainsi la
     feature ne remonte jamais vers la couche `agent`.
+
+    Enregistre l'usage de tokens de chaque appel LLM du tour via un
+    `UsageRecorder` injecté au composition root (None → pas d'enregistrement, ex.
+    tests/CLI). L'enregistrement est best-effort : un échec n'interrompt jamais
+    la conversation.
     """
+
+    def __init__(self, recorder: UsageRecorder | None = None) -> None:
+        self._recorder = recorder
 
     async def run(
         self,
@@ -21,15 +34,53 @@ class GraphChatAgent(ChatAgent):
         project: str,
         org_id: str,
         knowledge_scopes: list[str],
+        user_sub: str,
     ) -> str:
-        return await run_agent(message, thread_id, project, org_id, knowledge_scopes)
+        collector = UsageCollector()
+        try:
+            return await run_agent(
+                message, thread_id, project, org_id, knowledge_scopes, callbacks=[collector]
+            )
+        finally:
+            self._record(collector, user_sub, org_id, thread_id)
 
-    def stream(
+    async def stream(
         self,
         message: str,
         thread_id: str,
         project: str,
         org_id: str,
         knowledge_scopes: list[str],
+        user_sub: str,
     ) -> AsyncIterator[dict]:
-        return stream_agent(message, thread_id, project, org_id, knowledge_scopes)
+        collector = UsageCollector()
+        try:
+            async for event in stream_agent(
+                message, thread_id, project, org_id, knowledge_scopes, callbacks=[collector]
+            ):
+                yield event
+        finally:
+            self._record(collector, user_sub, org_id, thread_id)
+
+    def _record(
+        self, collector: UsageCollector, user_sub: str, org_id: str, thread_id: str
+    ) -> None:
+        """Persiste l'usage capté (une ligne par appel LLM). Jamais bloquant."""
+        if self._recorder is None:
+            return
+        for call in collector.calls:
+            try:
+                self._recorder.record(
+                    UsageEvent(
+                        user_sub=user_sub,
+                        org_id=org_id,
+                        thread_id=thread_id,
+                        prompt_tokens=call.prompt_tokens,
+                        completion_tokens=call.completion_tokens,
+                        total_tokens=call.total_tokens,
+                        model=call.model,
+                    )
+                )
+            except Exception:
+                # L'enregistrement de l'usage ne doit jamais casser le chat.
+                logger.warning("Echec d'enregistrement de l'usage de tokens", exc_info=True)

@@ -19,6 +19,7 @@ import type {
   RoleMembers,
   RolesCatalog,
   User,
+  UserUsage,
 } from "./types";
 
 const API_V1 = `${config.apiBaseUrl}/api/v1`;
@@ -127,6 +128,11 @@ export function setUserEnabled(userId: string, enabled: boolean): Promise<void> 
 
 export function assignRole(userId: string, role: string): Promise<void> {
   return request<void>(`/users/${encodeURIComponent(userId)}/roles`, jsonBody({ role }));
+}
+
+// Consommation de tokens LLM d'un utilisateur (total + par jour + par modèle).
+export function getUserUsage(userId: string): Promise<UserUsage> {
+  return request<UserUsage>(`/users/${encodeURIComponent(userId)}/usage`);
 }
 
 // --- Rôles & permissions ----------------------------------------------------

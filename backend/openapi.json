@@ -1233,6 +1233,40 @@
         "title": "SourcesList",
         "type": "object"
       },
+      "UsageBucketOut": {
+        "description": "Agrégat d'usage pour une clé (date ISO `YYYY-MM-DD`, ou nom de modèle).",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "prompt_tokens": {
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "title": "Total Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "prompt_tokens",
+          "completion_tokens",
+          "total_tokens",
+          "calls"
+        ],
+        "title": "UsageBucketOut",
+        "type": "object"
+      },
       "UserEnabledIn": {
         "properties": {
           "enabled": {
@@ -1335,6 +1369,54 @@
           "role"
         ],
         "title": "UserRoleIn",
+        "type": "object"
+      },
+      "UserUsageOut": {
+        "description": "Synthèse de consommation de tokens d'un utilisateur corp.",
+        "properties": {
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/UsageBucketOut"
+            },
+            "title": "By Day",
+            "type": "array"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/UsageBucketOut"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "default": 0,
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "default": 0,
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "default": 0,
+            "title": "Total Tokens",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserUsageOut",
         "type": "object"
       },
       "UsersList": {
@@ -2668,6 +2750,49 @@
         "summary": "Assign User Role",
         "tags": [
           "management"
+        ]
+      }
+    },
+    "/api/v1/management/users/{user_id}/usage": {
+      "get": {
+        "description": "Consommation de tokens LLM d'un utilisateur corp (total + par jour + par modèle).\n\n`user_id` est l'identifiant de l'annuaire (= `sub` Keycloak), tel qu'imputé à\nchaque appel LLM. Renvoie des totaux à zéro si l'utilisateur n'a rien consommé.",
+        "operationId": "user_usage_api_v1_management_users__user_id__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "User Usage",
+        "tags": [
+          "usage"
         ]
       }
     },

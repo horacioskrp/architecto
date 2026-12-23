@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MdOutlineVisibility, MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
+import { MdInsights, MdOutlineVisibility, MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
 
-import { ApiError, assignRole, inviteUser, listRoles, listUsers, setUserEnabled } from "@/api/client";
-import type { Role, User } from "@/api/types";
+import {
+  ApiError,
+  assignRole,
+  getUserUsage,
+  inviteUser,
+  listRoles,
+  listUsers,
+  setUserEnabled,
+} from "@/api/client";
+import type { Role, UsageBucket, User, UserUsage } from "@/api/types";
 import { usePermissions } from "@/auth/permissions";
 import { Column, DataTable } from "@/components/DataTable";
 import { ConfirmDialog } from "@/components/radix/AlertDialog";
@@ -25,12 +33,25 @@ function formatDate(iso: string | null): string {
   return d.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** Entier formaté avec séparateurs de milliers (fr-FR), ex. 12 345. */
+function formatInt(n: number): string {
+  return n.toLocaleString("fr-FR");
+}
+
+/** Jour ISO "YYYY-MM-DD" → libellé court (fr-FR), ex. « 23 déc. ». */
+function formatDay(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+}
+
 export function UsersPage() {
   const { notify } = useToast();
   const { can } = usePermissions();
   const canInvite = can("users:invite");
   const canUpdate = can("users:update");
   const canAssign = can("users:assign_role");
+  const canView = can("users:view");
   const [users, setUsers] = useState<User[]>([]);
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState("");
@@ -49,6 +70,11 @@ export function UsersPage() {
   // Filtres.
   const [roleFilter, setRoleFilter] = useState<string>(ALL);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  // Consommation de tokens (drawer).
+  const [usageTarget, setUsageTarget] = useState<User | null>(null);
+  const [usage, setUsage] = useState<UserUsage | null>(null);
+  const [usageBusy, setUsageBusy] = useState(false);
+  const [usageError, setUsageError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -138,6 +164,20 @@ export function UsersPage() {
       notify(err instanceof ApiError ? err.message : "Attribution impossible.", "error");
     } finally {
       setAssignBusy(false);
+    }
+  }
+
+  async function openUsage(user: User): Promise<void> {
+    setUsageTarget(user);
+    setUsage(null);
+    setUsageError(null);
+    setUsageBusy(true);
+    try {
+      setUsage(await getUserUsage(user.id));
+    } catch (err) {
+      setUsageError(err instanceof ApiError ? err.message : "Chargement impossible.");
+    } finally {
+      setUsageBusy(false);
     }
   }
 
@@ -270,6 +310,14 @@ export function UsersPage() {
               icon={<MdOutlineVisibility />}
               onClick={() => setDetailTarget(u)}
             />
+            {canView && (
+              <IconButton
+                label="Consommation de tokens"
+                variant="secondary"
+                icon={<MdInsights />}
+                onClick={() => void openUsage(u)}
+              />
+            )}
             {canAssign && (
               <IconButton
                 label="Assigner un rôle"
@@ -404,6 +452,24 @@ export function UsersPage() {
         )}
       </Drawer>
 
+      <Drawer
+        open={usageTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setUsageTarget(null);
+        }}
+        title={usageTarget ? `Consommation — ${usageTarget.username}` : ""}
+        description="Tokens LLM consommés par cet utilisateur (agent Architecto)."
+        footer={
+          <Button variant="ghost" onClick={() => setUsageTarget(null)}>
+            Fermer
+          </Button>
+        }
+      >
+        {usageBusy && <div className="text-sm text-muted-foreground">Chargement…</div>}
+        <ErrorText message={usageError} />
+        {!usageBusy && !usageError && usage && <UsageReport usage={usage} />}
+      </Drawer>
+
       <ConfirmDialog
         open={toDisable !== null}
         onOpenChange={(o) => {
@@ -420,6 +486,88 @@ export function UsersPage() {
           setToDisable(null);
         }}
       />
+    </div>
+  );
+}
+
+/** Carte d'une métrique (valeur + libellé). */
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg border bg-card px-3 py-2.5">
+      <div className="text-lg font-semibold tabular-nums text-foreground">{formatInt(value)}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+    </div>
+  );
+}
+
+/** Détail de consommation : totaux, histogramme par jour, tableau par modèle. */
+function UsageReport({ usage }: { usage: UserUsage }) {
+  if (usage.calls === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Aucune consommation enregistrée pour cet utilisateur.
+      </p>
+    );
+  }
+
+  const maxDay = Math.max(1, ...usage.by_day.map((d) => d.total_tokens));
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label="Tokens au total" value={usage.total_tokens} />
+        <Stat label="Appels au modèle" value={usage.calls} />
+        <Stat label="Tokens d'entrée (prompt)" value={usage.prompt_tokens} />
+        <Stat label="Tokens de sortie (réponse)" value={usage.completion_tokens} />
+      </div>
+
+      <section className="space-y-2.5">
+        <h3 className="text-sm font-semibold text-foreground">Par jour</h3>
+        <div className="space-y-1.5">
+          {usage.by_day.map((d) => (
+            <div key={d.key} className="flex items-center gap-2">
+              <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground">
+                {formatDay(d.key)}
+              </span>
+              <div className="h-5 flex-1 overflow-hidden rounded bg-muted">
+                <div
+                  className="h-full rounded bg-brand"
+                  style={{ width: `${Math.max(2, (d.total_tokens / maxDay) * 100)}%` }}
+                />
+              </div>
+              <span className="w-16 shrink-0 text-right text-xs tabular-nums text-foreground">
+                {formatInt(d.total_tokens)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-2.5">
+        <h3 className="text-sm font-semibold text-foreground">Par modèle</h3>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="py-1.5 font-medium">Modèle</th>
+              <th className="py-1.5 text-right font-medium">Appels</th>
+              <th className="py-1.5 text-right font-medium">Tokens</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usage.by_model.map((m: UsageBucket) => (
+              <tr key={m.key} className="border-b last:border-0">
+                <td className="py-1.5 font-mono text-xs text-foreground">{m.key}</td>
+                <td className="py-1.5 text-right tabular-nums text-muted-foreground">
+                  {formatInt(m.calls)}
+                </td>
+                <td className="py-1.5 text-right tabular-nums text-foreground">
+                  {formatInt(m.total_tokens)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }

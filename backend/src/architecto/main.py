@@ -22,6 +22,7 @@ from architecto.features.management import (
     build_default_service,
     get_management_service,
 )
+from architecto.features.usage import SqlUsageRepository, UsageService, get_usage_service
 
 
 @asynccontextmanager
@@ -88,7 +89,11 @@ def create_app() -> FastAPI:
     # elle hérite du `__init__(self, *args, **kwargs)` de `Protocol`. Enregistrer
     # la classe ferait voir ce `*args/**kwargs` à FastAPI, qui le prendrait pour
     # des query params requis → 422 sur /chat et /chat/stream.
-    chat_agent = GraphChatAgent()
+    # Repository d'usage de tokens (SQL) partagé : l'agent y enregistre la
+    # consommation de chaque appel LLM, la console Manager l'y relit (agrégée).
+    usage_repository = SqlUsageRepository()
+
+    chat_agent = GraphChatAgent(recorder=usage_repository)
     app.dependency_overrides[get_chat_agent] = lambda: chat_agent
 
     # Vérificateur de token (Keycloak/JWKS) injecté de même. Sans effet tant que
@@ -97,6 +102,9 @@ def create_app() -> FastAPI:
 
     # Service de gestion (orgs/grants/audit) adossé aux stores SQL.
     app.dependency_overrides[get_management_service] = build_default_service
+
+    # Service d'usage (agrégation par utilisateur) adossé au même repository SQL.
+    app.dependency_overrides[get_usage_service] = lambda: UsageService(usage_repository)
 
     # Résolveur d'appartenance (teams d'un sujet via les grants) : compose les
     # scopes de lecture RAG multi-team côté chat, sans couplage chat → management.
