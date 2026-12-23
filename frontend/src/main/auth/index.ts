@@ -17,10 +17,12 @@ import {
   buildAuthUrl,
   endpoints,
   isValid,
+  logoutBody,
   parseCallback,
   refreshTokenBody,
   tokenSetFromResponse,
 } from "./oidc";
+import { SafeStorageTokenStore, type TokenStore } from "./storage";
 
 export interface AuthStatus {
   enabled: boolean;
@@ -38,14 +40,40 @@ const CALLBACK_HTML =
 
 export class AuthService {
   private readonly config: AuthConfig;
+  private readonly store: TokenStore;
   private tokens: TokenSet | null = null;
 
-  constructor(env: Record<string, string | undefined> = process.env) {
+  constructor(
+    env: Record<string, string | undefined> = process.env,
+    store: TokenStore = new SafeStorageTokenStore(),
+  ) {
     this.config = authConfigFromEnv(env);
+    this.store = store;
   }
 
   status(): AuthStatus {
     return { enabled: this.config.enabled, authenticated: isValid(this.tokens, Date.now()) };
+  }
+
+  /**
+   * Restaure la session persistée au démarrage : charge les jetons chiffrés et,
+   * si l'access token est périmé mais qu'un refresh token subsiste, tente un
+   * rafraîchissement pour reconstituer une session utilisable (sinon l'app
+   * afficherait l'écran de login malgré une session valide). Best-effort.
+   */
+  async restore(): Promise<void> {
+    if (!this.config.enabled) return;
+    const saved = this.store.load();
+    if (!saved) return;
+    this.tokens = saved;
+    if (!isValid(this.tokens, Date.now()) && this.tokens.refreshToken) {
+      try {
+        await this.refresh(this.tokens.refreshToken, AbortSignal.timeout(8000));
+      } catch {
+        this.tokens = null; // refresh périmé / Keycloak muet -> reconnexion
+        this.store.clear();
+      }
+    }
   }
 
   /** Access token valide (rafraîchi si nécessaire), ou `null` si non connecté. */
@@ -58,14 +86,39 @@ export class AuthService {
         return this.tokens.accessToken;
       } catch {
         this.tokens = null; // refresh périmé -> reconnexion nécessaire
+        this.store.clear();
       }
     }
     return null;
   }
 
-  logout(): AuthStatus {
+  /** Déconnexion : révoque la session Keycloak (back-channel) et purge le local. */
+  async logout(): Promise<AuthStatus> {
+    const refreshToken = this.tokens?.refreshToken;
     this.tokens = null;
+    this.store.clear();
+    if (this.config.enabled && refreshToken) {
+      try {
+        await this.revokeSession(refreshToken);
+      } catch {
+        /* best-effort : la session locale est déjà effacée */
+      }
+    }
     return this.status();
+  }
+
+  private persist(): void {
+    if (this.tokens) this.store.save(this.tokens);
+  }
+
+  private async revokeSession(refreshToken: string): Promise<void> {
+    const res = await fetch(endpoints(this.config).endSession, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: logoutBody({ refreshToken, clientId: this.config.clientId }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`Déconnexion Keycloak échouée : ${res.status}`);
   }
 
   /** Lance le flux PKCE : loopback + navigateur + échange de code. */
@@ -88,26 +141,34 @@ export class AuthService {
         }),
       );
       this.tokens = tokenSetFromResponse(resp, Date.now());
+      this.persist();
     } finally {
       close();
     }
     return this.status();
   }
 
-  private async refresh(refreshToken: string): Promise<void> {
+  private async refresh(refreshToken: string, signal?: AbortSignal): Promise<void> {
     const eps = endpoints(this.config);
     const resp = await this.exchange(
       eps.token,
       refreshTokenBody({ refreshToken, clientId: this.config.clientId }),
+      signal,
     );
     this.tokens = tokenSetFromResponse(resp, Date.now());
+    this.persist();
   }
 
-  private async exchange(tokenEndpoint: string, body: string): Promise<TokenResponse> {
+  private async exchange(
+    tokenEndpoint: string,
+    body: string,
+    signal?: AbortSignal,
+  ): Promise<TokenResponse> {
     const res = await fetch(tokenEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
+      signal,
     });
     if (!res.ok) {
       // Détail (corps d'erreur Keycloak) confiné ici ; non propagé au renderer.
@@ -173,10 +234,26 @@ export class AuthService {
   }
 }
 
-/** Câble les canaux IPC d'auth sur une instance de service. */
-export function registerAuthIpc(ipcMain: IpcMain, service: AuthService): void {
-  ipcMain.handle("auth:status", () => service.status());
+/**
+ * Câble les canaux IPC d'auth sur une instance de service.
+ *
+ * `ready` (promesse de `restore()`) garde `status`/`getToken` : le renderer
+ * attend ainsi la restauration de session avant de décider d'afficher le login
+ * ou de partir en requête — pas de clignotement login→app au démarrage.
+ */
+export function registerAuthIpc(
+  ipcMain: IpcMain,
+  service: AuthService,
+  ready: Promise<unknown> = Promise.resolve(),
+): void {
+  ipcMain.handle("auth:status", async () => {
+    await ready;
+    return service.status();
+  });
   ipcMain.handle("auth:login", () => service.login());
   ipcMain.handle("auth:logout", () => service.logout());
-  ipcMain.handle("auth:getToken", () => service.getToken());
+  ipcMain.handle("auth:getToken", async () => {
+    await ready;
+    return service.getToken();
+  });
 }

@@ -100,7 +100,10 @@ void app.whenReady().then(() => {
   }
 
   registerStorageIpc();
-  registerAuthIpc(ipcMain, new AuthService());
+  // La session persistée est restaurée en tâche de fond ; `status`/`getToken`
+  // attendent cette promesse pour refléter une éventuelle reconnexion silencieuse.
+  const authService = new AuthService();
+  registerAuthIpc(ipcMain, authService, authService.restore());
 
   app.on("browser-window-created", (_event, window) => {
     optimizer.watchWindowShortcuts(window);

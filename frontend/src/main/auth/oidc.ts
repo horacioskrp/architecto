@@ -135,3 +135,14 @@ export function refreshTokenBody(params: { refreshToken: string; clientId: strin
     client_id: params.clientId,
   }).toString();
 }
+
+/**
+ * Corps `x-www-form-urlencoded` d'une déconnexion Keycloak (back-channel).
+ * Révoque la session côté serveur à partir du refresh token, sans navigateur.
+ */
+export function logoutBody(params: { refreshToken: string; clientId: string }): string {
+  return new URLSearchParams({
+    client_id: params.clientId,
+    refresh_token: params.refreshToken,
+  }).toString();
+}

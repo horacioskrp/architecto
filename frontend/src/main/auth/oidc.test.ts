@@ -7,6 +7,7 @@ import {
   buildAuthUrl,
   endpoints,
   isValid,
+  logoutBody,
   parseCallback,
   refreshTokenBody,
   tokenSetFromResponse,
@@ -123,6 +124,12 @@ describe("corps de requête", () => {
   it("refresh_token", () => {
     const body = new URLSearchParams(refreshTokenBody({ refreshToken: "r", clientId: "desktop" }));
     expect(body.get("grant_type")).toBe("refresh_token");
+    expect(body.get("refresh_token")).toBe("r");
+  });
+
+  it("logout (back-channel)", () => {
+    const body = new URLSearchParams(logoutBody({ refreshToken: "r", clientId: "desktop" }));
+    expect(body.get("client_id")).toBe("desktop");
     expect(body.get("refresh_token")).toBe("r");
   });
 });
