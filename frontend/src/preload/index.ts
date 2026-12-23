@@ -18,8 +18,18 @@ interface ProfileClaims {
 
 type AccountAction = "UPDATE_PASSWORD" | "CONFIGURE_TOTP";
 
+// Actions poussées par le main process (menu natif, deep-link).
+type AppAction = { type: "new-conversation" };
+
 const api = {
   platform: process.platform,
+  // Actions du menu natif / deep-link relayées au renderer. Renvoie une fonction
+  // de désinscription.
+  onAppAction: (cb: (action: AppAction) => void): (() => void) => {
+    const listener = (_event: unknown, action: AppAction): void => cb(action);
+    ipcRenderer.on("app:action", listener);
+    return () => ipcRenderer.removeListener("app:action", listener);
+  },
   // Persistance durable des conversations, côté main process (voir main/index.ts).
   conversations: {
     load: (): Promise<unknown> => ipcRenderer.invoke("conversations:load"),
