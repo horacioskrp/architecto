@@ -56,8 +56,25 @@ describe("buildMenuTemplate", () => {
   it("À propos déclenche le callback (Aide sur Windows/Linux)", () => {
     const onAbout = vi.fn();
     const aide = buildMenuTemplate({ ...base, onAbout }).find((m) => m.label === "Aide")!;
-    const sub = aide.submenu as { click?: () => void }[];
-    sub[0].click?.();
+    const sub = aide.submenu as { label?: string; click?: () => void }[];
+    const about = sub.find((i) => i.label === "À propos de Architecto")!;
+    about.click?.();
     expect(onAbout).toHaveBeenCalledOnce();
+  });
+
+  it("« Rechercher les mises à jour » présent seulement si onCheckUpdates fourni", () => {
+    const sansMaj = buildMenuTemplate(base).find((m) => m.label === "Aide")!;
+    const labelsSans = (sansMaj.submenu as { label?: string }[]).map((i) => i.label);
+    expect(labelsSans).not.toContain("Rechercher les mises à jour…");
+
+    const onCheckUpdates = vi.fn();
+    const avecMaj = buildMenuTemplate({ ...base, onCheckUpdates }).find(
+      (m) => m.label === "Aide",
+    )!;
+    const sub = avecMaj.submenu as { label?: string; click?: () => void }[];
+    const item = sub.find((i) => i.label === "Rechercher les mises à jour…")!;
+    expect(item).toBeDefined();
+    item.click?.();
+    expect(onCheckUpdates).toHaveBeenCalledOnce();
   });
 });
