@@ -10,6 +10,14 @@ interface AuthStatus {
   authenticated: boolean;
 }
 
+interface ProfileClaims {
+  username: string | null;
+  name: string | null;
+  email: string | null;
+}
+
+type AccountAction = "UPDATE_PASSWORD" | "CONFIGURE_TOTP";
+
 const api = {
   platform: process.platform,
   // Persistance durable des conversations, côté main process (voir main/index.ts).
@@ -24,6 +32,9 @@ const api = {
     login: (): Promise<AuthStatus> => ipcRenderer.invoke("auth:login"),
     logout: (): Promise<AuthStatus> => ipcRenderer.invoke("auth:logout"),
     getToken: (): Promise<string | null> => ipcRenderer.invoke("auth:getToken"),
+    getProfile: (): Promise<ProfileClaims | null> => ipcRenderer.invoke("auth:getProfile"),
+    startAccountAction: (action: AccountAction): Promise<AuthStatus> =>
+      ipcRenderer.invoke("auth:startAccountAction", action),
   },
 };
 

@@ -7,6 +7,7 @@ import {
   MessageSquarePlus,
   PanelLeftClose,
   Trash2,
+  UserRound,
 } from "lucide-react";
 
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -112,6 +113,17 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
           >
             <BarChart3 className="size-4" />
             Ma consommation
+          </button>
+        )}
+        {permissions.can("app:use") && (
+          <button
+            type="button"
+            onClick={() => ui.openProfile()}
+            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            title="Mon profil et ma sécurité"
+          >
+            <UserRound className="size-4" />
+            Mon profil
           </button>
         )}
         {auth.enabled && auth.authenticated && (
