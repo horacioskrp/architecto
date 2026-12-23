@@ -6,6 +6,26 @@ import { authBridge } from "@/stores/AuthStore";
 const API_HOST = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const BASE = `${API_HOST}/api/v1`;
 
+// Handler invoqué quand une requête revient 401 (session expirée/révoquée).
+// Enregistré par le RootStore pour repasser l'app à l'écran de login.
+let unauthorizedHandler: (() => void) | null = null;
+
+/** Enregistre (ou retire avec `null`) le handler de session expirée. */
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  unauthorizedHandler = fn;
+}
+
+/**
+ * `fetch` enrichi : sur 401 (non authentifié / jeton expiré ou révoqué), notifie
+ * le handler pour déclencher le retour à l'écran de connexion. Un 403
+ * (authentifié mais sans permission) ne déconnecte pas.
+ */
+async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const res = await globalThis.fetch(input, init);
+  if (res.status === 401) unauthorizedHandler?.();
+  return res;
+}
+
 /**
  * En-tête d'autorisation si l'auth est active : le token est demandé au main
  * process (qui le rafraîchit au besoin). Hors Electron ou auth désactivée,
@@ -31,7 +51,7 @@ export type Me = Schemas["Me"];
 
 /** Identité corp courante : rôles + permissions effectives (gating de l'UI). */
 export async function fetchMe(): Promise<Me> {
-  const res = await fetch(`${BASE}/me`, {
+  const res = await apiFetch(`${BASE}/me`, {
     headers: { ...(await authHeaders()) },
   });
   if (!res.ok) {
@@ -45,7 +65,7 @@ export async function sendChat(
   threadId = "default",
   project = "",
 ): Promise<ChatResponse> {
-  const res = await fetch(`${BASE}/chat`, {
+  const res = await apiFetch(`${BASE}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ message, thread_id: threadId, project }),
@@ -74,7 +94,7 @@ export async function streamChat(
   handlers: StreamHandlers = { onDelta: () => {} },
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`${BASE}/chat/stream`, {
+  const res = await apiFetch(`${BASE}/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ message, thread_id: threadId, project }),
@@ -132,7 +152,7 @@ export async function streamChat(
 export async function ingestFiles(files: File[]): Promise<IngestResult> {
   const form = new FormData();
   for (const file of files) form.append("files", file, file.name);
-  const res = await fetch(`${BASE}/knowledge/ingest`, {
+  const res = await apiFetch(`${BASE}/knowledge/ingest`, {
     method: "POST",
     headers: { ...(await authHeaders()) },
     body: form,
@@ -145,7 +165,7 @@ export async function ingestFiles(files: File[]): Promise<IngestResult> {
 }
 
 export async function listSources(): Promise<KnowledgeSource[]> {
-  const res = await fetch(`${BASE}/knowledge/sources`, { headers: { ...(await authHeaders()) } });
+  const res = await apiFetch(`${BASE}/knowledge/sources`, { headers: { ...(await authHeaders()) } });
   if (!res.ok) throw new Error(`Erreur API : ${res.status}`);
   const data = (await res.json()) as Schemas["SourcesList"];
   return data.sources;
@@ -153,7 +173,7 @@ export async function listSources(): Promise<KnowledgeSource[]> {
 
 export async function deleteSource(source: string): Promise<void> {
   const url = `${BASE}/knowledge/sources?source=${encodeURIComponent(source)}`;
-  const res = await fetch(url, { method: "DELETE", headers: { ...(await authHeaders()) } });
+  const res = await apiFetch(url, { method: "DELETE", headers: { ...(await authHeaders()) } });
   if (!res.ok && res.status !== 204) {
     throw new Error(`Erreur suppression : ${res.status}`);
   }
@@ -162,7 +182,7 @@ export async function deleteSource(source: string): Promise<void> {
 // --- Mémoire : décisions d'architecture (ADR) -------------------------------
 
 export async function listDecisionProjects(): Promise<DecisionProject[]> {
-  const res = await fetch(`${BASE}/memory/projects`, { headers: { ...(await authHeaders()) } });
+  const res = await apiFetch(`${BASE}/memory/projects`, { headers: { ...(await authHeaders()) } });
   if (!res.ok) throw new Error(`Erreur API : ${res.status}`);
   const data = (await res.json()) as Schemas["ProjectsList"];
   return data.projects;
@@ -170,7 +190,7 @@ export async function listDecisionProjects(): Promise<DecisionProject[]> {
 
 export async function listDecisions(project: string): Promise<Decision[]> {
   const url = `${BASE}/memory/decisions?project=${encodeURIComponent(project)}`;
-  const res = await fetch(url, { headers: { ...(await authHeaders()) } });
+  const res = await apiFetch(url, { headers: { ...(await authHeaders()) } });
   if (!res.ok) throw new Error(`Erreur API : ${res.status}`);
   const data = (await res.json()) as Schemas["DecisionsList"];
   return data.decisions;

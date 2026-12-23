@@ -1,3 +1,4 @@
+import { setUnauthorizedHandler } from "@/api/client";
 import { AuthStore } from "@/stores/AuthStore";
 import { ChatStore } from "@/stores/ChatStore";
 import { DecisionsStore } from "@/stores/DecisionsStore";
@@ -23,5 +24,12 @@ export class RootStore {
     this.knowledge = new KnowledgeStore();
     this.decisions = new DecisionsStore();
     this.permissions = new PermissionsStore();
+
+    // Une requête 401 (session expirée/révoquée) renvoie l'app au login et
+    // réinitialise les permissions, rechargées à la reconnexion.
+    setUnauthorizedHandler(() => {
+      this.auth.markExpired();
+      this.permissions.reset();
+    });
   }
 }

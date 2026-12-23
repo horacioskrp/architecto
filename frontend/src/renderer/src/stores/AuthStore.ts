@@ -92,4 +92,14 @@ export class AuthStore {
     const status = await bridge.logout();
     runInAction(() => this.apply(status));
   }
+
+  /**
+   * Signale une session expirée/révoquée (401 côté API) : on repasse
+   * `authenticated` à faux pour que l'app affiche l'écran de connexion. Sans
+   * effet si l'auth est désactivée (dev) — on ne bloque jamais une session dev.
+   */
+  markExpired(): void {
+    if (!this.enabled) return;
+    if (this.authenticated) this.authenticated = false;
+  }
 }
