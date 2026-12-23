@@ -1,6 +1,7 @@
 import { makeAutoObservable, reaction, runInAction, toJS } from "mobx";
 
 import { streamChat } from "@/api/client";
+import { type Attachment, foldPayload, readAttachments } from "@/lib/attachments";
 import { loadConversations, saveConversations } from "@/lib/storage";
 import { toolLabel } from "@/lib/toolLabels";
 
@@ -15,6 +16,7 @@ export type MessageRole = "user" | "assistant" | "error";
 export interface Message {
   role: MessageRole;
   content: string;
+  attachments?: Attachment[];
 }
 
 export interface Conversation {
@@ -38,6 +40,8 @@ export class ChatStore {
   input = "";
   loading = false;
   activity = ""; // libellé de l'outil en cours (transparence pendant le flux)
+  pendingAttachments: Attachment[] = []; // pièces jointes en attente d'envoi
+  attachmentNotice = ""; // retour bref si des fichiers ont été écartés
   private controller: AbortController | null = null;
 
   constructor() {
@@ -86,11 +90,37 @@ export class ChatStore {
   }
 
   get canSend(): boolean {
-    return this.input.trim().length > 0 && !this.loading;
+    return (
+      (this.input.trim().length > 0 || this.pendingAttachments.length > 0) &&
+      !this.loading
+    );
   }
 
   setInput(value: string): void {
     this.input = value;
+  }
+
+  /** Lit des fichiers et les ajoute aux pièces jointes en attente. */
+  async addFiles(files: File[]): Promise<void> {
+    const { accepted, rejected } = await readAttachments(
+      files,
+      this.pendingAttachments,
+    );
+    runInAction(() => {
+      this.pendingAttachments.push(...accepted);
+      this.attachmentNotice =
+        rejected.length > 0
+          ? rejected.map((r) => `${r.name} — ${r.reason}`).join(" ; ")
+          : "";
+    });
+  }
+
+  removeAttachment(name: string): void {
+    this.pendingAttachments = this.pendingAttachments.filter((a) => a.name !== name);
+  }
+
+  clearAttachmentNotice(): void {
+    this.attachmentNotice = "";
   }
 
   setProject(slug: string): void {
@@ -102,11 +132,15 @@ export class ChatStore {
     this.conversations.unshift(conv);
     this.activeId = conv.id;
     this.input = "";
+    this.pendingAttachments = [];
+    this.attachmentNotice = "";
   }
 
   selectConversation(id: string): void {
     this.activeId = id;
     this.input = "";
+    this.pendingAttachments = [];
+    this.attachmentNotice = "";
   }
 
   deleteConversation(id: string): void {
@@ -126,15 +160,23 @@ export class ChatStore {
 
   async send(): Promise<void> {
     const text = this.input.trim();
-    if (!text || this.loading) return;
+    const attachments = this.pendingAttachments;
+    if ((!text && attachments.length === 0) || this.loading) return;
 
     const conv = this.active;
-    conv.messages.push({ role: "user", content: text });
+    conv.messages.push({
+      role: "user",
+      content: text,
+      ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
+    });
     if (conv.messages.length === 1) {
-      conv.title = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+      const label = text || attachments.map((a) => a.name).join(", ");
+      conv.title = label.length > 40 ? `${label.slice(0, 40)}…` : label;
     }
     this.input = "";
-    await this.runStream(conv, text);
+    this.pendingAttachments = [];
+    this.attachmentNotice = "";
+    await this.runStream(conv, foldPayload(text, attachments));
   }
 
   /** Envoie un texte donné (suggestions de l'état vide). */
@@ -151,10 +193,10 @@ export class ChatStore {
     if (!lastUser) return;
     // retire l'ancienne réponse (tout ce qui suit le dernier message utilisateur)
     conv.messages.splice(conv.messages.lastIndexOf(lastUser) + 1);
-    await this.runStream(conv, lastUser.content);
+    await this.runStream(conv, foldPayload(lastUser.content, lastUser.attachments ?? []));
   }
 
-  private async runStream(conv: Conversation, text: string): Promise<void> {
+  private async runStream(conv: Conversation, payload: string): Promise<void> {
     // Bulle assistant vide qu'on remplit au fil du flux (index stable).
     const idx = conv.messages.push({ role: "assistant", content: "" }) - 1;
     this.loading = true;
@@ -162,7 +204,7 @@ export class ChatStore {
 
     try {
       await streamChat(
-        text,
+        payload,
         conv.id,
         conv.project,
         {
