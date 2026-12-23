@@ -6,7 +6,7 @@ autres tests du projet.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -38,6 +38,10 @@ class FakeUsageRepository:
 
     def list_for_user(self, user_sub: str) -> list[UsageRecord]:
         return [r for r in self._records if r.user_sub == user_sub]
+
+    def list_since(self, since: datetime | None) -> list[UsageRecord]:
+        rows = [r for r in self._records if since is None or r.created_at >= since]
+        return sorted(rows, key=lambda r: r.created_at, reverse=True)
 
     def clear(self) -> None:
         self.events.clear()
@@ -156,6 +160,56 @@ def test_agregation_utilisateur_sans_usage() -> None:
     assert summary.by_model == []
 
 
+# --- Agrégation plateforme (période + top consommateurs) ---------------------
+
+
+def test_agregation_plateforme_fenetre_et_top_users() -> None:
+    now = datetime.now(UTC)
+    repo = FakeUsageRepository()
+    repo.seed(
+        _record(user_sub="alice", prompt_tokens=60, completion_tokens=40, total_tokens=100,
+                created_at=now - timedelta(hours=1)),
+        _record(user_sub="alice", prompt_tokens=30, completion_tokens=20, total_tokens=50,
+                created_at=now - timedelta(hours=2)),
+        _record(user_sub="bob", prompt_tokens=20, completion_tokens=10, total_tokens=30,
+                created_at=now - timedelta(hours=3)),
+        # Hors fenêtre 30 j : doit être exclu.
+        _record(user_sub="carol", prompt_tokens=5, completion_tokens=5, total_tokens=10,
+                model="deepseek-reasoner", created_at=now - timedelta(days=40)),
+    )
+    summary = UsageService(repo).platform_usage("month")
+
+    assert summary.period == "month"
+    assert summary.granularity == "day"
+    assert summary.total_tokens == 180
+    assert summary.calls == 3
+    # Classement trié par total décroissant ; carol exclue de la fenêtre.
+    assert [u.user_id for u in summary.top_users] == ["alice", "bob"]
+    assert summary.top_users[0].total_tokens == 150
+    by_model = {b.key: b for b in summary.by_model}
+    assert set(by_model) == {"deepseek-chat"}
+    assert by_model["deepseek-chat"].total_tokens == 180
+
+
+def test_agregation_plateforme_jour_par_heure() -> None:
+    now = datetime.now(UTC)
+    repo = FakeUsageRepository()
+    repo.seed(_record(user_sub="a", total_tokens=5, created_at=now - timedelta(minutes=10)))
+    summary = UsageService(repo).platform_usage("day")
+
+    assert summary.granularity == "hour"
+    assert len(summary.by_time) == 1
+    assert summary.by_time[0].key.endswith(":00")
+
+
+def test_agregation_plateforme_periode_inconnue_repli_semaine() -> None:
+    summary = UsageService(FakeUsageRepository()).platform_usage("n_importe_quoi")
+    assert summary.period == "week"
+    assert summary.total_tokens == 0
+    assert summary.top_users == []
+    assert summary.by_time == []
+
+
 # --- Endpoint ----------------------------------------------------------------
 
 
@@ -192,6 +246,28 @@ def test_endpoint_usage_vide() -> None:
     res = _client(FakeUsageRepository()).get("/management/users/ghost/usage")
     assert res.status_code == 200
     assert res.json()["total_tokens"] == 0
+
+
+def test_endpoint_platform_usage_total_et_top() -> None:
+    now = datetime.now(UTC)
+    repo = FakeUsageRepository()
+    repo.seed(
+        _record(user_sub="alice", total_tokens=100, created_at=now - timedelta(hours=1)),
+        _record(user_sub="bob", total_tokens=40, created_at=now - timedelta(hours=2)),
+    )
+    res = _client(repo).get("/management/usage?period=week")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["period"] == "week"
+    assert body["granularity"] == "day"
+    assert body["total_tokens"] == 140
+    assert body["top_users"][0]["user_id"] == "alice"
+    assert body["top_users"][0]["total_tokens"] == 100
+
+
+def test_endpoint_platform_usage_periode_invalide_422() -> None:
+    res = _client(FakeUsageRepository()).get("/management/usage?period=year")
+    assert res.status_code == 422
 
 
 # --- Câblage agent -> recorder ----------------------------------------------
