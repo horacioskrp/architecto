@@ -218,46 +218,6 @@ export function UsersPage() {
         }
       />
 
-      {/* Filtres : rôle + statut. */}
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Rôle" htmlFor="filter-role" className="w-56">
-          <Select
-            ariaLabel="Filtrer par rôle"
-            value={roleFilter}
-            onValueChange={setRoleFilter}
-            className="w-full"
-            options={[
-              { value: ALL, label: "Tous les rôles" },
-              ...availableRoles.map((r) => ({ value: r, label: r })),
-            ]}
-          />
-        </Field>
-        <Field label="Statut" htmlFor="filter-status" className="w-48">
-          <Select
-            ariaLabel="Filtrer par statut"
-            value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as StatusFilter)}
-            className="w-full"
-            options={[
-              { value: "all", label: "Tous les statuts" },
-              { value: "active", label: "Actifs" },
-              { value: "disabled", label: "Désactivés" },
-            ]}
-          />
-        </Field>
-        {(roleFilter !== ALL || statusFilter !== "all") && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setRoleFilter(ALL);
-              setStatusFilter("all");
-            }}
-          >
-            Réinitialiser
-          </Button>
-        )}
-      </div>
-
       <DataTable
         title="Utilisateurs"
         columns={columns}
@@ -266,6 +226,42 @@ export function UsersPage() {
         searchText={(u) => `${u.username} ${u.email ?? ""}`}
         error={loadError}
         emptyLabel="Aucun utilisateur."
+        toolbar={
+          <div className="flex items-center gap-2">
+            <Select
+              ariaLabel="Filtrer par rôle"
+              value={roleFilter}
+              onValueChange={setRoleFilter}
+              className="h-9 w-44"
+              options={[
+                { value: ALL, label: "Tous les rôles" },
+                ...availableRoles.map((r) => ({ value: r, label: r })),
+              ]}
+            />
+            <Select
+              ariaLabel="Filtrer par statut"
+              value={statusFilter}
+              onValueChange={(v) => setStatusFilter(v as StatusFilter)}
+              className="h-9 w-40"
+              options={[
+                { value: "all", label: "Tous les statuts" },
+                { value: "active", label: "Actifs" },
+                { value: "disabled", label: "Désactivés" },
+              ]}
+            />
+            {(roleFilter !== ALL || statusFilter !== "all") && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setRoleFilter(ALL);
+                  setStatusFilter("all");
+                }}
+              >
+                Réinitialiser
+              </Button>
+            )}
+          </div>
+        }
         actions={(u) => (
           <div className="flex items-center justify-end gap-1">
             <IconButton
