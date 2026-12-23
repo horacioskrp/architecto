@@ -1,6 +1,7 @@
 import { createContext, useCallback, useEffect, useState, type ReactNode } from "react";
 
 import {
+  type AccountAction,
   type AuthState,
   beginLogin,
   completeLogin,
@@ -14,6 +15,8 @@ export interface AuthContextValue extends AuthState {
   error: string | null;
   login: () => Promise<void>;
   logout: () => void;
+  /** Lance une action Keycloak (changement de mot de passe, configuration 2FA). */
+  startAccountAction: (action: AccountAction) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -56,8 +59,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState(currentState());
   }, []);
 
+  const startAccountAction = useCallback(async (action: AccountAction) => {
+    setError(null);
+    await beginLogin(action); // redirige vers Keycloak ; retour géré au chargement
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ ...state, booting, error, login, logout }}>
+    <AuthContext.Provider
+      value={{ ...state, booting, error, login, logout, startAccountAction }}
+    >
       {children}
     </AuthContext.Provider>
   );
