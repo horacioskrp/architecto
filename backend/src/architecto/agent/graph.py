@@ -61,9 +61,13 @@ def get_graph():
 
 
 def _configize(
-    thread_id: str, project: str, org_id: str, knowledge_scopes: list[str] | None = None
+    thread_id: str,
+    project: str,
+    org_id: str,
+    knowledge_scopes: list[str] | None = None,
+    callbacks: list | None = None,
 ) -> dict:
-    return {
+    config: dict = {
         "configurable": {
             "thread_id": thread_id,
             "project": project,
@@ -73,6 +77,11 @@ def _configize(
             "knowledge_scopes": knowledge_scopes,
         }
     }
+    # Handlers LangChain (ex. collecteur d'usage de tokens) propagés à tous les
+    # appels modèle du tour. Omis si absent pour ne pas forcer de liste vide.
+    if callbacks:
+        config["callbacks"] = callbacks
+    return config
 
 
 def _text(content: object) -> str:
@@ -96,6 +105,7 @@ async def run_agent(
     project: str = "",
     org_id: str = DEFAULT_ORG,
     knowledge_scopes: list[str] | None = None,
+    callbacks: list | None = None,
 ) -> str:
     """Exécute un tour de conversation et renvoie la réponse texte de l'agent.
 
@@ -103,11 +113,12 @@ async def run_agent(
     `org_id` cloisonne cette mémoire par organisation (injecté serveur).
     `knowledge_scopes` (optionnel) élargit la **lecture** RAG (org + global +
     teams de l'utilisateur) ; None → l'outil retombe sur [org, global].
+    `callbacks` (optionnel) : handlers LangChain (ex. collecteur d'usage).
     """
     app = get_graph()
     result = await app.ainvoke(
         {"messages": [HumanMessage(content=message)], "context": ""},
-        config=_configize(thread_id, project, org_id, knowledge_scopes),
+        config=_configize(thread_id, project, org_id, knowledge_scopes, callbacks),
     )
     return result["messages"][-1].content
 
@@ -118,6 +129,7 @@ async def stream_agent(
     project: str = "",
     org_id: str = DEFAULT_ORG,
     knowledge_scopes: list[str] | None = None,
+    callbacks: list | None = None,
 ) -> AsyncIterator[dict]:
     """Diffuse la réponse de l'agent en flux d'évènements structurés.
 
@@ -131,7 +143,7 @@ async def stream_agent(
     ou tour purement outillé — on émet le contenu final en une fois.
     """
     app = get_graph()
-    config = _configize(thread_id, project, org_id, knowledge_scopes)
+    config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks)
     inputs = {"messages": [HumanMessage(content=message)], "context": ""}
 
     streamed = False

@@ -24,6 +24,10 @@ class DeepSeekChat(ChatAdapter):
             temperature=config.temperature,
             max_tokens=config.max_tokens,
             timeout=config.timeout,
+            # Remonte l'usage de tokens même en streaming (chemin /chat/stream) :
+            # sinon le dernier chunk ne porte pas `usage_metadata` et le suivi
+            # de consommation resterait vide hors réponses non diffusées.
+            stream_usage=True,
         )
 
 

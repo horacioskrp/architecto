@@ -89,6 +89,26 @@ export interface Me {
   permissions: string[];
 }
 
+// Consommation de tokens LLM (GET /management/users/{id}/usage).
+
+export interface UsageBucket {
+  key: string; // date ISO "YYYY-MM-DD" (par jour) ou nom de modèle (par modèle)
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  calls: number;
+}
+
+export interface UserUsage {
+  user_id: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  calls: number;
+  by_day: UsageBucket[];
+  by_model: UsageBucket[];
+}
+
 // Realms connus (doit matcher le backend).
 export const MANAGER_REALM = "architecto-manager";
 export const CORP_REALM = "architecto-corp";

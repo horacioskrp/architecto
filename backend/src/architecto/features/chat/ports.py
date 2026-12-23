@@ -21,6 +21,7 @@ class ChatAgent(Protocol):
         project: str,
         org_id: str,
         knowledge_scopes: list[str],
+        user_sub: str,
     ) -> str: ...
 
     def stream(
@@ -30,6 +31,7 @@ class ChatAgent(Protocol):
         project: str,
         org_id: str,
         knowledge_scopes: list[str],
+        user_sub: str,
     ) -> AsyncIterator[dict]: ...
 
 
