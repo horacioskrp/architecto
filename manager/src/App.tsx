@@ -10,6 +10,7 @@ import { KnowledgePage } from "@/pages/KnowledgePage";
 import { MemoryPage } from "@/pages/MemoryPage";
 import { OrgsPage } from "@/pages/OrgsPage";
 import { PermissionsPage } from "@/pages/PermissionsPage";
+import { ProfilePage } from "@/pages/ProfilePage";
 import { RolesPage } from "@/pages/RolesPage";
 import { UsersPage } from "@/pages/UsersPage";
 
@@ -39,6 +40,7 @@ export function App() {
           <Route path="knowledge" element={<KnowledgePage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="audit" element={<AuditPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>

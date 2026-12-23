@@ -7,6 +7,7 @@ import {
   MdKeyboardDoubleArrowRight,
   MdLightMode,
   MdLogout,
+  MdOutlineAccountCircle,
   MdOutlineAdminPanelSettings,
   MdOutlineBusiness,
   MdOutlineLightbulb,
@@ -16,7 +17,7 @@ import {
   MdOutlineVpnKey,
   MdSearch,
 } from "react-icons/md";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { usePermissions } from "@/auth/permissions";
 import { useAuth } from "@/auth/useAuth";
@@ -87,12 +88,14 @@ function ThemeToggle({ className }: { className?: string }) {
 }
 
 export function Layout() {
-  const { enabled, authenticated, logout } = useAuth();
+  const { enabled, authenticated, logout, username, name } = useAuth();
   const { can } = usePermissions();
+  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
 
-  const userLabel = enabled && authenticated ? "Administrateur" : "Dev admin";
+  const userLabel =
+    name || username || (enabled && authenticated ? "Administrateur" : "Dev admin");
 
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -210,6 +213,11 @@ export function Layout() {
               </DropdownTrigger>
               <DropdownContent side="top" align="start">
                 <DropdownLabel>Session</DropdownLabel>
+                <DropdownSeparator />
+                <DropdownItem onSelect={() => navigate("/profile")}>
+                  <MdOutlineAccountCircle className="size-4" />
+                  Mon profil
+                </DropdownItem>
                 {enabled && authenticated ? (
                   <>
                     <DropdownSeparator />
