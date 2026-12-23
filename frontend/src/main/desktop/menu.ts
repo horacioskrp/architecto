@@ -10,6 +10,8 @@ export interface MenuActions {
   appName: string;
   onNewConversation: () => void;
   onAbout: () => void;
+  /** Vérification manuelle des mises à jour (absente si l'updater n'est pas actif). */
+  onCheckUpdates?: () => void;
 }
 
 type Item = MenuItemConstructorOptions;
@@ -17,11 +19,16 @@ type Item = MenuItemConstructorOptions;
 export function buildMenuTemplate(a: MenuActions): MenuItemConstructorOptions[] {
   const template: MenuItemConstructorOptions[] = [];
 
+  const updateItem: Item[] = a.onCheckUpdates
+    ? [{ label: "Rechercher les mises à jour…", click: a.onCheckUpdates }]
+    : [];
+
   if (a.isMac) {
     template.push({
       label: a.appName,
       submenu: [
         { label: `À propos de ${a.appName}`, click: a.onAbout },
+        ...updateItem,
         { type: "separator" },
         { role: "services" },
         { type: "separator" },
@@ -91,7 +98,7 @@ export function buildMenuTemplate(a: MenuActions): MenuItemConstructorOptions[] 
   if (!a.isMac) {
     template.push({
       label: "Aide",
-      submenu: [{ label: `À propos de ${a.appName}`, click: a.onAbout }],
+      submenu: [...updateItem, { label: `À propos de ${a.appName}`, click: a.onAbout }],
     });
   }
 
