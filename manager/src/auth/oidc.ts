@@ -43,6 +43,8 @@ export function buildAuthUrl(params: {
   challenge: string;
   state: string;
   scope: string;
+  /** Action Keycloak initiée par l'app (AIA) : UPDATE_PASSWORD, CONFIGURE_TOTP… */
+  kcAction?: string;
 }): string {
   const query = new URLSearchParams({
     response_type: "code",
@@ -53,6 +55,9 @@ export function buildAuthUrl(params: {
     code_challenge: params.challenge,
     code_challenge_method: "S256",
   });
+  // Application Initiated Action : Keycloak demande l'action (changement de mot
+  // de passe, configuration TOTP…) puis renvoie sur redirect_uri avec un code.
+  if (params.kcAction) query.set("kc_action", params.kcAction);
   return `${params.authorization}?${query.toString()}`;
 }
 
@@ -97,20 +102,52 @@ export function refreshTokenBody(params: { refreshToken: string; clientId: strin
   }).toString();
 }
 
-/** Décode (sans vérifier) les rôles realm d'un access token JWT. */
-export function rolesFromAccessToken(accessToken: string): string[] {
+/** Décode (sans vérifier la signature) le payload d'un JWT. */
+function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
   try {
-    const payload = accessToken.split(".")[1];
-    const json = JSON.parse(
+    const payload = jwt.split(".")[1];
+    if (!payload) return null;
+    return JSON.parse(
       decodeURIComponent(
         atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
           .split("")
           .map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
           .join(""),
       ),
-    ) as { realm_access?: { roles?: string[] } };
-    return payload ? (json.realm_access?.roles ?? []) : [];
+    ) as Record<string, unknown>;
   } catch {
-    return [];
+    return null;
   }
+}
+
+/** Décode (sans vérifier) les rôles realm d'un access token JWT. */
+export function rolesFromAccessToken(accessToken: string): string[] {
+  const json = decodeJwtPayload(accessToken) as { realm_access?: { roles?: string[] } } | null;
+  return json?.realm_access?.roles ?? [];
+}
+
+export interface TokenClaims {
+  username: string | null;
+  name: string | null;
+  email: string | null;
+}
+
+/** Décode (sans vérifier) l'identité portée par un access token JWT. */
+export function claimsFromAccessToken(accessToken: string): TokenClaims {
+  const json = decodeJwtPayload(accessToken) as {
+    preferred_username?: string;
+    name?: string;
+    given_name?: string;
+    family_name?: string;
+    email?: string;
+  } | null;
+  const name =
+    json?.name ??
+    [json?.given_name, json?.family_name].filter(Boolean).join(" ").trim() ??
+    null;
+  return {
+    username: json?.preferred_username ?? null,
+    name: name || null,
+    email: json?.email ?? null,
+  };
 }
