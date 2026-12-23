@@ -21,6 +21,7 @@ export function DataTable<T>({
   getRowId,
   searchText,
   searchPlaceholder = "Filtrer…",
+  toolbar,
   headerAction,
   actions,
   actionsHeader = "Actions",
@@ -33,6 +34,8 @@ export function DataTable<T>({
   getRowId: (row: T) => string;
   searchText?: (row: T) => string;
   searchPlaceholder?: string;
+  /** Contrôles additionnels (filtres…) rendus juste à côté de la recherche. */
+  toolbar?: ReactNode;
   headerAction?: ReactNode;
   actions?: (row: T) => ReactNode;
   actionsHeader?: string;
@@ -60,7 +63,7 @@ export function DataTable<T>({
     <div className="space-y-4">
       {/* Barre d'outils */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {title && (
             <h2 className="text-sm font-medium text-foreground">
               {title} <span className="text-muted-foreground">({total})</span>
@@ -80,6 +83,7 @@ export function DataTable<T>({
               />
             </div>
           )}
+          {toolbar}
         </div>
         {headerAction}
       </div>

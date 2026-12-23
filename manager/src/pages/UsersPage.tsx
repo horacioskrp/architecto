@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { MdInsights, MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { MdInsights, MdOutlineVisibility, MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
 
 import {
   ApiError,
@@ -21,6 +21,9 @@ import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 
 const CORP_REALM = "architecto-corp";
+
+type StatusFilter = "all" | "active" | "disabled";
+const ALL = "__all__";
 
 /** Formate une date ISO en date+heure courtes (fr-FR), ou « — » si absente/invalide. */
 function formatDate(iso: string | null): string {
@@ -62,6 +65,11 @@ export function UsersPage() {
   const [corpRoles, setCorpRoles] = useState<Role[]>([]);
   const [roleName, setRoleName] = useState("");
   const [assignBusy, setAssignBusy] = useState(false);
+  // Détails (action « Voir »).
+  const [detailTarget, setDetailTarget] = useState<User | null>(null);
+  // Filtres.
+  const [roleFilter, setRoleFilter] = useState<string>(ALL);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   // Consommation de tokens (drawer).
   const [usageTarget, setUsageTarget] = useState<User | null>(null);
   const [usage, setUsage] = useState<UserUsage | null>(null);
@@ -80,6 +88,24 @@ export function UsersPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Rôles présents dans la liste (pour le filtre), triés.
+  const availableRoles = useMemo(
+    () => [...new Set(users.flatMap((u) => u.roles))].sort(),
+    [users],
+  );
+
+  // Application des filtres rôle + statut (la recherche texte reste dans la DataTable).
+  const filteredUsers = useMemo(
+    () =>
+      users.filter((u) => {
+        if (roleFilter !== ALL && !u.roles.includes(roleFilter)) return false;
+        if (statusFilter === "active" && !u.enabled) return false;
+        if (statusFilter === "disabled" && u.enabled) return false;
+        return true;
+      }),
+    [users, roleFilter, statusFilter],
+  );
 
   async function invite(e: React.FormEvent): Promise<void> {
     e.preventDefault();
@@ -235,35 +261,73 @@ export function UsersPage() {
       <DataTable
         title="Utilisateurs"
         columns={columns}
-        rows={users}
+        rows={filteredUsers}
         getRowId={(u) => u.id}
         searchText={(u) => `${u.username} ${u.email ?? ""}`}
         error={loadError}
         emptyLabel="Aucun utilisateur."
-        actions={
-          canView || canAssign
-            ? (u) => (
-                <div className="flex items-center justify-end gap-1">
-                  {canView && (
-                    <IconButton
-                      label="Consommation de tokens"
-                      variant="secondary"
-                      icon={<MdInsights />}
-                      onClick={() => void openUsage(u)}
-                    />
-                  )}
-                  {canAssign && (
-                    <IconButton
-                      label="Assigner un rôle"
-                      variant="secondary"
-                      icon={<MdVerifiedUser />}
-                      onClick={() => void openAssign(u)}
-                    />
-                  )}
-                </div>
-              )
-            : undefined
+        toolbar={
+          <div className="flex items-center gap-2">
+            <Select
+              ariaLabel="Filtrer par rôle"
+              value={roleFilter}
+              onValueChange={setRoleFilter}
+              className="h-9 w-44"
+              options={[
+                { value: ALL, label: "Tous les rôles" },
+                ...availableRoles.map((r) => ({ value: r, label: r })),
+              ]}
+            />
+            <Select
+              ariaLabel="Filtrer par statut"
+              value={statusFilter}
+              onValueChange={(v) => setStatusFilter(v as StatusFilter)}
+              className="h-9 w-40"
+              options={[
+                { value: "all", label: "Tous les statuts" },
+                { value: "active", label: "Actifs" },
+                { value: "disabled", label: "Désactivés" },
+              ]}
+            />
+            {(roleFilter !== ALL || statusFilter !== "all") && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setRoleFilter(ALL);
+                  setStatusFilter("all");
+                }}
+              >
+                Réinitialiser
+              </Button>
+            )}
+          </div>
         }
+        actions={(u) => (
+          <div className="flex items-center justify-end gap-1">
+            <IconButton
+              label="Voir les détails"
+              variant="secondary"
+              icon={<MdOutlineVisibility />}
+              onClick={() => setDetailTarget(u)}
+            />
+            {canView && (
+              <IconButton
+                label="Consommation de tokens"
+                variant="secondary"
+                icon={<MdInsights />}
+                onClick={() => void openUsage(u)}
+              />
+            )}
+            {canAssign && (
+              <IconButton
+                label="Assigner un rôle"
+                variant="secondary"
+                icon={<MdVerifiedUser />}
+                onClick={() => void openAssign(u)}
+              />
+            )}
+          </div>
+        )}
       />
 
       <Drawer
@@ -330,6 +394,62 @@ export function UsersPage() {
             }))}
           />
         </Field>
+      </Drawer>
+
+      <Drawer
+        open={detailTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setDetailTarget(null);
+        }}
+        title={detailTarget ? detailTarget.username : ""}
+        description="Détails de l'utilisateur (realm corp)."
+        footer={
+          <Button variant="ghost" onClick={() => setDetailTarget(null)}>
+            Fermer
+          </Button>
+        }
+      >
+        {detailTarget && (
+          <div className="space-y-4 text-sm">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-base font-semibold text-brand-foreground">
+                {detailTarget.username.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <div className="truncate font-medium text-foreground">{detailTarget.username}</div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {detailTarget.email || "—"}
+                </div>
+              </div>
+              {detailTarget.enabled ? (
+                <Badge tone="teal">Actif</Badge>
+              ) : (
+                <Badge tone="red">Désactivé</Badge>
+              )}
+            </div>
+
+            <div className="grid grid-cols-[7rem_1fr] gap-x-4 gap-y-2.5">
+              <span className="text-muted-foreground">Identifiant</span>
+              <span className="break-all font-mono text-xs text-foreground">{detailTarget.id}</span>
+              <span className="text-muted-foreground">E-mail</span>
+              <span className="break-all text-foreground">{detailTarget.email || "—"}</span>
+              <span className="text-muted-foreground">Créé le</span>
+              <span className="tabular-nums text-foreground">{formatDate(detailTarget.created_at)}</span>
+              <span className="text-muted-foreground">Rôles</span>
+              <span className="flex flex-wrap gap-1">
+                {detailTarget.roles.length ? (
+                  detailTarget.roles.map((r) => (
+                    <Badge key={r} tone="slate">
+                      {r}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </span>
+            </div>
+          </div>
+        )}
       </Drawer>
 
       <Drawer
