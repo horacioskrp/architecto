@@ -1,12 +1,23 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { electronApp, is, optimizer } from "@electron-toolkit/utils";
-import { app, BrowserWindow, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from "electron";
 
 import { AuthService, registerAuthIpc } from "./auth";
+import { appendCrashLog, type CrashKind, formatCrashLine } from "./desktop/crashlog";
+import {
+  type DeepLinkAction,
+  deepLinkFromArgv,
+  parseDeepLink,
+  PROTOCOL,
+} from "./desktop/deeplink";
+import { buildMenuTemplate } from "./desktop/menu";
 
 import icon from "../../build/icon.png?asset";
+
+// Fenêtre principale, référencée pour le focus (seconde instance, deep-link).
+let mainWindow: BrowserWindow | null = null;
 
 // Persistance durable des conversations : fichier JSON dans le dossier userData
 // (pas de plafond ~5-10 Mo comme localStorage, survit au vidage du cache web).
@@ -76,7 +87,11 @@ function createWindow(): void {
     },
   });
 
+  mainWindow = window;
   window.on("ready-to-show", () => window.show());
+  window.on("closed", () => {
+    if (mainWindow === window) mainWindow = null;
+  });
 
   // Les liens externes s'ouvrent dans le navigateur, pas dans l'app.
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -92,30 +107,125 @@ function createWindow(): void {
   }
 }
 
-void app.whenReady().then(() => {
-  electronApp.setAppUserModelId("com.architecto.app");
-
-  if (!is.dev) {
-    applyProductionCSP();
+/** Ramène la fenêtre au premier plan (seconde instance, deep-link), ou la recrée. */
+function focusMainWindow(): void {
+  if (!mainWindow) {
+    createWindow();
+    return;
   }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
 
-  registerStorageIpc();
-  // La session persistée est restaurée en tâche de fond ; `status`/`getToken`
-  // attendent cette promesse pour refléter une éventuelle reconnexion silencieuse.
-  const authService = new AuthService();
-  registerAuthIpc(ipcMain, authService, authService.restore());
+/** Applique une action deep-link : focus, puis éventuelle action côté renderer. */
+function dispatchDeepLink(action: DeepLinkAction): void {
+  focusMainWindow();
+  if (action.type === "new-conversation") {
+    mainWindow?.webContents.send("app:action", { type: "new-conversation" });
+  }
+}
 
-  app.on("browser-window-created", (_event, window) => {
-    optimizer.watchWindowShortcuts(window);
+/** Menu natif localisé : « Nouvelle conversation » relayée au renderer, À propos. */
+function installMenu(): void {
+  const template = buildMenuTemplate({
+    isMac: process.platform === "darwin",
+    isDev: is.dev,
+    appName: "Architecto",
+    onNewConversation: () =>
+      mainWindow?.webContents.send("app:action", { type: "new-conversation" }),
+    onAbout: () => {
+      void dialog.showMessageBox({
+        type: "info",
+        title: "À propos d'Architecto",
+        message: "Architecto",
+        detail: `Copilote d'architecture logicielle.\nVersion ${app.getVersion()}`,
+        buttons: ["OK"],
+      });
+    },
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** Enregistre la journalisation locale des incidents (aucun envoi externe). */
+function installCrashLogging(): void {
+  const logDir = join(app.getPath("userData"), "logs");
+  const log = (kind: CrashKind, detail: string): void => {
+    void appendCrashLog(logDir, formatCrashLine(kind, detail));
+  };
+
+  process.on("uncaughtException", (err) => log("uncaughtException", String(err?.stack ?? err)));
+  process.on("unhandledRejection", (reason) =>
+    log("unhandledRejection", String(reason)),
+  );
+  app.on("render-process-gone", (_e, _wc, details) => {
+    log("render-process-gone", `reason=${details.reason} exitCode=${details.exitCode}`);
+  });
+  app.on("child-process-gone", (_e, details) => {
+    log("child-process-gone", `type=${details.type} reason=${details.reason}`);
+  });
+}
+
+// Verrou d'instance unique : une seconde exécution ne crée pas de fenêtre, elle
+// ramène l'existante (et applique un éventuel deep-link passé en argv).
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    const action = deepLinkFromArgv(argv);
+    if (action) dispatchDeepLink(action);
+    else focusMainWindow();
   });
 
-  createWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  // macOS : le lien arrive via l'évènement open-url.
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    const action = parseDeepLink(url);
+    if (action) dispatchDeepLink(action);
   });
-});
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+  void app.whenReady().then(() => {
+    electronApp.setAppUserModelId("com.architecto.app");
+
+    // Enregistre le schéma `architecto://` (en dev, pointe sur l'exécutable +
+    // le script courant pour que le relancement fonctionne).
+    if (is.dev && process.platform === "win32") {
+      app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [
+        resolve(process.argv[1] ?? ""),
+      ]);
+    } else {
+      app.setAsDefaultProtocolClient(PROTOCOL);
+    }
+
+    if (!is.dev) {
+      applyProductionCSP();
+    }
+
+    installCrashLogging();
+    installMenu();
+    registerStorageIpc();
+    // La session persistée est restaurée en tâche de fond ; `status`/`getToken`
+    // attendent cette promesse pour refléter une éventuelle reconnexion silencieuse.
+    const authService = new AuthService();
+    registerAuthIpc(ipcMain, authService, authService.restore());
+
+    app.on("browser-window-created", (_event, window) => {
+      optimizer.watchWindowShortcuts(window);
+    });
+
+    createWindow();
+
+    // Lien deep au tout premier lancement (Windows/Linux : présent dans argv).
+    const initial = deepLinkFromArgv(process.argv);
+    if (initial && initial.type !== "focus") dispatchDeepLink(initial);
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+}

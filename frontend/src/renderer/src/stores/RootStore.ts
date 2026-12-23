@@ -37,5 +37,16 @@ export class RootStore {
       this.auth.markExpired();
       this.permissions.reset();
     });
+
+    // Actions poussées par le menu natif / deep-link (Electron). Absent hors
+    // Electron (navigateur de dev, tests) : simple no-op.
+    const bridge = (
+      globalThis as {
+        api?: { onAppAction?: (cb: (a: { type: string }) => void) => () => void };
+      }
+    ).api;
+    bridge?.onAppAction?.((action) => {
+      if (action.type === "new-conversation") this.chat.newConversation();
+    });
   }
 }
