@@ -26,10 +26,26 @@ def _handler(calls: dict[str, int]):
             return httpx.Response(
                 200,
                 json=[
-                    {"id": "u1", "username": "alice", "email": "a@x", "enabled": True},
+                    {
+                        "id": "u1",
+                        "username": "alice",
+                        "email": "a@x",
+                        "enabled": True,
+                        "createdTimestamp": 1700000000000,
+                    },
                     {"id": "u2", "username": "bob", "email": None, "enabled": False},
                 ],
             )
+        if method == "GET" and path.endswith("/role-mappings/realm"):
+            if "/u1/" in path:
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"id": "r1", "name": "copilot-user"},
+                        {"id": "r2", "name": "default-roles-architecto-corp"},  # technique
+                    ],
+                )
+            return httpx.Response(200, json=[])
         if method == "POST" and path.endswith("/users"):
             return httpx.Response(
                 201, headers={"Location": "http://kc.test/admin/realms/x/users/new-99"}
@@ -55,6 +71,17 @@ async def test_list_users_maps_records() -> None:
     assert [u.username for u in users] == ["alice", "bob"]
     assert users[1].email is None
     assert users[1].enabled is False
+
+
+async def test_list_users_maps_roles_and_created_at() -> None:
+    users = await _directory().list_users()
+    alice = next(u for u in users if u.username == "alice")
+    # rôle technique (default-roles-*) filtré, rôle métier conservé
+    assert alice.roles == ["copilot-user"]
+    assert alice.created_at is not None and alice.created_at.startswith("2023-11-14")
+    bob = next(u for u in users if u.username == "bob")
+    assert bob.roles == []
+    assert bob.created_at is None  # pas de createdTimestamp
 
 
 async def test_create_user_extracts_id_from_location() -> None:

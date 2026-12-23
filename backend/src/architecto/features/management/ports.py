@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 
@@ -33,6 +33,10 @@ class UserRecord:
     username: str
     email: str | None
     enabled: bool
+    # Rôles realm attribués (hors rôles techniques Keycloak). Vide si non résolu.
+    roles: list[str] = field(default_factory=list)
+    # Date de création (ISO 8601 UTC) dérivée de `createdTimestamp` Keycloak.
+    created_at: str | None = None
 
 
 @dataclass

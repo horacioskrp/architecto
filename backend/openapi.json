@@ -1270,6 +1270,17 @@
       },
       "UserOut": {
         "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
           "email": {
             "anyOf": [
               {
@@ -1288,6 +1299,14 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "roles": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
           },
           "username": {
             "title": "Username",

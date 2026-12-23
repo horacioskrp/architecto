@@ -49,6 +49,10 @@ class UserOut(BaseModel):
     username: str
     email: str | None
     enabled: bool
+    # Rôles realm attribués (hors rôles techniques) ; vide si non résolus.
+    roles: list[str] = []
+    # Date de création (ISO 8601 UTC) ou null si inconnue.
+    created_at: str | None = None
 
 
 class UsersList(BaseModel):
