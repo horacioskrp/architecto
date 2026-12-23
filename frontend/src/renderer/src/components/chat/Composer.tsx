@@ -1,13 +1,20 @@
-import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { type ChangeEvent, type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, Paperclip, Square } from "lucide-react";
 
+import { AttachmentChip } from "@/components/chat/AttachmentChip";
 import { ProjectPicker } from "@/components/chat/ProjectPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 
 const MAX_HEIGHT = 200;
+
+// Types de fichiers texte/code acceptés en pièce jointe.
+const ACCEPT =
+  ".txt,.md,.markdown,.json,.yaml,.yml,.toml,.ini,.conf,.env,.sql,.xml,.html,.css,.scss," +
+  ".ts,.tsx,.js,.jsx,.py,.rb,.go,.rs,.java,.kt,.swift,.c,.h,.cpp,.cc,.hpp,.cs,.php,.sh,.bash,.ps1," +
+  ".proto,.graphql,.gql,.gradle,.tf,Dockerfile,text/*";
 
 // Style « touche de clavier » (key cap).
 const KBD =
@@ -17,6 +24,7 @@ export const Composer = observer(function Composer() {
   const { chat, permissions } = useStores();
   const canChat = permissions.can("chat:use");
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   // Auto-agrandissement du textarea jusqu'à MAX_HEIGHT.
   useLayoutEffect(() => {
@@ -31,6 +39,12 @@ export const Composer = observer(function Composer() {
       e.preventDefault();
       if (canChat) void chat.send();
     }
+  }
+
+  function onPick(e: ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files ? [...e.target.files] : [];
+    if (files.length > 0) void chat.addFiles(files);
+    e.target.value = ""; // permet de re-sélectionner le même fichier
   }
 
   if (!canChat) {
@@ -50,6 +64,23 @@ export const Composer = observer(function Composer() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-4">
       <div className="flex flex-col gap-2 rounded-[1.4rem] border border-border bg-card p-2.5 shadow-sm transition-colors focus-within:border-muted-foreground/40">
+        {chat.pendingAttachments.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-1">
+            {chat.pendingAttachments.map((a) => (
+              <AttachmentChip
+                key={a.name}
+                attachment={a}
+                onRemove={(name) => chat.removeAttachment(name)}
+              />
+            ))}
+          </div>
+        )}
+        {chat.attachmentNotice && (
+          <p role="alert" className="px-2 text-[11px] text-destructive">
+            Non joint : {chat.attachmentNotice}
+          </p>
+        )}
+
         <Textarea
           ref={areaRef}
           value={chat.input}
@@ -62,7 +93,28 @@ export const Composer = observer(function Composer() {
         />
 
         <div className="flex items-center justify-between gap-2">
-          <ProjectPicker />
+          <div className="flex min-w-0 items-center gap-1">
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept={ACCEPT}
+              onChange={onPick}
+              className="hidden"
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              aria-label="Joindre des fichiers"
+              title="Joindre des fichiers texte/code"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <Paperclip className="size-4" />
+            </button>
+            <ProjectPicker />
+          </div>
 
           {chat.loading ? (
             <button
