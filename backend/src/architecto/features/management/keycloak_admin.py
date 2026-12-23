@@ -1,12 +1,29 @@
 from __future__ import annotations
 
+import asyncio
 import time
+from datetime import UTC, datetime
 
 import httpx
 
 from architecto.core.config import settings as default_settings
 from architecto.core.config.auth import AuthSettings
 from architecto.features.management.ports import UserDirectory, UserRecord
+
+# Rôles techniques Keycloak à ne jamais exposer comme rôles « métier ».
+_RESERVED_ROLES = frozenset({"offline_access", "uma_authorization"})
+
+
+def _is_reserved_role(name: str) -> bool:
+    return name in _RESERVED_ROLES or name.startswith("default-roles-")
+
+
+def _iso_from_ms(ms: object) -> str | None:
+    """Convertit un `createdTimestamp` Keycloak (epoch ms) en ISO 8601 UTC."""
+    try:
+        return datetime.fromtimestamp(int(ms) / 1000, tz=UTC).isoformat()
+    except (TypeError, ValueError):
+        return None
 
 
 class UserDirectoryError(Exception):
@@ -96,11 +113,29 @@ class KeycloakUserDirectory(UserDirectory):
             username=u.get("username", ""),
             email=u.get("email"),
             enabled=bool(u.get("enabled", False)),
+            created_at=_iso_from_ms(u.get("createdTimestamp")),
+        )
+
+    async def _realm_roles_of(self, user_id: str) -> list[str]:
+        """Rôles realm attribués à un utilisateur (hors rôles techniques)."""
+        try:
+            resp = await self._request("GET", f"/users/{user_id}/role-mappings/realm")
+        except UserDirectoryError:
+            return []  # non bloquant : la liste reste utilisable sans les rôles
+        return sorted(
+            r["name"]
+            for r in resp.json()
+            if r.get("name") and not _is_reserved_role(r["name"])
         )
 
     async def list_users(self, max_results: int = 100) -> list[UserRecord]:
         resp = await self._request("GET", f"/users?max={max_results}")
-        return [self._to_record(u) for u in resp.json()]
+        records = [self._to_record(u) for u in resp.json()]
+        # Rôles résolus en parallèle (Keycloak n'a pas d'endpoint groupé).
+        roles = await asyncio.gather(*(self._realm_roles_of(r.id) for r in records))
+        for record, user_roles in zip(records, roles):
+            record.roles = user_roles
+        return records
 
     async def members_of_role(self, name: str, max_results: int = 200) -> list[UserRecord]:
         resp = await self._request("GET", f"/roles/{name}/users?max={max_results}")

@@ -224,7 +224,14 @@ async def list_users(
         raise _directory_error(exc) from exc
     return UsersList(
         users=[
-            UserOut(id=u.id, username=u.username, email=u.email, enabled=u.enabled)
+            UserOut(
+                id=u.id,
+                username=u.username,
+                email=u.email,
+                enabled=u.enabled,
+                roles=u.roles,
+                created_at=u.created_at,
+            )
             for u in users
         ]
     )

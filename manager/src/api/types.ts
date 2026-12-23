@@ -20,6 +20,8 @@ export interface User {
   username: string;
   email: string | null;
   enabled: boolean;
+  roles: string[];
+  created_at: string | null;
 }
 
 export interface AuditEvent {
