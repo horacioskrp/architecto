@@ -36,7 +36,7 @@ async def chat(
     """Point d'entrée de conversation avec l'agent Architecto (réponse complète)."""
     scopes = knowledge_read_scopes(user, resolver)
     answer = await agent.run(
-        payload.message, payload.thread_id, payload.project, user.org_scope, scopes
+        payload.message, payload.thread_id, payload.project, user.org_scope, scopes, user.sub
     )
     return ChatResponse(thread_id=payload.thread_id, answer=answer)
 
@@ -65,7 +65,7 @@ async def chat_stream(
     async def event_source() -> AsyncIterator[str]:
         try:
             async for event in agent.stream(
-                payload.message, payload.thread_id, payload.project, user.org_scope, scopes
+                payload.message, payload.thread_id, payload.project, user.org_scope, scopes, user.sub
             ):
                 yield _sse(event)
             yield _sse({"type": "done", "thread_id": payload.thread_id})
