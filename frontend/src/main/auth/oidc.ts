@@ -75,6 +75,8 @@ export function buildAuthUrl(params: {
   challenge: string;
   state: string;
   scope: string;
+  /** Action Keycloak initiée par l'app (AIA) : UPDATE_PASSWORD, CONFIGURE_TOTP… */
+  kcAction?: string;
 }): string {
   const query = new URLSearchParams({
     response_type: "code",
@@ -85,7 +87,46 @@ export function buildAuthUrl(params: {
     code_challenge: params.challenge,
     code_challenge_method: "S256",
   });
+  // Application Initiated Action : Keycloak demande l'action (changement de mot
+  // de passe, configuration TOTP…) puis renvoie sur redirect_uri avec un code.
+  if (params.kcAction) query.set("kc_action", params.kcAction);
   return `${params.authorization}?${query.toString()}`;
+}
+
+/** Informations de profil extraites du token (affichage uniquement). */
+export interface ProfileClaims {
+  username: string | null;
+  name: string | null;
+  email: string | null;
+}
+
+/** Décode (sans vérifier la signature) le payload d'un JWT. */
+function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
+  try {
+    const payload = jwt.split(".")[1];
+    if (!payload) return null;
+    return JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** Claims de profil (nom, email, identifiant) portés par l'access token. */
+export function claimsFromToken(accessToken: string): ProfileClaims {
+  const json = decodeJwtPayload(accessToken) as {
+    preferred_username?: string;
+    name?: string;
+    given_name?: string;
+    family_name?: string;
+    email?: string;
+  } | null;
+  const fullName =
+    json?.name ?? [json?.given_name, json?.family_name].filter(Boolean).join(" ").trim();
+  return {
+    username: json?.preferred_username ?? null,
+    name: fullName || null,
+    email: json?.email ?? null,
+  };
 }
 
 /** Extrait `code`/`state`/`error` d'une URL de callback loopback. */

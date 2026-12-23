@@ -7,6 +7,8 @@ interface Bridge {
   login: () => Promise<AuthStatus>;
   logout: () => Promise<AuthStatus>;
   getToken: () => Promise<string | null>;
+  getProfile?: () => Promise<{ username: string | null; name: string | null; email: string | null } | null>;
+  startAccountAction?: (action: string) => Promise<AuthStatus>;
 }
 
 function setBridge(bridge: Bridge | undefined): void {
@@ -105,5 +107,52 @@ describe("AuthStore", () => {
     await store.init(); // enabled=false
     store.markExpired();
     expect(store.blocked).toBe(false);
+  });
+
+  it("init authentifié : charge le profil", async () => {
+    setBridge({
+      status: () => Promise.resolve({ enabled: true, authenticated: true }),
+      login: vi.fn(),
+      logout: vi.fn(),
+      getToken: vi.fn(),
+      getProfile: () =>
+        Promise.resolve({ username: "jdoe", name: "Jane Doe", email: "jane@x.io" }),
+    });
+    const store = new AuthStore();
+    await store.init();
+    await Promise.resolve(); // laisse loadProfile se résoudre
+    expect(store.profile?.name).toBe("Jane Doe");
+  });
+
+  it("startAccountAction : relance le flux et met à jour le statut", async () => {
+    const startAccountAction = vi.fn(() => Promise.resolve({ enabled: true, authenticated: true }));
+    setBridge({
+      status: () => Promise.resolve({ enabled: true, authenticated: true }),
+      login: vi.fn(),
+      logout: vi.fn(),
+      getToken: vi.fn(),
+      getProfile: () => Promise.resolve({ username: "jdoe", name: null, email: null }),
+      startAccountAction,
+    });
+    const store = new AuthStore();
+    await store.init();
+    await store.startAccountAction("UPDATE_PASSWORD");
+    expect(startAccountAction).toHaveBeenCalledWith("UPDATE_PASSWORD");
+    expect(store.authenticated).toBe(true);
+  });
+
+  it("logout : efface le profil", async () => {
+    setBridge({
+      status: () => Promise.resolve({ enabled: true, authenticated: true }),
+      login: vi.fn(),
+      logout: () => Promise.resolve({ enabled: true, authenticated: false }),
+      getToken: vi.fn(),
+      getProfile: () => Promise.resolve({ username: "jdoe", name: "Jane Doe", email: null }),
+    });
+    const store = new AuthStore();
+    await store.init();
+    await Promise.resolve();
+    await store.logout();
+    expect(store.profile).toBeNull();
   });
 });
