@@ -63,7 +63,7 @@ export const Composer = observer(function Composer() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-      <div className="flex flex-col gap-2 rounded-[1.4rem] border border-border bg-card p-2.5 shadow-sm transition-colors focus-within:border-muted-foreground/40">
+      <div className="flex flex-col gap-2 rounded-[1.4rem] border border-border bg-card p-2.5 shadow-sm transition-all focus-within:border-clay/40 focus-within:shadow-md focus-within:ring-1 focus-within:ring-clay/20">
         {chat.pendingAttachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-1">
             {chat.pendingAttachments.map((a) => (

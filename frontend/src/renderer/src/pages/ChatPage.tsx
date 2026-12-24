@@ -5,6 +5,7 @@ import { AttachmentChip } from "@/components/chat/AttachmentChip";
 import { Composer } from "@/components/chat/Composer";
 import { MessageActions } from "@/components/chat/MessageActions";
 import { ErrorBoundary, InlineErrorFallback } from "@/components/ErrorBoundary";
+import { LogoMark } from "@/components/layout/Brand";
 import { Markdown } from "@/components/markdown/Markdown";
 import type { Attachment } from "@/lib/attachments";
 import { cn } from "@/lib/utils";
@@ -40,22 +41,23 @@ export const ChatPage = observer(function ChatPage() {
       <div className="scrollbar-thin flex-1 overflow-y-auto">
         {empty ? (
           <div className="mx-auto flex h-full max-w-3xl flex-col items-center justify-center px-4 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <LogoMark className="mb-5 size-11 rounded-2xl" />
+            <h1 className="font-serif text-[2rem] font-medium leading-tight tracking-tight text-foreground">
               Comment puis-je t'aider à concevoir ?
             </h1>
-            <p className="mt-2 max-w-md text-sm text-muted-foreground">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
               Décris ton besoin d'architecture, diagrammes, ADR, choix de base
               de données, revue de dépendances. Associe un projet pour que je
               me souvienne de tes décisions.
             </p>
             {canChat && (
-              <div className="mt-6 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mt-7 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
                 {STARTERS.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => void chat.sendText(prompt)}
-                    className="rounded-xl border border-border bg-card px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:border-muted-foreground/40 hover:bg-accent hover:text-foreground"
+                    className="rounded-xl border border-border/80 bg-card/60 px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:border-clay/40 hover:bg-accent hover:text-foreground"
                   >
                     {prompt}
                   </button>
@@ -79,18 +81,20 @@ export const ChatPage = observer(function ChatPage() {
                   <Message role={m.role} content={m.content} attachments={m.attachments} />
                 </ErrorBoundary>
                 {m.role === "assistant" && m.content && (
-                  <MessageActions
-                    content={m.content}
-                    canRegenerate={i === count - 1 && !chat.loading}
-                    onRegenerate={() => void chat.regenerate()}
-                  />
+                  <div className="pl-9">
+                    <MessageActions
+                      content={m.content}
+                      canRegenerate={i === count - 1 && !chat.loading}
+                      onRegenerate={() => void chat.regenerate()}
+                    />
+                  </div>
                 )}
               </div>
             ))}
             {status && (
               <div
                 role="status"
-                className="flex items-center gap-2 text-sm text-muted-foreground"
+                className="flex items-center gap-2 pl-9 text-sm text-muted-foreground"
               >
                 <span className="size-2 animate-pulse rounded-full bg-clay" />
                 {chat.activity ? `⚙️ ${status}…` : status}
@@ -136,15 +140,24 @@ function Message({
 
   if (role === "error") {
     return (
-      <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
-        {content}
+      <div className="flex items-start gap-3">
+        <LogoMark className="mt-0.5 size-6 rounded-md" />
+        <div className="min-w-0 flex-1 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+          {content}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={cn("text-sm leading-relaxed")}>
-      <Markdown content={content} />
+    <div className="flex items-start gap-3">
+      <LogoMark className="mt-0.5 size-6 rounded-md" />
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 text-xs font-medium text-muted-foreground">Architecto</div>
+        <div className={cn("text-sm leading-relaxed")}>
+          <Markdown content={content} />
+        </div>
+      </div>
     </div>
   );
 }
