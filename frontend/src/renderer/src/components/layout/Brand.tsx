@@ -17,12 +17,12 @@ export function LogoMark({ className }: { className?: string }): JSX.Element {
   );
 }
 
-/** Logo + nom de l'app, pour l'en-tête de la barre latérale. */
+/** Logo + nom de l'app, pour l'en-tête de la barre latérale (identité Manager). */
 export function Wordmark(): JSX.Element {
   return (
     <div className="flex items-center gap-2">
       <LogoMark />
-      <span className="text-sm font-semibold tracking-tight text-foreground">Architecto</span>
+      <span className="text-sm font-bold tracking-[0.18em] text-foreground">ARCHITECTO</span>
     </div>
   );
 }

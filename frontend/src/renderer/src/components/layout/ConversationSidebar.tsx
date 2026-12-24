@@ -34,9 +34,9 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
         <button
           type="button"
           onClick={() => chat.newConversation()}
-          className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-clay transition-colors hover:bg-accent"
+          className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
         >
-          <span className="flex size-5 items-center justify-center rounded-md bg-clay/15 text-clay transition-colors group-hover:bg-clay group-hover:text-clay-foreground">
+          <span className="flex size-5 items-center justify-center rounded-md bg-clay text-clay-foreground shadow-sm">
             <Plus className="size-3.5" />
           </span>
           Nouvelle conversation
