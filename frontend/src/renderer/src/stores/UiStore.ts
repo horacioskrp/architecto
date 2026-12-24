@@ -2,12 +2,12 @@ import { makeAutoObservable, reaction } from "mobx";
 
 const KEY = "architecto.sidebarOpen";
 
+export type SettingsTab = "profile" | "appearance" | "usage" | "knowledge" | "decisions";
+
 export class UiStore {
   sidebarOpen = true;
-  knowledgeOpen = false;
-  decisionsOpen = false;
-  usageOpen = false;
-  profileOpen = false;
+  settingsOpen = false;
+  settingsTab: SettingsTab = "profile";
 
   constructor() {
     const saved = localStorage.getItem(KEY);
@@ -25,35 +25,34 @@ export class UiStore {
     this.sidebarOpen = !this.sidebarOpen;
   }
 
-  openKnowledge(): void {
-    this.knowledgeOpen = true;
+  /** Ouvre le modal unifié « Paramètres » sur un onglet donné. */
+  openSettings(tab: SettingsTab = "profile"): void {
+    this.settingsTab = tab;
+    this.settingsOpen = true;
   }
 
-  closeKnowledge(): void {
-    this.knowledgeOpen = false;
+  closeSettings(): void {
+    this.settingsOpen = false;
   }
 
-  openDecisions(): void {
-    this.decisionsOpen = true;
+  setSettingsTab(tab: SettingsTab): void {
+    this.settingsTab = tab;
   }
 
-  closeDecisions(): void {
-    this.decisionsOpen = false;
+  // Raccourcis conservés (deep-links, anciens appels) → onglet correspondant.
+  openProfile(): void {
+    this.openSettings("profile");
   }
 
   openUsage(): void {
-    this.usageOpen = true;
+    this.openSettings("usage");
   }
 
-  closeUsage(): void {
-    this.usageOpen = false;
+  openKnowledge(): void {
+    this.openSettings("knowledge");
   }
 
-  openProfile(): void {
-    this.profileOpen = true;
-  }
-
-  closeProfile(): void {
-    this.profileOpen = false;
+  openDecisions(): void {
+    this.openSettings("decisions");
   }
 }

@@ -1,146 +1,132 @@
+import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
-import {
-  BarChart3,
-  FileText,
-  Library,
-  LogOut,
-  MessageSquarePlus,
-  PanelLeftClose,
-  Trash2,
-  UserRound,
-} from "lucide-react";
+import { ChevronsUpDown, Plus, Trash2 } from "lucide-react";
 
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { AccountMenu } from "@/components/layout/AccountMenu";
+import { Avatar } from "@/components/layout/Brand";
+import { groupConversationsByDate } from "@/lib/conversationGroups";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
+import type { SettingsTab } from "@/stores/UiStore";
 
 export const ConversationSidebar = observer(function ConversationSidebar() {
   const { auth, chat, ui, permissions } = useStores();
+  const groups = groupConversationsByDate(chat.conversations);
+  const accountName = auth.profile?.name ?? auth.profile?.username ?? "Mon compte";
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const footerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (footerRef.current && !footerRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const selectTab = (tab: SettingsTab) => {
+    setMenuOpen(false);
+    ui.openSettings(tab);
+  };
+  const logout = () => {
+    setMenuOpen(false);
+    permissions.reset();
+    void auth.logout();
+  };
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-sidebar">
-      <div className="flex items-center justify-end px-4 py-3.5">
-        <button
-          type="button"
-          onClick={() => ui.toggleSidebar()}
-          className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          title="Fermer la barre latérale"
-          aria-label="Fermer la barre latérale"
-        >
-          <PanelLeftClose className="size-4" />
-        </button>
-      </div>
-
-      <div className="px-3 pb-2">
+    <aside className="flex w-64 shrink-0 flex-col border-r border-border/60 bg-sidebar">
+      {/* Nouvelle conversation */}
+      <div className="px-3 pb-1 pt-3">
         <button
           type="button"
           onClick={() => chat.newConversation()}
-          className="flex w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent"
+          className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
         >
-          <MessageSquarePlus className="size-4" />
+          <span className="flex size-5 items-center justify-center rounded-md bg-clay text-clay-foreground shadow-sm">
+            <Plus className="size-3.5" />
+          </span>
           Nouvelle conversation
         </button>
       </div>
 
-      <nav className="scrollbar-thin flex-1 overflow-y-auto px-2 pb-2">
-        <ul className="flex flex-col gap-0.5">
-          {chat.conversations.map((c) => (
-            <li key={c.id}>
-              <div
-                className={cn(
-                  "group flex items-center gap-1 rounded-lg px-2.5 py-2 text-sm transition-colors",
-                  c.id === chat.activeId
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => chat.selectConversation(c.id)}
-                  className="flex min-w-0 flex-1 flex-col items-start text-left"
-                  title={c.title}
-                >
-                  <span className="w-full truncate">{c.title}</span>
-                  {c.project && (
-                    <span className="w-full truncate text-[11px] text-muted-foreground">
-                      {c.project}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Supprimer la conversation"
-                  onClick={() => chat.deleteConversation(c.id)}
-                  className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition hover:text-destructive focus:opacity-100 group-hover:opacity-100"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {/* Liste des conversations, groupée par date */}
+      <nav className="scrollbar-thin mt-1 flex-1 overflow-y-auto px-2 pb-2">
+        {groups.map((group) => (
+          <div key={group.label} className="mb-2">
+            <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+              {group.label}
+            </div>
+            <ul className="flex flex-col gap-0.5">
+              {group.items.map((c) => (
+                <li key={c.id}>
+                  <div
+                    className={cn(
+                      "group flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm transition-colors",
+                      c.id === chat.activeId
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => chat.selectConversation(c.id)}
+                      className="flex min-w-0 flex-1 flex-col items-start text-left"
+                      title={c.title}
+                    >
+                      <span className="w-full truncate">{c.title}</span>
+                      {c.project && (
+                        <span className="w-full truncate text-[11px] text-muted-foreground/80">
+                          {c.project}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Supprimer la conversation"
+                      onClick={() => chat.deleteConversation(c.id)}
+                      className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition hover:text-destructive focus:opacity-100 group-hover:opacity-100"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
 
-      <div className="flex flex-col border-t border-border p-2">
-        {permissions.can("knowledge:read") && (
-          <button
-            type="button"
-            onClick={() => ui.openKnowledge()}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            title="Gérer les documents de la base de connaissances"
-          >
-            <Library className="size-4" />
-            Base de connaissances
-          </button>
-        )}
-        {permissions.can("memory:read") && (
-          <button
-            type="button"
-            onClick={() => ui.openDecisions()}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            title="Consulter les décisions d'architecture mémorisées"
-          >
-            <FileText className="size-4" />
-            Décisions
-          </button>
-        )}
-        {permissions.can("app:use") && (
-          <button
-            type="button"
-            onClick={() => ui.openUsage()}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            title="Voir ma consommation de tokens"
-          >
-            <BarChart3 className="size-4" />
-            Ma consommation
-          </button>
-        )}
-        {permissions.can("app:use") && (
-          <button
-            type="button"
-            onClick={() => ui.openProfile()}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            title="Mon profil et ma sécurité"
-          >
-            <UserRound className="size-4" />
-            Mon profil
-          </button>
-        )}
-        {auth.enabled && auth.authenticated && (
-          <button
-            type="button"
-            onClick={() => {
-              permissions.reset();
-              void auth.logout();
-            }}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            title="Se déconnecter"
-          >
-            <LogOut className="size-4" />
-            Se déconnecter
-          </button>
-        )}
-        <ThemeToggle />
+      {/* Rangée compte : ouvre d'abord le menu compte (popover) */}
+      <div ref={footerRef} className="relative mt-2 border-t border-border/60 p-2">
+        {menuOpen && <AccountMenu onSelect={selectTab} onLogout={logout} />}
+        <button
+          type="button"
+          onClick={() => setMenuOpen((o) => !o)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className={cn(
+            "flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent",
+            menuOpen && "bg-accent",
+          )}
+          title="Compte et paramètres"
+        >
+          <Avatar label={accountName} variant="clay" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium text-foreground">{accountName}</span>
+            <span className="truncate text-[11px] text-muted-foreground">Compte & paramètres</span>
+          </span>
+          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+        </button>
       </div>
     </aside>
   );

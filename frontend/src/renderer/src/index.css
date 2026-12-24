@@ -23,10 +23,10 @@
     --destructive-foreground: 0 0% 98%;
     --border: 20 6% 90%;
     --input: 20 6% 90%;
-    --ring: 24 6% 45%;
-    /* Accent argile (bouton d'envoi, éléments actifs) */
-    --clay: 16 56% 52%;
-    --clay-foreground: 0 0% 100%;
+    --ring: 97 76% 60%;
+    /* Accent marque Architecto — vert #87e64b (repris du Manager) */
+    --clay: 97 76% 60%;
+    --clay-foreground: 0 0% 9%;
     --sidebar: 48 20% 97%;
     --radius: 0.75rem;
   }
@@ -51,9 +51,9 @@
     --destructive-foreground: 0 0% 98%;
     --border: 20 5% 18%;
     --input: 20 5% 20%;
-    --ring: 24 5% 55%;
-    --clay: 16 60% 58%;
-    --clay-foreground: 20 8% 10%;
+    --ring: 97 76% 60%;
+    --clay: 97 76% 60%;
+    --clay-foreground: 0 0% 9%;
     --sidebar: 20 8% 10%;
   }
 }

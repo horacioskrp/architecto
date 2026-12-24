@@ -75,12 +75,23 @@ function applyProductionCSP(): void {
 }
 
 function createWindow(): void {
+  const isMac = process.platform === "darwin";
   const window = new BrowserWindow({
     width: 1100,
     height: 750,
     show: false,
     autoHideMenuBar: true,
     icon,
+    // Barre de titre intégrée : on masque le titre natif (« Architecto » en double
+    // avec le wordmark) et on dessine notre propre en-tête draggable côté renderer.
+    titleBarStyle: isMac ? "hiddenInset" : "hidden",
+    ...(isMac
+      ? {}
+      : {
+          // Boutons système (réduire/agrandir/fermer) superposés à droite, fond
+          // transparent pour laisser transparaître l'en-tête ; symbole neutre.
+          titleBarOverlay: { color: "#00000000", symbolColor: "#8a8a8a", height: 44 },
+        }),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: true,

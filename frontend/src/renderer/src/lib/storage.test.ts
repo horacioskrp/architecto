@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 const sample: Conversation[] = [
-  { id: "1", title: "Ma conv", project: "erp", messages: [] },
+  { id: "1", title: "Ma conv", project: "erp", messages: [], updatedAt: 1_700_000_000_000 },
 ];
 
 describe("storage — repli localStorage (pas d'IPC)", () => {
