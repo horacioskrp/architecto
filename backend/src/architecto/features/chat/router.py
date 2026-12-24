@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from architecto.features.chat.ports import ChatAgent, get_chat_agent
-from architecto.features.chat.schemas import ChatRequest, ChatResponse
+from architecto.features.chat.schemas import ChatRequest, ChatResponse, ResumeRequest
 from architecto.features.identity import (
     CurrentUser,
     MembershipResolver,
@@ -36,7 +36,13 @@ async def chat(
     """Point d'entrée de conversation avec l'agent Architecto (réponse complète)."""
     scopes = knowledge_read_scopes(user, resolver)
     answer = await agent.run(
-        payload.message, payload.thread_id, payload.project, user.org_scope, scopes, user.sub
+        payload.message,
+        payload.thread_id,
+        payload.project,
+        user.org_scope,
+        scopes,
+        user.sub,
+        payload.workspace,
     )
     return ChatResponse(thread_id=payload.thread_id, answer=answer)
 
@@ -65,7 +71,13 @@ async def chat_stream(
     async def event_source() -> AsyncIterator[str]:
         try:
             async for event in agent.stream(
-                payload.message, payload.thread_id, payload.project, user.org_scope, scopes, user.sub
+                payload.message,
+                payload.thread_id,
+                payload.project,
+                user.org_scope,
+                scopes,
+                user.sub,
+                payload.workspace,
             ):
                 yield _sse(event)
             yield _sse({"type": "done", "thread_id": payload.thread_id})
@@ -90,6 +102,55 @@ async def chat_stream(
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             # désactive le buffering nginx pour un flux immédiat
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.post("/resume")
+async def chat_resume(
+    payload: ResumeRequest,
+    agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
+    user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
+    resolver: MembershipResolver = Depends(get_membership_resolver),  # noqa: B008
+) -> StreamingResponse:
+    """Reprend un tour interrompu avec le résultat d'une opération fichier du client.
+
+    Même flux SSE que `/chat/stream` (`tool`, `delta`, éventuelle nouvelle
+    `tool_request`, puis `done`/`error`).
+    """
+
+    scopes = knowledge_read_scopes(user, resolver)
+
+    async def event_source() -> AsyncIterator[str]:
+        try:
+            async for event in agent.resume(
+                payload.result,
+                payload.thread_id,
+                payload.project,
+                user.org_scope,
+                scopes,
+                user.sub,
+            ):
+                yield _sse(event)
+            yield _sse({"type": "done", "thread_id": payload.thread_id})
+        except Exception:
+            logger.exception(
+                "Echec de la reprise de l'agent (thread_id=%s)", payload.thread_id
+            )
+            yield _sse(
+                {
+                    "type": "error",
+                    "message": "Une erreur interne est survenue pendant la génération.",
+                }
+            )
+
+    return StreamingResponse(
+        event_source(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },
     )
