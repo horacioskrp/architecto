@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react-lite";
-import { BarChart3, FileText, Library, LogOut, PanelLeftClose, Plus, Trash2 } from "lucide-react";
+import { BarChart3, FileText, Library, LogOut, Plus, Trash2 } from "lucide-react";
 
-import { Avatar, Wordmark } from "@/components/layout/Brand";
+import { Avatar } from "@/components/layout/Brand";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { groupConversationsByDate } from "@/lib/conversationGroups";
 import { cn } from "@/lib/utils";
@@ -15,22 +15,8 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-border/60 bg-sidebar">
-      {/* En-tête : wordmark + repli */}
-      <div className="flex items-center justify-between px-3 py-3">
-        <Wordmark />
-        <button
-          type="button"
-          onClick={() => ui.toggleSidebar()}
-          className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          title="Fermer la barre latérale"
-          aria-label="Fermer la barre latérale"
-        >
-          <PanelLeftClose className="size-4" />
-        </button>
-      </div>
-
       {/* Nouvelle conversation */}
-      <div className="px-3 pb-1">
+      <div className="px-3 pb-1 pt-3">
         <button
           type="button"
           onClick={() => chat.newConversation()}
