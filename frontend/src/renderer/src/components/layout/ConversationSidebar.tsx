@@ -1,15 +1,47 @@
+import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
-import { Plus, Settings, Trash2 } from "lucide-react";
+import { ChevronsUpDown, Plus, Trash2 } from "lucide-react";
 
+import { AccountMenu } from "@/components/layout/AccountMenu";
 import { Avatar } from "@/components/layout/Brand";
 import { groupConversationsByDate } from "@/lib/conversationGroups";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
+import type { SettingsTab } from "@/stores/UiStore";
 
 export const ConversationSidebar = observer(function ConversationSidebar() {
-  const { auth, chat, ui } = useStores();
+  const { auth, chat, ui, permissions } = useStores();
   const groups = groupConversationsByDate(chat.conversations);
   const accountName = auth.profile?.name ?? auth.profile?.username ?? "Mon compte";
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const footerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (footerRef.current && !footerRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const selectTab = (tab: SettingsTab) => {
+    setMenuOpen(false);
+    ui.openSettings(tab);
+  };
+  const logout = () => {
+    setMenuOpen(false);
+    permissions.reset();
+    void auth.logout();
+  };
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-border/60 bg-sidebar">
@@ -74,20 +106,26 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
         ))}
       </nav>
 
-      {/* Rangée compte : ouvre le modal Paramètres (profil, thème, conso, KB, décisions) */}
-      <div className="mt-2 border-t border-border/60 p-2">
+      {/* Rangée compte : ouvre d'abord le menu compte (popover) */}
+      <div ref={footerRef} className="relative mt-2 border-t border-border/60 p-2">
+        {menuOpen && <AccountMenu onSelect={selectTab} onLogout={logout} />}
         <button
           type="button"
-          onClick={() => ui.openSettings("profile")}
-          className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent"
-          title="Profil, apparence, consommation, base de connaissances, décisions"
+          onClick={() => setMenuOpen((o) => !o)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className={cn(
+            "flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent",
+            menuOpen && "bg-accent",
+          )}
+          title="Compte et paramètres"
         >
           <Avatar label={accountName} variant="clay" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-medium text-foreground">{accountName}</span>
-            <span className="truncate text-[11px] text-muted-foreground">Paramètres</span>
+            <span className="truncate text-[11px] text-muted-foreground">Compte & paramètres</span>
           </span>
-          <Settings className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </div>
     </aside>
