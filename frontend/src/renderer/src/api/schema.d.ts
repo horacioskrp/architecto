@@ -24,6 +24,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Resume
+         * @description Reprend un tour interrompu avec le résultat d'une opération fichier du client.
+         *
+         *     Même flux SSE que `/chat/stream` (`tool`, `delta`, éventuelle nouvelle
+         *     `tool_request`, puis `done`/`error`).
+         */
+        post: operations["chat_resume_api_v1_chat_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chat/stream": {
         parameters: {
             query?: never;
@@ -706,6 +729,12 @@ export interface components {
              * @default default
              */
             thread_id: string;
+            /**
+             * Workspace
+             * @description Nom du dossier de projet associé (active les outils fichier)
+             * @default
+             */
+            workspace: string;
         };
         /** ChatResponse */
         ChatResponse: {
@@ -1023,6 +1052,29 @@ export interface components {
             /** Realm */
             realm: string;
         };
+        /**
+         * ResumeRequest
+         * @description Reprise d'un tour interrompu : résultat d'une opération fichier exécutée par
+         *     le client, renvoyé à l'agent pour continuer la boucle.
+         */
+        ResumeRequest: {
+            /**
+             * Project
+             * @description Slug du projet (scope la mémoire long terme)
+             * @default
+             */
+            project: string;
+            /**
+             * Result
+             * @description Résultat (texte) de l'opération fichier du client
+             */
+            result: string;
+            /**
+             * Thread Id
+             * @description Identifiant de conversation à reprendre
+             */
+            thread_id: string;
+        };
         /** RoleCreateIn */
         RoleCreateIn: {
             /** Description */
@@ -1302,6 +1354,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_resume_api_v1_chat_resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

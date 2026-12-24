@@ -310,7 +310,9 @@ def test_endpoint_my_usage_vide() -> None:
 
 @pytest.mark.asyncio
 async def test_graph_chat_agent_enregistre_chaque_appel(monkeypatch) -> None:
-    async def fake_run_agent(message, thread_id, project, org_id, knowledge_scopes, callbacks=None):
+    async def fake_run_agent(
+        message, thread_id, project, org_id, knowledge_scopes, callbacks=None, workspace=""
+    ):
         for cb in callbacks or []:
             cb.on_llm_end(_llm_result(12, 3))  # triage
             cb.on_llm_end(_llm_result(40, 20))  # agent
@@ -331,7 +333,9 @@ async def test_graph_chat_agent_enregistre_chaque_appel(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_enregistrement_best_effort_ne_casse_pas_le_chat(monkeypatch) -> None:
-    async def fake_run_agent(message, thread_id, project, org_id, knowledge_scopes, callbacks=None):
+    async def fake_run_agent(
+        message, thread_id, project, org_id, knowledge_scopes, callbacks=None, workspace=""
+    ):
         for cb in callbacks or []:
             cb.on_llm_end(_llm_result(5, 5))
         return "toujours répondu"
@@ -345,7 +349,9 @@ async def test_enregistrement_best_effort_ne_casse_pas_le_chat(monkeypatch) -> N
 
 @pytest.mark.asyncio
 async def test_graph_chat_agent_sans_recorder_ne_fait_rien(monkeypatch) -> None:
-    async def fake_run_agent(message, thread_id, project, org_id, knowledge_scopes, callbacks=None):
+    async def fake_run_agent(
+        message, thread_id, project, org_id, knowledge_scopes, callbacks=None, workspace=""
+    ):
         return "ok"
 
     monkeypatch.setattr(chat_agent_module, "run_agent", fake_run_agent)

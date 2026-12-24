@@ -15,6 +15,7 @@ import {
   PROTOCOL,
 } from "./desktop/deeplink";
 import { buildMenuTemplate } from "./desktop/menu";
+import { registerWorkspaceIpc } from "./desktop/workspace";
 
 import icon from "../../build/icon.png?asset";
 
@@ -257,6 +258,7 @@ if (!gotLock) {
     installCrashLogging();
     installMenu();
     registerStorageIpc();
+    registerWorkspaceIpc(() => mainWindow);
     // La session persistée est restaurée en tâche de fond ; `status`/`getToken`
     // attendent cette promesse pour refléter une éventuelle reconnexion silencieuse.
     const authService = new AuthService();

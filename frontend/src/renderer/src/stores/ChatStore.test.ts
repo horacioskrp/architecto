@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // On mocke le client réseau : les tests pilotent le flux via les handlers.
-vi.mock("@/api/client", () => ({ streamChat: vi.fn() }));
+vi.mock("@/api/client", () => ({ streamChat: vi.fn(), resumeChat: vi.fn() }));
 
-import { streamChat } from "@/api/client";
+import { resumeChat, streamChat } from "@/api/client";
 import { ChatStore } from "@/stores/ChatStore";
 
 const mockStream = vi.mocked(streamChat);
+const mockResume = vi.mocked(resumeChat);
 
 beforeEach(() => {
   localStorage.clear();
   mockStream.mockReset();
+  mockResume.mockReset();
 });
 
 afterEach(() => {
@@ -94,7 +96,7 @@ describe("ChatStore — gestion des conversations", () => {
 
 describe("ChatStore — send (flux mocké)", () => {
   it("remplit la bulle assistant au fil des deltas + titre depuis le 1er message", async () => {
-    mockStream.mockImplementation(async (_msg, _id, _proj, handlers) => {
+    mockStream.mockImplementation(async (_msg, _id, _proj, _ws, handlers) => {
       handlers?.onDelta("Bon");
       handlers?.onDelta("jour");
     });
@@ -115,7 +117,7 @@ describe("ChatStore — send (flux mocké)", () => {
     const s = new ChatStore();
     let activityPendantOutil = "";
 
-    mockStream.mockImplementation(async (_m, _i, _p, handlers) => {
+    mockStream.mockImplementation(async (_m, _i, _p, _ws, handlers) => {
       handlers?.onTool?.("generate_diagram", "start");
       activityPendantOutil = s.activity; // lu après le start
       handlers?.onDelta("Voici"); // du texte → efface l'activité
@@ -142,7 +144,7 @@ describe("ChatStore — send (flux mocké)", () => {
   });
 
   it("une erreur sans contenu produit un message d'erreur", async () => {
-    mockStream.mockImplementation(async (_m, _i, _p, handlers) => {
+    mockStream.mockImplementation(async (_m, _i, _p, _ws, handlers) => {
       handlers?.onError?.(new Error("backend injoignable"));
     });
 
@@ -164,7 +166,7 @@ describe("ChatStore — send (flux mocké)", () => {
   });
 
   it("sendText envoie le texte fourni (suggestions)", async () => {
-    mockStream.mockImplementation(async (_m, _i, _p, h) => h?.onDelta("ok"));
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => h?.onDelta("ok"));
     const s = new ChatStore();
     await s.sendText("Prompt exemple");
     expect(s.messages[0]).toMatchObject({ role: "user", content: "Prompt exemple" });
@@ -175,7 +177,7 @@ describe("ChatStore — send (flux mocké)", () => {
     vi.useFakeTimers();
     try {
       const setItem = vi.spyOn(Storage.prototype, "setItem");
-      mockStream.mockImplementation(async (_m, _i, _p, h) => {
+      mockStream.mockImplementation(async (_m, _i, _p, _w, h) => {
         for (const t of ["a", "b", "c", "d", "e"]) h?.onDelta(t);
       });
 
@@ -196,18 +198,123 @@ describe("ChatStore — send (flux mocké)", () => {
   });
 
   it("regenerate remplace la dernière réponse pour le même message user", async () => {
-    mockStream.mockImplementation(async (_m, _i, _p, h) => h?.onDelta("v1"));
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => h?.onDelta("v1"));
     const s = new ChatStore();
     s.setInput("Question");
     await s.send();
     expect(s.messages.at(-1)?.content).toBe("v1");
 
-    mockStream.mockImplementation(async (_m, _i, _p, h) => h?.onDelta("v2"));
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => h?.onDelta("v2"));
     await s.regenerate();
 
     expect(s.messages).toHaveLength(2); // 1 user + 1 assistant (régénérée)
     expect(s.messages[0]).toMatchObject({ role: "user", content: "Question" });
     expect(s.messages.at(-1)?.content).toBe("v2");
+  });
+});
+
+describe("ChatStore — boucle d'outils fichier", () => {
+  function fakeWorkspace(run: ReturnType<typeof vi.fn>, trusted = false) {
+    return { run, rootFor: () => "/projets/app", isTrusted: () => trusted, trust: vi.fn() };
+  }
+
+  it("lecture : exécutée automatiquement, puis reprise du tour", async () => {
+    const run = vi.fn().mockResolvedValue({ ok: true, content: "contenu" });
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => {
+      h?.onToolRequest?.("read", { path: "a.txt" });
+    });
+    mockResume.mockImplementation(async (_r, _i, _p, h) => h?.onDelta("lu"));
+
+    const s = new ChatStore();
+    s.setWorkspace(fakeWorkspace(run));
+    s.setProject("proj");
+    s.setInput("lis a.txt");
+    await s.send();
+
+    expect(run).toHaveBeenCalledWith("read", "proj", { path: "a.txt" });
+    expect(mockResume).toHaveBeenCalledTimes(1);
+    expect(s.messages.at(-1)?.content).toBe("lu");
+    expect(s.pendingTool).toBeNull();
+  });
+
+  it("transmet le nom du dossier associé au backend", async () => {
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => h?.onDelta("ok"));
+    const s = new ChatStore();
+    s.setWorkspace(fakeWorkspace(vi.fn()));
+    s.setProject("proj");
+    s.setInput("bonjour");
+    await s.send();
+    // 4e argument de streamChat = nom (dernier segment) du dossier associé.
+    expect(mockStream.mock.calls[0][3]).toBe("app");
+  });
+
+  it("écriture : demande l'approbation, exécute à l'autorisation", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, content: "" }) // lecture pour le diff
+      .mockResolvedValueOnce({ ok: true, bytes: 3 }); // l'écriture approuvée
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => {
+      h?.onToolRequest?.("write", { path: "n.txt", content: "abc" });
+    });
+    mockResume.mockImplementation(async (_r, _i, _p, h) => h?.onDelta("écrit"));
+
+    const s = new ChatStore();
+    s.setWorkspace(fakeWorkspace(run));
+    s.setProject("proj");
+    s.setInput("crée n.txt");
+    const pending = s.send();
+
+    await vi.waitFor(() => expect(s.pendingTool).not.toBeNull());
+    expect(s.pendingTool?.op).toBe("write");
+    expect(s.pendingTool?.path).toBe("n.txt");
+    s.resolveTool("approve");
+    await pending;
+
+    expect(run).toHaveBeenLastCalledWith("write", "proj", { path: "n.txt", content: "abc" });
+    expect(s.messages.at(-1)?.content).toBe("écrit");
+  });
+
+  it("écriture refusée : n'exécute pas, reprend avec un refus", async () => {
+    const run = vi.fn().mockResolvedValue({ ok: true, content: "" });
+    let resumed = "";
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => {
+      h?.onToolRequest?.("write", { path: "n.txt", content: "abc" });
+    });
+    mockResume.mockImplementation(async (result, _i, _p, h) => {
+      resumed = result;
+      h?.onDelta("compris");
+    });
+
+    const s = new ChatStore();
+    s.setWorkspace(fakeWorkspace(run));
+    s.setProject("proj");
+    s.setInput("crée n.txt");
+    const pending = s.send();
+
+    await vi.waitFor(() => expect(s.pendingTool).not.toBeNull());
+    s.resolveTool("refuse");
+    await pending;
+
+    // run n'a servi qu'au diff (lecture), jamais à l'écriture.
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(resumed).toContain("Refusé");
+  });
+
+  it("projet de confiance : écrit sans demander d'approbation", async () => {
+    const run = vi.fn().mockResolvedValue({ ok: true, bytes: 1 });
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => {
+      h?.onToolRequest?.("write", { path: "n.txt", content: "x" });
+    });
+    mockResume.mockImplementation(async (_r, _i, _p, h) => h?.onDelta("ok"));
+
+    const s = new ChatStore();
+    s.setWorkspace(fakeWorkspace(run, true));
+    s.setProject("proj");
+    s.setInput("crée n.txt");
+    await s.send();
+
+    expect(s.pendingTool).toBeNull();
+    expect(run).toHaveBeenCalledWith("write", "proj", { path: "n.txt", content: "x" });
   });
 });
 
@@ -237,7 +344,7 @@ describe("ChatStore — pièces jointes", () => {
 
   it("send : replie les pièces jointes dans le payload backend, garde la bulle propre", async () => {
     let sent = "";
-    mockStream.mockImplementation(async (msg, _i, _p, h) => {
+    mockStream.mockImplementation(async (msg, _i, _p, _w, h) => {
       sent = msg;
       h?.onDelta("ok");
     });
@@ -262,7 +369,7 @@ describe("ChatStore — pièces jointes", () => {
   });
 
   it("send sans texte mais avec pièce jointe : titre depuis le nom de fichier", async () => {
-    mockStream.mockImplementation(async (_m, _i, _p, h) => h?.onDelta("ok"));
+    mockStream.mockImplementation(async (_m, _i, _p, _w, h) => h?.onDelta("ok"));
     const s = new ChatStore();
     await s.addFiles([new File(["# Notes"], "notes.md")]);
     await s.send();
@@ -272,7 +379,7 @@ describe("ChatStore — pièces jointes", () => {
 
   it("regenerate conserve les pièces jointes dans le payload", async () => {
     let sent = "";
-    mockStream.mockImplementation(async (msg, _i, _p, h) => {
+    mockStream.mockImplementation(async (msg, _i, _p, _w, h) => {
       sent = msg;
       h?.onDelta("v1");
     });

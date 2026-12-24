@@ -45,9 +45,20 @@ def clarify_node(state: AgentState) -> dict:
     return {"messages": [AIMessage(content=content)]}
 
 
+def _workspace_note(workspace: str) -> str:
+    """Ligne d'en-tête indiquant le dossier de projet associé, ou vide si aucun."""
+    ws = (workspace or "").strip()
+    return f"Dossier de projet associé : {ws}\n\n" if ws else ""
+
+
 def agent_node(state: AgentState) -> dict:
     """Nœud principal : le LLM (avec tools liés) répond ou demande un appel d'outil."""
     llm = get_chat_model().bind_tools(TOOLS)
-    system = SystemMessage(content=SYSTEM_PROMPT.format(context=state.get("context", "")))
+    system = SystemMessage(
+        content=SYSTEM_PROMPT.format(
+            context=state.get("context", ""),
+            workspace=_workspace_note(state.get("workspace", "")),
+        )
+    )
     response = llm.invoke([system, *state["messages"]])
     return {"messages": [response]}

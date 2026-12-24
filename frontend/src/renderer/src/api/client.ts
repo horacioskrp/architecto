@@ -91,31 +91,20 @@ export async function sendChat(
 export interface StreamHandlers {
   onDelta: (text: string) => void;
   onTool?: (name: string, phase: "start" | "end") => void;
+  /** L'agent demande une opération fichier à exécuter par le client (interrupt). */
+  onToolRequest?: (op: string, args: Record<string, unknown>) => void;
   onDone?: () => void;
   onError?: (error: Error) => void;
 }
 
 /**
- * Consomme le flux SSE de `/chat/stream` et relaie les deltas.
- * On lit le corps de la réponse manuellement : `EventSource` ne gère pas POST.
+ * Consomme un flux SSE (`/chat/stream` ou `/chat/resume`) et relaie les évènements.
+ * On lit le corps manuellement : `EventSource` ne gère pas POST.
  */
-export async function streamChat(
-  message: string,
-  threadId = "default",
-  project = "",
-  handlers: StreamHandlers = { onDelta: () => {} },
-  signal?: AbortSignal,
-): Promise<void> {
-  const res = await apiFetch(`${BASE}/chat/stream`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    body: JSON.stringify({ message, thread_id: threadId, project }),
-    signal,
-  });
+async function consumeSse(res: Response, handlers: StreamHandlers): Promise<void> {
   if (!res.ok || !res.body) {
     throw new Error(`Erreur API : ${res.status}`);
   }
-
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -142,6 +131,8 @@ export async function streamChat(
         message?: string;
         name?: string;
         phase?: "start" | "end";
+        op?: string;
+        args?: Record<string, unknown>;
       };
       try {
         evt = JSON.parse(raw);
@@ -151,12 +142,52 @@ export async function streamChat(
       if (evt.type === "delta" && evt.text) handlers.onDelta(evt.text);
       else if (evt.type === "tool" && evt.name && evt.phase) {
         handlers.onTool?.(evt.name, evt.phase);
+      } else if (evt.type === "tool_request" && evt.op) {
+        handlers.onToolRequest?.(evt.op, evt.args ?? {});
       } else if (evt.type === "done") handlers.onDone?.();
       else if (evt.type === "error") {
         handlers.onError?.(new Error(evt.message ?? "Erreur inconnue"));
       }
     }
   }
+}
+
+/** Démarre un tour de conversation (flux SSE). `workspace` = nom du dossier associé. */
+export async function streamChat(
+  message: string,
+  threadId = "default",
+  project = "",
+  workspace = "",
+  handlers: StreamHandlers = { onDelta: () => {} },
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await apiFetch(`${BASE}/chat/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ message, thread_id: threadId, project, workspace }),
+    signal,
+  });
+  await consumeSse(res, handlers);
+}
+
+/**
+ * Reprend un tour interrompu en renvoyant à l'agent le résultat (texte) d'une
+ * opération fichier exécutée par le client. Même flux SSE que `streamChat`.
+ */
+export async function resumeChat(
+  result: string,
+  threadId = "default",
+  project = "",
+  handlers: StreamHandlers = { onDelta: () => {} },
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await apiFetch(`${BASE}/chat/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ result, thread_id: threadId, project }),
+    signal,
+  });
+  await consumeSse(res, handlers);
 }
 
 // --- Base de connaissances (RAG) --------------------------------------------
