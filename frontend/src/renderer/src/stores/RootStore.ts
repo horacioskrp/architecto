@@ -33,6 +33,8 @@ export class RootStore {
     this.usage = new UsageStore();
     this.projects = new ProjectsStore();
     this.workspace = new WorkspaceStore();
+    // La boucle d'outils du chat exécute les opérations fichier via l'espace de travail.
+    this.chat.setWorkspace(this.workspace);
 
     // Une requête 401 (session expirée/révoquée) renvoie l'app au login et
     // réinitialise les permissions, rechargées à la reconnexion.

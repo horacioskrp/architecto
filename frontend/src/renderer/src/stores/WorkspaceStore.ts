@@ -39,9 +39,21 @@ function bridge(): WorkspaceBridge | undefined {
 export class WorkspaceStore {
   /** Cache slug de projet → racine associée. */
   roots: Record<string, string> = {};
+  /** Projets « de confiance » : écritures auto-approuvées (session courante). */
+  trusted: Record<string, boolean> = {};
 
   constructor() {
     makeAutoObservable(this);
+  }
+
+  /** Le projet est-il de confiance (écritures sans redemander) ? */
+  isTrusted(slug: string): boolean {
+    return Boolean(this.trusted[slug]);
+  }
+
+  /** Marque un projet de confiance (bouton « Toujours autoriser »). */
+  trust(slug: string): void {
+    if (slug) this.trusted[slug] = true;
   }
 
   /** L'association de dossier est-elle disponible (app Electron) ? */
