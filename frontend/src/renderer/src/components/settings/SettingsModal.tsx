@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
-import { BarChart3, FileText, Library, Palette, UserRound, X } from "lucide-react";
+import { BarChart3, FileText, Library, LogOut, Palette, UserRound, X } from "lucide-react";
 
 import { AppearancePanel } from "@/components/settings/AppearancePanel";
 import { DecisionsPanel } from "@/components/settings/DecisionsPanel";
@@ -65,7 +65,7 @@ const TABS: TabDef[] = [
 ];
 
 export const SettingsModal = observer(function SettingsModal() {
-  const { ui, permissions } = useStores();
+  const { ui, auth, permissions } = useStores();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const open = ui.settingsOpen;
@@ -146,6 +146,22 @@ export const SettingsModal = observer(function SettingsModal() {
               </button>
             );
           })}
+
+          {/* Déconnexion épinglée en bas (sessions authentifiées uniquement) */}
+          {auth.enabled && auth.authenticated && (
+            <button
+              type="button"
+              onClick={() => {
+                permissions.reset();
+                void auth.logout();
+                ui.closeSettings();
+              }}
+              className="mt-auto flex items-center gap-2.5 rounded-lg border-t border-border/60 px-2.5 py-2 pt-3 text-sm text-muted-foreground transition-colors hover:text-destructive"
+            >
+              <LogOut className="size-4 shrink-0" />
+              <span className="truncate">Se déconnecter</span>
+            </button>
+          )}
         </nav>
 
         {/* Contenu */}

@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { observer } from "mobx-react-lite";
-import { KeyRound, Loader2, LogOut, Shield, ShieldCheck } from "lucide-react";
+import { KeyRound, Loader2, Shield, ShieldCheck } from "lucide-react";
 
 import type { AccountAction } from "@/stores/AuthStore";
 import { useStores } from "@/stores/context";
@@ -144,21 +144,6 @@ export const ProfilePanel = observer(function ProfilePanel() {
         )}
       </Section>
 
-      {canManage && (
-        <Section title="Session">
-          <button
-            type="button"
-            onClick={() => {
-              permissions.reset();
-              void auth.logout();
-            }}
-            className="flex items-center gap-2 self-start rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-          >
-            <LogOut className="size-4" />
-            Se déconnecter
-          </button>
-        </Section>
-      )}
     </div>
   );
 });
