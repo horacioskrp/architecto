@@ -3,10 +3,7 @@ import { Outlet } from "react-router-dom";
 
 import { AppHeader } from "@/components/layout/AppHeader";
 import { ConversationSidebar } from "@/components/layout/ConversationSidebar";
-import { DecisionsModal } from "@/components/decisions/DecisionsModal";
-import { KnowledgeModal } from "@/components/knowledge/KnowledgeModal";
-import { ProfileModal } from "@/components/profile/ProfileModal";
-import { UsageModal } from "@/components/usage/UsageModal";
+import { SettingsModal } from "@/components/settings/SettingsModal";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useStores } from "@/stores/context";
 
@@ -23,10 +20,7 @@ export const RootLayout = observer(function RootLayout() {
           <Outlet />
         </main>
       </div>
-      <KnowledgeModal />
-      <DecisionsModal />
-      <UsageModal />
-      <ProfileModal />
+      <SettingsModal />
     </div>
   );
 });

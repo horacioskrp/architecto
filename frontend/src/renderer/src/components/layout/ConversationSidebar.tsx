@@ -1,15 +1,13 @@
-import type { ReactNode } from "react";
 import { observer } from "mobx-react-lite";
-import { BarChart3, FileText, Library, LogOut, Plus, Trash2 } from "lucide-react";
+import { Plus, Settings, Trash2 } from "lucide-react";
 
 import { Avatar } from "@/components/layout/Brand";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { groupConversationsByDate } from "@/lib/conversationGroups";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 
 export const ConversationSidebar = observer(function ConversationSidebar() {
-  const { auth, chat, ui, permissions } = useStores();
+  const { auth, chat, ui } = useStores();
   const groups = groupConversationsByDate(chat.conversations);
   const accountName = auth.profile?.name ?? auth.profile?.username ?? "Mon compte";
 
@@ -76,101 +74,22 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
         ))}
       </nav>
 
-      {/* Espace de travail */}
-      {(permissions.can("knowledge:read") ||
-        permissions.can("memory:read") ||
-        permissions.can("app:use")) && (
-        <div className="px-2 pt-2">
-          <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-            Espace de travail
-          </div>
-          <div className="flex flex-col">
-            {permissions.can("knowledge:read") && (
-              <WorkspaceItem
-                icon={<Library className="size-4" />}
-                label="Base de connaissances"
-                title="Gérer les documents de la base de connaissances"
-                onClick={() => ui.openKnowledge()}
-              />
-            )}
-            {permissions.can("memory:read") && (
-              <WorkspaceItem
-                icon={<FileText className="size-4" />}
-                label="Décisions"
-                title="Consulter les décisions d'architecture mémorisées"
-                onClick={() => ui.openDecisions()}
-              />
-            )}
-            {permissions.can("app:use") && (
-              <WorkspaceItem
-                icon={<BarChart3 className="size-4" />}
-                label="Ma consommation"
-                title="Voir ma consommation de tokens"
-                onClick={() => ui.openUsage()}
-              />
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Rangée compte + thème */}
-      <div className="mt-2 flex items-center gap-1 border-t border-border/60 p-2">
-        {permissions.can("app:use") && (
-          <button
-            type="button"
-            onClick={() => ui.openProfile()}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent"
-            title="Mon profil et ma sécurité"
-          >
-            <Avatar label={accountName} variant="clay" />
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate text-sm font-medium text-foreground">{accountName}</span>
-              <span className="truncate text-[11px] text-muted-foreground">Profil & sécurité</span>
-            </span>
-          </button>
-        )}
-        <div className="flex shrink-0 items-center">
-          <ThemeToggle />
-          {auth.enabled && auth.authenticated && (
-            <button
-              type="button"
-              onClick={() => {
-                permissions.reset();
-                void auth.logout();
-              }}
-              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              title="Se déconnecter"
-              aria-label="Se déconnecter"
-            >
-              <LogOut className="size-4" />
-            </button>
-          )}
-        </div>
+      {/* Rangée compte : ouvre le modal Paramètres (profil, thème, conso, KB, décisions) */}
+      <div className="mt-2 border-t border-border/60 p-2">
+        <button
+          type="button"
+          onClick={() => ui.openSettings("profile")}
+          className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent"
+          title="Profil, apparence, consommation, base de connaissances, décisions"
+        >
+          <Avatar label={accountName} variant="clay" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-medium text-foreground">{accountName}</span>
+            <span className="truncate text-[11px] text-muted-foreground">Paramètres</span>
+          </span>
+          <Settings className="size-4 shrink-0 text-muted-foreground" />
+        </button>
       </div>
     </aside>
   );
 });
-
-function WorkspaceItem({
-  icon,
-  label,
-  title,
-  onClick,
-}: {
-  icon: ReactNode;
-  label: string;
-  title: string;
-  onClick: () => void;
-}): JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-    >
-      {icon}
-      {label}
-    </button>
-  );
-}
