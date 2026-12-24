@@ -24,6 +24,7 @@ export interface Conversation {
   title: string;
   project: string;
   messages: Message[];
+  updatedAt: number; // ms epoch, pour le regroupement par date de la sidebar
 }
 
 function newId(): string {
@@ -31,7 +32,13 @@ function newId(): string {
 }
 
 function emptyConversation(): Conversation {
-  return { id: newId(), title: "Nouvelle conversation", project: "", messages: [] };
+  return {
+    id: newId(),
+    title: "Nouvelle conversation",
+    project: "",
+    messages: [],
+    updatedAt: Date.now(),
+  };
 }
 
 export class ChatStore {
@@ -69,9 +76,11 @@ export class ChatStore {
   async hydrate(): Promise<void> {
     const saved = await loadConversations();
     if (saved.length === 0) return; // rien de persisté : on garde la conv vide
+    const now = Date.now();
     runInAction(() => {
-      this.conversations = saved;
-      this.activeId = saved[0].id;
+      // Rétro-compat : conversations persistées sans `updatedAt` → datées à l'ouverture.
+      this.conversations = saved.map((c) => ({ ...c, updatedAt: c.updatedAt ?? now }));
+      this.activeId = this.conversations[0].id;
     });
   }
 
@@ -164,6 +173,7 @@ export class ChatStore {
     if ((!text && attachments.length === 0) || this.loading) return;
 
     const conv = this.active;
+    conv.updatedAt = Date.now();
     conv.messages.push({
       role: "user",
       content: text,
