@@ -8,6 +8,7 @@ import { ProjectsStore } from "@/stores/ProjectsStore";
 import { ThemeStore } from "@/stores/ThemeStore";
 import { UiStore } from "@/stores/UiStore";
 import { UsageStore } from "@/stores/UsageStore";
+import { WorkspaceStore } from "@/stores/WorkspaceStore";
 
 export class RootStore {
   auth: AuthStore;
@@ -19,6 +20,7 @@ export class RootStore {
   permissions: PermissionsStore;
   usage: UsageStore;
   projects: ProjectsStore;
+  workspace: WorkspaceStore;
 
   constructor() {
     this.auth = new AuthStore();
@@ -30,6 +32,7 @@ export class RootStore {
     this.permissions = new PermissionsStore();
     this.usage = new UsageStore();
     this.projects = new ProjectsStore();
+    this.workspace = new WorkspaceStore();
 
     // Une requête 401 (session expirée/révoquée) renvoie l'app au login et
     // réinitialise les permissions, rechargées à la reconnexion.
