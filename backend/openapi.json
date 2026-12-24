@@ -118,6 +118,12 @@
             "description": "Identifiant de conversation (mémoire)",
             "title": "Thread Id",
             "type": "string"
+          },
+          "workspace": {
+            "default": "",
+            "description": "Nom du dossier de projet associé (active les outils fichier)",
+            "title": "Workspace",
+            "type": "string"
           }
         },
         "required": [
@@ -932,6 +938,33 @@
         "title": "ResourceOut",
         "type": "object"
       },
+      "ResumeRequest": {
+        "description": "Reprise d'un tour interrompu : résultat d'une opération fichier exécutée par\nle client, renvoyé à l'agent pour continuer la boucle.",
+        "properties": {
+          "project": {
+            "default": "",
+            "description": "Slug du projet (scope la mémoire long terme)",
+            "title": "Project",
+            "type": "string"
+          },
+          "result": {
+            "description": "Résultat (texte) de l'opération fichier du client",
+            "title": "Result",
+            "type": "string"
+          },
+          "thread_id": {
+            "description": "Identifiant de conversation à reprendre",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id",
+          "result"
+        ],
+        "title": "ResumeRequest",
+        "type": "object"
+      },
       "RoleCreateIn": {
         "properties": {
           "description": {
@@ -1614,6 +1647,46 @@
           }
         },
         "summary": "Chat",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/resume": {
+      "post": {
+        "description": "Reprend un tour interrompu avec le résultat d'une opération fichier du client.\n\nMême flux SSE que `/chat/stream` (`tool`, `delta`, éventuelle nouvelle\n`tool_request`, puis `done`/`error`).",
+        "operationId": "chat_resume_api_v1_chat_resume_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Resume",
         "tags": [
           "chat"
         ]

@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 
-from architecto.agent.graph import run_agent, stream_agent
+from architecto.agent.graph import resume_agent, run_agent, stream_agent
 from architecto.agent.usage import UsageCollector
 from architecto.features.chat.ports import ChatAgent
 from architecto.features.usage.ports import UsageEvent, UsageRecorder
@@ -35,11 +35,18 @@ class GraphChatAgent(ChatAgent):
         org_id: str,
         knowledge_scopes: list[str],
         user_sub: str,
+        workspace: str = "",
     ) -> str:
         collector = UsageCollector()
         try:
             return await run_agent(
-                message, thread_id, project, org_id, knowledge_scopes, callbacks=[collector]
+                message,
+                thread_id,
+                project,
+                org_id,
+                knowledge_scopes,
+                callbacks=[collector],
+                workspace=workspace,
             )
         finally:
             self._record(collector, user_sub, org_id, thread_id)
@@ -52,11 +59,36 @@ class GraphChatAgent(ChatAgent):
         org_id: str,
         knowledge_scopes: list[str],
         user_sub: str,
+        workspace: str = "",
     ) -> AsyncIterator[dict]:
         collector = UsageCollector()
         try:
             async for event in stream_agent(
-                message, thread_id, project, org_id, knowledge_scopes, callbacks=[collector]
+                message,
+                thread_id,
+                project,
+                org_id,
+                knowledge_scopes,
+                callbacks=[collector],
+                workspace=workspace,
+            ):
+                yield event
+        finally:
+            self._record(collector, user_sub, org_id, thread_id)
+
+    async def resume(
+        self,
+        result: str,
+        thread_id: str,
+        project: str,
+        org_id: str,
+        knowledge_scopes: list[str],
+        user_sub: str,
+    ) -> AsyncIterator[dict]:
+        collector = UsageCollector()
+        try:
+            async for event in resume_agent(
+                result, thread_id, project, org_id, knowledge_scopes, callbacks=[collector]
             ):
                 yield event
         finally:

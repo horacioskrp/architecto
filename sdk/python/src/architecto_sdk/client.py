@@ -66,25 +66,43 @@ class ArchitectoClient:
         return self._send(method, path, **kwargs).json()
 
     def chat(
-        self, message: str, thread_id: str = "default", project: str = ""
+        self,
+        message: str,
+        thread_id: str = "default",
+        project: str = "",
+        workspace: str = "",
     ) -> ChatResponse:
         """Envoie un message à l'agent et renvoie sa réponse complète."""
         data = self._request(
             "POST",
             "/chat",
-            json={"message": message, "thread_id": thread_id, "project": project},
+            json={
+                "message": message,
+                "thread_id": thread_id,
+                "project": project,
+                "workspace": workspace,
+            },
         )
         return ChatResponse.model_validate(data)
 
     def stream_chat(
-        self, message: str, thread_id: str = "default", project: str = ""
+        self,
+        message: str,
+        thread_id: str = "default",
+        project: str = "",
+        workspace: str = "",
     ) -> Iterator[ChatStreamEvent]:
         """Diffuse la réponse de l'agent évènement par évènement (SSE).
 
         Produit des `ChatStreamEvent` : `delta` (tokens), `tool` (activité),
         puis `done` ou `error`.
         """
-        body = {"message": message, "thread_id": thread_id, "project": project}
+        body = {
+            "message": message,
+            "thread_id": thread_id,
+            "project": project,
+            "workspace": workspace,
+        }
         try:
             with self._client.stream(
                 "POST", f"{self._api_prefix}/chat/stream", json=body

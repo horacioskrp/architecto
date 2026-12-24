@@ -84,6 +84,58 @@ def _configize(
     return config
 
 
+def _pending_fs_interrupt(snapshot) -> dict | None:
+    """Extrait la demande d'outil fichier en attente d'un état interrompu, s'il y en a.
+
+    Quand un outil client appelle `interrupt({"type":"fs",...})`, le graphe se met en
+    pause ; la charge utile se trouve dans `snapshot.tasks[*].interrupts[*].value`.
+    Renvoie `{"op":..., "args":...}` ou `None`.
+    """
+    for task in getattr(snapshot, "tasks", ()) or ():
+        for intr in getattr(task, "interrupts", ()) or ():
+            value = getattr(intr, "value", None)
+            if isinstance(value, dict) and value.get("type") == "fs":
+                return {"op": value.get("op", ""), "args": value.get("args", {})}
+    return None
+
+
+async def _run_stream(app, payload, config) -> AsyncIterator[dict]:
+    """Diffuse les évènements d'un tour (initial ou reprise) jusqu'à la fin ou la
+    prochaine demande d'outil fichier.
+
+    Émet `{type:"tool", name, phase}`, `{type:"delta", text}`, puis — si le graphe
+    s'est interrompu sur un outil client — `{type:"tool_request", op, args}` (le tour
+    s'arrête là ; le client exécute puis reprend). Sinon, si aucun token n'a été
+    diffusé (chemin clarify / tour purement outillé), émet le contenu final en une fois.
+    """
+    streamed = False
+    async for event in app.astream_events(payload, config=config, version="v2"):
+        kind = event.get("event")
+        if kind == "on_tool_start":
+            yield {"type": "tool", "name": event.get("name", ""), "phase": "start"}
+        elif kind == "on_tool_end":
+            yield {"type": "tool", "name": event.get("name", ""), "phase": "end"}
+        elif kind == "on_chat_model_stream":
+            if event.get("metadata", {}).get("langgraph_node") != "agent":
+                continue
+            delta = _text(event["data"]["chunk"].content)
+            if delta:
+                streamed = True
+                yield {"type": "delta", "text": delta}
+
+    snapshot = await app.aget_state(config)
+    pending = _pending_fs_interrupt(snapshot)
+    if pending is not None:
+        yield {"type": "tool_request", "op": pending["op"], "args": pending["args"]}
+        return
+    if not streamed:
+        messages = snapshot.values.get("messages", [])
+        if messages:
+            content = _text(messages[-1].content)
+            if content:
+                yield {"type": "delta", "text": content}
+
+
 def _text(content: object) -> str:
     """Aplati le contenu d'un chunk (str ou blocs) en texte."""
     if isinstance(content, str):
@@ -106,6 +158,7 @@ async def run_agent(
     org_id: str = DEFAULT_ORG,
     knowledge_scopes: list[str] | None = None,
     callbacks: list | None = None,
+    workspace: str = "",
 ) -> str:
     """Exécute un tour de conversation et renvoie la réponse texte de l'agent.
 
@@ -114,10 +167,11 @@ async def run_agent(
     `knowledge_scopes` (optionnel) élargit la **lecture** RAG (org + global +
     teams de l'utilisateur) ; None → l'outil retombe sur [org, global].
     `callbacks` (optionnel) : handlers LangChain (ex. collecteur d'usage).
+    `workspace` (optionnel) : nom du dossier de projet associé (outils fichier).
     """
     app = get_graph()
     result = await app.ainvoke(
-        {"messages": [HumanMessage(content=message)], "context": ""},
+        {"messages": [HumanMessage(content=message)], "context": "", "workspace": workspace},
         config=_configize(thread_id, project, org_id, knowledge_scopes, callbacks),
     )
     return result["messages"][-1].content
@@ -130,41 +184,41 @@ async def stream_agent(
     org_id: str = DEFAULT_ORG,
     knowledge_scopes: list[str] | None = None,
     callbacks: list | None = None,
+    workspace: str = "",
 ) -> AsyncIterator[dict]:
     """Diffuse la réponse de l'agent en flux d'évènements structurés.
 
     Types émis :
-    - `{"type": "tool", "name": <outil>, "phase": "start"|"end"}` — activité d'outil,
-      pour la transparence côté client ;
-    - `{"type": "delta", "text": <str>}` — tokens de la réponse finale.
-
-    On ne relaie que les tokens du nœud `agent` (le triage utilise une sortie
-    structurée, à ignorer). Si aucun token n'a été diffusé — chemin `clarify`
-    ou tour purement outillé — on émet le contenu final en une fois.
+    - `{"type": "tool", "name": <outil>, "phase": "start"|"end"}` — activité d'outil ;
+    - `{"type": "delta", "text": <str>}` — tokens de la réponse finale ;
+    - `{"type": "tool_request", "op": <str>, "args": <dict>}` — demande d'opération
+      fichier à exécuter par le client ; le tour s'arrête là (reprise via `resume_agent`).
     """
     app = get_graph()
     config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks)
-    inputs = {"messages": [HumanMessage(content=message)], "context": ""}
+    inputs = {"messages": [HumanMessage(content=message)], "context": "", "workspace": workspace}
+    async for event in _run_stream(app, inputs, config):
+        yield event
 
-    streamed = False
-    async for event in app.astream_events(inputs, config=config, version="v2"):
-        kind = event.get("event")
-        if kind == "on_tool_start":
-            yield {"type": "tool", "name": event.get("name", ""), "phase": "start"}
-        elif kind == "on_tool_end":
-            yield {"type": "tool", "name": event.get("name", ""), "phase": "end"}
-        elif kind == "on_chat_model_stream":
-            if event.get("metadata", {}).get("langgraph_node") != "agent":
-                continue
-            delta = _text(event["data"]["chunk"].content)
-            if delta:
-                streamed = True
-                yield {"type": "delta", "text": delta}
 
-    if not streamed:
-        snapshot = await app.aget_state(config)
-        messages = snapshot.values.get("messages", [])
-        if messages:
-            content = _text(messages[-1].content)
-            if content:
-                yield {"type": "delta", "text": content}
+async def resume_agent(
+    result: str,
+    thread_id: str = "default",
+    project: str = "",
+    org_id: str = DEFAULT_ORG,
+    knowledge_scopes: list[str] | None = None,
+    callbacks: list | None = None,
+) -> AsyncIterator[dict]:
+    """Reprend un tour interrompu avec le résultat de l'opération fichier du client.
+
+    `result` est le contenu (chaîne) renvoyé par le client pour l'outil fichier en
+    attente ; il devient le `ToolMessage` et la boucle ReAct continue. Émet les mêmes
+    types d'évènements que `stream_agent`, y compris une nouvelle `tool_request` si
+    l'agent redemande une opération fichier.
+    """
+    from langgraph.types import Command
+
+    app = get_graph()
+    config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks)
+    async for event in _run_stream(app, Command(resume=result), config):
+        yield event

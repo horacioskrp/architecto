@@ -18,6 +18,12 @@ interface ProfileClaims {
 
 type AccountAction = "UPDATE_PASSWORD" | "CONFIGURE_TOTP";
 
+interface WorkspaceRec {
+  root: string;
+}
+// Résultat structuré d'une opération fichier (jamais une exception IPC brute).
+type WorkspaceOp = { ok: true; [k: string]: unknown } | { ok: false; error: string };
+
 // Actions poussées par le main process (menu natif, deep-link).
 type AppAction = { type: "new-conversation" };
 
@@ -34,6 +40,31 @@ const api = {
   conversations: {
     load: (): Promise<unknown> => ipcRenderer.invoke("conversations:load"),
     save: (data: unknown): Promise<void> => ipcRenderer.invoke("conversations:save", data),
+  },
+  // Espace de travail projet : le client est le SEUL à toucher le disque, confiné à
+  // une racine autorisée par l'utilisateur. L'agent ne fait que demander ; le main
+  // process vérifie chaque chemin contre la racine (voir desktop/workspace.ts).
+  workspace: {
+    choose: (slug: string): Promise<WorkspaceRec | null> =>
+      ipcRenderer.invoke("workspace:choose", slug),
+    get: (slug: string): Promise<WorkspaceRec | null> => ipcRenderer.invoke("workspace:get", slug),
+    clear: (slug: string): Promise<void> => ipcRenderer.invoke("workspace:clear", slug),
+    list: (slug: string, relDir = ""): Promise<WorkspaceOp> =>
+      ipcRenderer.invoke("workspace:list", slug, relDir),
+    read: (slug: string, relPath: string): Promise<WorkspaceOp> =>
+      ipcRenderer.invoke("workspace:read", slug, relPath),
+    write: (slug: string, relPath: string, content: string): Promise<WorkspaceOp> =>
+      ipcRenderer.invoke("workspace:write", slug, relPath, content),
+    edit: (
+      slug: string,
+      relPath: string,
+      oldStr: string,
+      newStr: string,
+      replaceAll = false,
+    ): Promise<WorkspaceOp> =>
+      ipcRenderer.invoke("workspace:edit", slug, relPath, oldStr, newStr, replaceAll),
+    delete: (slug: string, relPath: string): Promise<WorkspaceOp> =>
+      ipcRenderer.invoke("workspace:delete", slug, relPath),
   },
   // Authentification OIDC/PKCE : le flux et les jetons vivent dans le main
   // process ; le renderer n'obtient qu'un statut et un access token.

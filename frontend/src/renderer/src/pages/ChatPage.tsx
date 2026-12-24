@@ -4,6 +4,7 @@ import { observer } from "mobx-react-lite";
 import { AttachmentChip } from "@/components/chat/AttachmentChip";
 import { Composer } from "@/components/chat/Composer";
 import { MessageActions } from "@/components/chat/MessageActions";
+import { ToolApproval } from "@/components/chat/ToolApproval";
 import { ErrorBoundary, InlineErrorFallback } from "@/components/ErrorBoundary";
 import { LogoMark } from "@/components/layout/Brand";
 import { Markdown } from "@/components/markdown/Markdown";
@@ -105,6 +106,7 @@ export const ChatPage = observer(function ChatPage() {
         )}
       </div>
 
+      <ToolApproval />
       <Composer />
     </div>
   );

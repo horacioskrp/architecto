@@ -7,6 +7,7 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     thread_id: str = "default"
     project: str = ""  # slug du projet (scope la mémoire long terme)
+    workspace: str = ""  # nom du dossier de projet associé (active les outils fichier)
 
 
 class ChatResponse(BaseModel):
