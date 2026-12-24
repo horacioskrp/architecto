@@ -147,21 +147,24 @@ export const SettingsModal = observer(function SettingsModal() {
             );
           })}
 
-          {/* Déconnexion épinglée en bas (sessions authentifiées uniquement) */}
-          {auth.enabled && auth.authenticated && (
-            <button
-              type="button"
-              onClick={() => {
-                permissions.reset();
-                void auth.logout();
-                ui.closeSettings();
-              }}
-              className="mt-auto flex items-center gap-2.5 rounded-lg border-t border-border/60 px-2.5 py-2 pt-3 text-sm text-muted-foreground transition-colors hover:text-destructive"
-            >
-              <LogOut className="size-4 shrink-0" />
-              <span className="truncate">Se déconnecter</span>
-            </button>
-          )}
+          {/* Déconnexion épinglée en bas (en dev, sans effet : pas de session) */}
+          <button
+            type="button"
+            onClick={() => {
+              permissions.reset();
+              void auth.logout();
+              ui.closeSettings();
+            }}
+            className="mt-auto flex items-center gap-2.5 rounded-lg border-t border-border/60 px-2.5 py-2 pt-3 text-sm text-muted-foreground transition-colors hover:text-destructive"
+          >
+            <LogOut className="size-4 shrink-0" />
+            <span className="truncate">Se déconnecter</span>
+            {!auth.enabled && (
+              <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                dev
+              </span>
+            )}
+          </button>
         </nav>
 
         {/* Contenu */}
