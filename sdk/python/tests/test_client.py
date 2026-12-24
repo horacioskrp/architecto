@@ -89,7 +89,12 @@ def test_chat_envoie_le_champ_project():
     with _client(cap) as c:
         resp = c.chat("salut", thread_id="t7", project="erp")
     assert resp.answer == "ok"
-    assert cap["json"] == {"message": "salut", "thread_id": "t7", "project": "erp"}
+    assert cap["json"] == {
+        "message": "salut",
+        "thread_id": "t7",
+        "project": "erp",
+        "workspace": "",
+    }
 
 
 def test_stream_chat_parse_les_evenements_sse():
