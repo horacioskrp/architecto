@@ -1,0 +1,45 @@
+{
+  "actions": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "create": "Créer",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "confirm": "Confirmer",
+    "search": "Rechercher",
+    "searchPlaceholder": "Rechercher…",
+    "retry": "Réessayer",
+    "refresh": "Actualiser",
+    "back": "Retour",
+    "loading": "Chargement…",
+    "saving": "Enregistrement…",
+    "all": "Tous",
+    "none": "Aucun"
+  },
+  "state": {
+    "empty": "Aucun élément",
+    "error": "Une erreur est survenue",
+    "loadError": "Échec du chargement",
+    "unauthorized": "Accès non autorisé"
+  },
+  "language": {
+    "label": "Langue",
+    "change": "Changer de langue"
+  },
+  "theme": {
+    "toLight": "Passer en clair",
+    "toDark": "Passer en sombre",
+    "light": "Thème clair",
+    "dark": "Thème sombre"
+  },
+  "pagination": {
+    "page": "Page",
+    "of": "sur",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "rowsPerPage": "Lignes par page"
+  }
+}

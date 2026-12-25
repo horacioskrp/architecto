@@ -7,6 +7,7 @@ import { AuthProvider } from "@/auth/AuthProvider";
 import { ToastProvider } from "@/components/radix/Toast";
 import { TooltipProvider } from "@/components/radix/Tooltip";
 import { ThemeProvider } from "@/components/theme";
+import "@/i18n";
 import "@/index.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

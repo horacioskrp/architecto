@@ -1,0 +1,45 @@
+{
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "add": "Add",
+    "remove": "Remove",
+    "confirm": "Confirm",
+    "search": "Search",
+    "searchPlaceholder": "Search…",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "back": "Back",
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "all": "All",
+    "none": "None"
+  },
+  "state": {
+    "empty": "No items",
+    "error": "An error occurred",
+    "loadError": "Failed to load",
+    "unauthorized": "Access denied"
+  },
+  "language": {
+    "label": "Language",
+    "change": "Change language"
+  },
+  "theme": {
+    "toLight": "Switch to light",
+    "toDark": "Switch to dark",
+    "light": "Light theme",
+    "dark": "Dark theme"
+  },
+  "pagination": {
+    "page": "Page",
+    "of": "of",
+    "previous": "Previous",
+    "next": "Next",
+    "rowsPerPage": "Rows per page"
+  }
+}
