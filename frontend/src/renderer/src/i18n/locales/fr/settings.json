@@ -1,0 +1,118 @@
+{
+  "title": "Paramètres",
+  "logout": "Se déconnecter",
+  "devBadge": "dev",
+  "tabs": {
+    "profile": {
+      "label": "Mon profil",
+      "description": "Vos informations de compte, rôles et sécurité."
+    },
+    "appearance": {
+      "label": "Apparence",
+      "description": "Thème clair, sombre ou automatique."
+    },
+    "usage": {
+      "label": "Ma consommation",
+      "description": "Vos tokens LLM consommés via Architecto."
+    },
+    "knowledge": {
+      "label": "Base de connaissances",
+      "description": "Ancre les réponses de l'agent sur tes documents (RAG)."
+    },
+    "decisions": {
+      "label": "Décisions",
+      "description": "Les ADR mémorisés par l'agent, regroupés par projet."
+    },
+    "workspace": {
+      "label": "Espace de travail",
+      "description": "Le dossier de projet où l'agent lit et écrit, et son activité."
+    }
+  },
+  "appearance": {
+    "theme": "Thème",
+    "themes": {
+      "system": { "label": "Système", "hint": "Suit le thème du système d'exploitation" },
+      "light": { "label": "Clair", "hint": "Fond chaud, texte foncé" },
+      "dark": { "label": "Sombre", "hint": "Charbon chaud, texte clair" }
+    }
+  },
+  "profile": {
+    "user": "Utilisateur",
+    "userDev": "Utilisateur dev",
+    "realmDev": "dev (auth désactivée)",
+    "actionError": "Impossible de démarrer l'action. Réessayez.",
+    "username": "Identifiant",
+    "name": "Nom",
+    "email": "Email",
+    "realm": "Realm",
+    "roles": "Rôles",
+    "rolesCount": "Rôles ({{count}})",
+    "permissions": "Permissions",
+    "security": "Sécurité",
+    "keycloakHint": "La gestion des identifiants est assurée par Keycloak : une fenêtre s'ouvre le temps de l'opération.",
+    "password": "Mot de passe",
+    "passwordHint": "Modifier votre mot de passe de connexion.",
+    "change": "Changer",
+    "twoFactor": "Double authentification (2FA)",
+    "twoFactorHint": "Configurer une application d'authentification (TOTP).",
+    "configure": "Configurer",
+    "securityDisabled": "La gestion du mot de passe et de la 2FA n'est disponible qu'avec l'authentification activée."
+  },
+  "usage": {
+    "empty": "Aucune consommation enregistrée pour l'instant. Vos échanges avec l'agent apparaîtront ici.",
+    "tokens": "Tokens",
+    "calls": "Appels",
+    "inOut": "Entrée / sortie",
+    "byDay": "Par jour",
+    "byModel": "Par modèle"
+  },
+  "knowledge": {
+    "dropTitle": "Clique ou dépose des fichiers",
+    "dropHint": ".md, .txt, .pdf — réingérer un fichier met à jour son contenu",
+    "processed_one": "{{count}} traité",
+    "processed_other": "{{count}} traités",
+    "unchanged_one": "{{count}} inchangé",
+    "unchanged_other": "{{count}} inchangés",
+    "chunksCreated_one": "{{count}} fragment créé",
+    "chunksCreated_other": "{{count}} fragments créés",
+    "rejected": "rejeté(s) : {{list}}",
+    "documents_one": "{{count}} document",
+    "documents_other": "{{count}} documents",
+    "chunks_one": "{{count}} fragment",
+    "chunks_other": "{{count}} fragments",
+    "empty": "Aucun document pour l'instant.",
+    "deleteAria": "Supprimer {{title}}"
+  },
+  "decisions": {
+    "empty": "Aucune décision mémorisée pour l'instant. L'agent en enregistre au fil des conversations (associe un projet dans le composer).",
+    "copyAdrTitle": "Copier en ADR Markdown",
+    "copyAdr": "Copier en ADR",
+    "context": "Contexte",
+    "decision": "Décision",
+    "consequences": "Conséquences"
+  },
+  "workspace": {
+    "desktopOnly": "L'espace de travail n'est disponible que dans l'application de bureau.",
+    "noProject": "Associez d'abord un projet à la conversation (sélecteur de projet du composer). Le dossier de travail est lié à ce projet.",
+    "projectLabel": "Projet",
+    "intro": "Le dossier associé est le seul endroit où l'agent peut lire et écrire ; chaque écriture demande votre accord (sauf projet de confiance).",
+    "folder": "Dossier de travail",
+    "changeFolder": "Changer de dossier",
+    "cutAccess": "Couper l'accès",
+    "noFolder": "Aucun dossier associé. L'agent ne pourra ni lire ni écrire tant qu'un dossier n'est pas choisi.",
+    "chooseFolder": "Associer un dossier…",
+    "trustTitle": "Toujours autoriser les écritures",
+    "trustHint": "Si activé, l'agent écrit dans ce projet sans redemander à chaque fois. Les écritures restent tracées dans le journal ci-dessous.",
+    "denyTitle": "Fichiers/dossiers exclus (denylist)",
+    "denyHint": "Segments supplémentaires à ne jamais exposer, séparés par des virgules. S'ajoute aux exclusions par défaut (.git, .env*, node_modules, clés…) et au .gitignore du projet.",
+    "denySave": "Enregistrer la denylist",
+    "denySaved": "Enregistré",
+    "activityTitle": "Activité fichier récente",
+    "activityEmpty": "Aucune écriture enregistrée pour ce projet.",
+    "op": {
+      "write": "Écriture",
+      "edit": "Édition",
+      "delete": "Suppression"
+    }
+  }
+}

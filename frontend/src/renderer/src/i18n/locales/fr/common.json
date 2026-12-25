@@ -1,0 +1,24 @@
+{
+  "actions": {
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "create": "Créer",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "confirm": "Confirmer",
+    "retry": "Réessayer",
+    "copy": "Copier",
+    "copied": "Copié",
+    "loading": "Chargement…",
+    "back": "Retour"
+  },
+  "language": {
+    "label": "Langue",
+    "hint": "Langue de l'interface",
+    "change": "Changer de langue"
+  }
+}

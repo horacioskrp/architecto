@@ -1,0 +1,118 @@
+{
+  "title": "Settings",
+  "logout": "Sign out",
+  "devBadge": "dev",
+  "tabs": {
+    "profile": {
+      "label": "My profile",
+      "description": "Your account information, roles and security."
+    },
+    "appearance": {
+      "label": "Appearance",
+      "description": "Light, dark or automatic theme."
+    },
+    "usage": {
+      "label": "My usage",
+      "description": "Your LLM tokens consumed via Architecto."
+    },
+    "knowledge": {
+      "label": "Knowledge base",
+      "description": "Grounds the agent's answers in your documents (RAG)."
+    },
+    "decisions": {
+      "label": "Decisions",
+      "description": "The ADRs memorized by the agent, grouped by project."
+    },
+    "workspace": {
+      "label": "Workspace",
+      "description": "The project folder the agent reads and writes, and its activity."
+    }
+  },
+  "appearance": {
+    "theme": "Theme",
+    "themes": {
+      "system": { "label": "System", "hint": "Follows the operating system theme" },
+      "light": { "label": "Light", "hint": "Warm background, dark text" },
+      "dark": { "label": "Dark", "hint": "Warm charcoal, light text" }
+    }
+  },
+  "profile": {
+    "user": "User",
+    "userDev": "Dev user",
+    "realmDev": "dev (auth disabled)",
+    "actionError": "Could not start the action. Try again.",
+    "username": "Username",
+    "name": "Name",
+    "email": "Email",
+    "realm": "Realm",
+    "roles": "Roles",
+    "rolesCount": "Roles ({{count}})",
+    "permissions": "Permissions",
+    "security": "Security",
+    "keycloakHint": "Credential management is handled by Keycloak: a window opens for the duration of the operation.",
+    "password": "Password",
+    "passwordHint": "Change your login password.",
+    "change": "Change",
+    "twoFactor": "Two-factor authentication (2FA)",
+    "twoFactorHint": "Set up an authenticator app (TOTP).",
+    "configure": "Set up",
+    "securityDisabled": "Password and 2FA management is only available with authentication enabled."
+  },
+  "usage": {
+    "empty": "No usage recorded yet. Your exchanges with the agent will appear here.",
+    "tokens": "Tokens",
+    "calls": "Calls",
+    "inOut": "Input / output",
+    "byDay": "By day",
+    "byModel": "By model"
+  },
+  "knowledge": {
+    "dropTitle": "Click or drop files",
+    "dropHint": ".md, .txt, .pdf — re-ingesting a file updates its content",
+    "processed_one": "{{count}} processed",
+    "processed_other": "{{count}} processed",
+    "unchanged_one": "{{count}} unchanged",
+    "unchanged_other": "{{count}} unchanged",
+    "chunksCreated_one": "{{count}} fragment created",
+    "chunksCreated_other": "{{count}} fragments created",
+    "rejected": "rejected: {{list}}",
+    "documents_one": "{{count}} document",
+    "documents_other": "{{count}} documents",
+    "chunks_one": "{{count}} fragment",
+    "chunks_other": "{{count}} fragments",
+    "empty": "No document yet.",
+    "deleteAria": "Delete {{title}}"
+  },
+  "decisions": {
+    "empty": "No decision memorized yet. The agent records them over the course of conversations (associate a project in the composer).",
+    "copyAdrTitle": "Copy as ADR Markdown",
+    "copyAdr": "Copy as ADR",
+    "context": "Context",
+    "decision": "Decision",
+    "consequences": "Consequences"
+  },
+  "workspace": {
+    "desktopOnly": "The workspace is only available in the desktop application.",
+    "noProject": "First associate a project with the conversation (project selector in the composer). The workspace folder is tied to this project.",
+    "projectLabel": "Project",
+    "intro": "The associated folder is the only place where the agent can read and write; each write asks for your approval (unless the project is trusted).",
+    "folder": "Workspace folder",
+    "changeFolder": "Change folder",
+    "cutAccess": "Cut off access",
+    "noFolder": "No folder associated. The agent cannot read or write until a folder is chosen.",
+    "chooseFolder": "Associate a folder…",
+    "trustTitle": "Always allow writes",
+    "trustHint": "When enabled, the agent writes to this project without asking each time. Writes remain traced in the log below.",
+    "denyTitle": "Excluded files/folders (denylist)",
+    "denyHint": "Extra segments to never expose, comma-separated. Adds to the default exclusions (.git, .env*, node_modules, keys…) and to the project's .gitignore.",
+    "denySave": "Save denylist",
+    "denySaved": "Saved",
+    "activityTitle": "Recent file activity",
+    "activityEmpty": "No write recorded for this project.",
+    "op": {
+      "write": "Write",
+      "edit": "Edit",
+      "delete": "Delete"
+    }
+  }
+}

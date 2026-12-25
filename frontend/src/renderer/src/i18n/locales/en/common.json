@@ -1,0 +1,24 @@
+{
+  "actions": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "add": "Add",
+    "remove": "Remove",
+    "confirm": "Confirm",
+    "retry": "Retry",
+    "copy": "Copy",
+    "copied": "Copied",
+    "loading": "Loading…",
+    "back": "Back"
+  },
+  "language": {
+    "label": "Language",
+    "hint": "Interface language",
+    "change": "Change language"
+  }
+}

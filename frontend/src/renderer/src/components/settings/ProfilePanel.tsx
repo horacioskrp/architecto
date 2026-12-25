@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { KeyRound, Loader2, Shield, ShieldCheck } from "lucide-react";
 
 import type { AccountAction } from "@/stores/AuthStore";
@@ -16,13 +17,14 @@ function groupPermissions(perms: string[]): [string, string[]][] {
 }
 
 export const ProfilePanel = observer(function ProfilePanel() {
+  const { t } = useTranslation("settings");
   const { auth, permissions } = useStores();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const p = auth.profile;
-  const displayName = p?.name || p?.username || (auth.enabled ? "Utilisateur" : "Utilisateur dev");
-  const realmLabel = auth.enabled ? "architecto-corp" : "dev (auth désactivée)";
+  const displayName = p?.name || p?.username || (auth.enabled ? t("profile.user") : t("profile.userDev"));
+  const realmLabel = auth.enabled ? "architecto-corp" : t("profile.realmDev");
   const canManage = auth.enabled && auth.authenticated;
 
   const permGroups = useMemo(() => {
@@ -36,7 +38,7 @@ export const ProfilePanel = observer(function ProfilePanel() {
     try {
       await auth.startAccountAction(action);
     } catch {
-      setError("Impossible de démarrer l'action. Réessayez.");
+      setError(t("profile.actionError"));
     } finally {
       setBusy(false);
     }
@@ -58,14 +60,20 @@ export const ProfilePanel = observer(function ProfilePanel() {
       </div>
 
       <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1.5 text-sm">
-        <Row label="Identifiant" value={p?.username} />
-        <Row label="Nom" value={p?.name} />
-        <Row label="Email" value={p?.email} />
-        <Row label="Realm" value={realmLabel} />
+        <Row label={t("profile.username")} value={p?.username} />
+        <Row label={t("profile.name")} value={p?.name} />
+        <Row label={t("profile.email")} value={p?.email} />
+        <Row label={t("profile.realm")} value={realmLabel} />
       </dl>
 
       {/* Rôles & permissions */}
-      <Section title={`Rôles${permissions.roles.length ? ` (${permissions.roles.length})` : ""}`}>
+      <Section
+        title={
+          permissions.roles.length
+            ? t("profile.rolesCount", { count: permissions.roles.length })
+            : t("profile.roles")
+        }
+      >
         <div className="flex flex-wrap gap-1.5">
           {permissions.roles.length > 0 ? (
             permissions.roles.map((r) => (
@@ -83,7 +91,7 @@ export const ProfilePanel = observer(function ProfilePanel() {
       </Section>
 
       {permGroups.length > 0 && (
-        <Section title="Permissions">
+        <Section title={t("profile.permissions")}>
           <div className="flex flex-col gap-2">
             {permGroups.map(([resource, keys]) => (
               <div key={resource} className="flex flex-wrap items-center gap-1.5">
@@ -105,7 +113,7 @@ export const ProfilePanel = observer(function ProfilePanel() {
       )}
 
       {/* Sécurité */}
-      <Section title="Sécurité">
+      <Section title={t("profile.security")}>
         {error && (
           <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
@@ -115,22 +123,21 @@ export const ProfilePanel = observer(function ProfilePanel() {
           <div className="flex flex-col gap-3">
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
               <Shield className="mt-0.5 size-4 shrink-0" />
-              La gestion des identifiants est assurée par Keycloak : une fenêtre
-              s'ouvre le temps de l'opération.
+              {t("profile.keycloakHint")}
             </p>
             <SecurityRow
-              title="Mot de passe"
-              hint="Modifier votre mot de passe de connexion."
+              title={t("profile.password")}
+              hint={t("profile.passwordHint")}
               icon={<KeyRound className="size-4" />}
-              label="Changer"
+              label={t("profile.change")}
               busy={busy}
               onClick={() => void run("UPDATE_PASSWORD")}
             />
             <SecurityRow
-              title="Double authentification (2FA)"
-              hint="Configurer une application d'authentification (TOTP)."
+              title={t("profile.twoFactor")}
+              hint={t("profile.twoFactorHint")}
               icon={<ShieldCheck className="size-4" />}
-              label="Configurer"
+              label={t("profile.configure")}
               busy={busy}
               onClick={() => void run("CONFIGURE_TOTP")}
             />
@@ -138,8 +145,7 @@ export const ProfilePanel = observer(function ProfilePanel() {
         ) : (
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <Shield className="mt-0.5 size-4 shrink-0" />
-            La gestion du mot de passe et de la 2FA n'est disponible qu'avec
-            l'authentification activée.
+            {t("profile.securityDisabled")}
           </p>
         )}
       </Section>
