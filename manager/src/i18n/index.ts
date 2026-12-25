@@ -37,6 +37,18 @@ export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   en: "English",
 };
 
+/** Étiquettes BCP-47 pour Intl (dates, nombres) selon la langue active. */
+const LOCALE_TAGS: Record<SupportedLanguage, string> = {
+  fr: "fr-FR",
+  en: "en-US",
+};
+
+/** Étiquette de locale (Intl) à partir d'un code langue i18next. */
+export function localeTag(lng: string): string {
+  const base = lng.split("-")[0] as SupportedLanguage;
+  return LOCALE_TAGS[base] ?? LOCALE_TAGS.fr;
+}
+
 /** Espaces de noms chargés (un par domaine fonctionnel). */
 export const I18N_NAMESPACES = [
   "common",

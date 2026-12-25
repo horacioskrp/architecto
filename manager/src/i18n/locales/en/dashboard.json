@@ -1,1 +1,62 @@
-{}
+{
+  "title": "Dashboard",
+  "subtitle": "Platform overview: teams, users, roles, knowledge and audit.",
+  "stats": {
+    "teams": "Teams",
+    "users": "Users",
+    "corpRoles": "Corp roles",
+    "sources": "Sources"
+  },
+  "usage": {
+    "title": "Token usage",
+    "periods": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "loadError": "Failed to load.",
+    "empty": "No usage over this period.",
+    "totalTokens": "Total tokens",
+    "calls": "Model calls",
+    "promptTokens": "Input (prompt)",
+    "completionTokens": "Output (completion)",
+    "byHour": "By hour",
+    "byDay": "By day",
+    "topUsers": "Top consumers",
+    "byModel": "By model",
+    "modelCalls_one": "{{tokens}} · {{count}} call",
+    "modelCalls_other": "{{tokens}} · {{count}} calls"
+  },
+  "recent": {
+    "title": "Recent activity",
+    "count_one": "{{count}} event",
+    "count_other": "{{count}} events",
+    "timestamp": "Timestamp",
+    "action": "Action",
+    "target": "Target",
+    "empty": "No events."
+  },
+  "knowledge": {
+    "title": "Knowledge base",
+    "aside": "Total",
+    "chunks": "chunks",
+    "enterprise": "Enterprise",
+    "teams": "Teams",
+    "sources_one": "{{count}} source",
+    "sources_other": "{{count}} sources"
+  },
+  "usersPanel": {
+    "title": "Users",
+    "activePct": "{{pct}}% active",
+    "active": "Active",
+    "disabled": "Disabled"
+  },
+  "overview": {
+    "title": "Overview",
+    "aside": "Platform",
+    "indexedChunks": "Indexed chunks",
+    "auditEvents": "Audit events",
+    "corpRoles": "Corp roles",
+    "activeTeams": "Active teams"
+  }
+}

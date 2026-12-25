@@ -1,1 +1,62 @@
-{}
+{
+  "title": "Tableau de bord",
+  "subtitle": "Vue d'ensemble de la plateforme : teams, utilisateurs, rôles, connaissances et audit.",
+  "stats": {
+    "teams": "Teams",
+    "users": "Utilisateurs",
+    "corpRoles": "Rôles corp",
+    "sources": "Sources"
+  },
+  "usage": {
+    "title": "Consommation de tokens",
+    "periods": {
+      "day": "Jour",
+      "week": "Semaine",
+      "month": "Mois"
+    },
+    "loadError": "Chargement impossible.",
+    "empty": "Aucune consommation sur cette période.",
+    "totalTokens": "Tokens au total",
+    "calls": "Appels au modèle",
+    "promptTokens": "Entrée (prompt)",
+    "completionTokens": "Sortie (réponse)",
+    "byHour": "Par heure",
+    "byDay": "Par jour",
+    "topUsers": "Top consommateurs",
+    "byModel": "Par modèle",
+    "modelCalls_one": "{{tokens}} · {{count}} appel",
+    "modelCalls_other": "{{tokens}} · {{count}} appels"
+  },
+  "recent": {
+    "title": "Activité récente",
+    "count_one": "{{count}} évènement",
+    "count_other": "{{count}} évènements",
+    "timestamp": "Horodatage",
+    "action": "Action",
+    "target": "Cible",
+    "empty": "Aucun évènement."
+  },
+  "knowledge": {
+    "title": "Base de connaissances",
+    "aside": "Total",
+    "chunks": "chunks",
+    "enterprise": "Entreprise",
+    "teams": "Teams",
+    "sources_one": "{{count}} source",
+    "sources_other": "{{count}} sources"
+  },
+  "usersPanel": {
+    "title": "Utilisateurs",
+    "activePct": "{{pct}}% actifs",
+    "active": "Actifs",
+    "disabled": "Désactivés"
+  },
+  "overview": {
+    "title": "Vue d'ensemble",
+    "aside": "Plateforme",
+    "indexedChunks": "Chunks indexés",
+    "auditEvents": "Évènements d'audit",
+    "corpRoles": "Rôles corp",
+    "activeTeams": "Teams actives"
+  }
+}
