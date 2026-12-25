@@ -1,0 +1,76 @@
+{
+  "actions": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "create": "Créer",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "confirm": "Confirmer",
+    "search": "Rechercher",
+    "searchPlaceholder": "Rechercher…",
+    "retry": "Réessayer",
+    "refresh": "Actualiser",
+    "back": "Retour",
+    "loading": "Chargement…",
+    "saving": "Enregistrement…",
+    "all": "Tous",
+    "none": "Aucun"
+  },
+  "state": {
+    "empty": "Aucun élément",
+    "error": "Une erreur est survenue",
+    "loadError": "Échec du chargement",
+    "unauthorized": "Accès non autorisé"
+  },
+  "apiErrors": {
+    "401": "Session expirée ou non autorisée.",
+    "403": "Accès refusé (rôle manager requis).",
+    "409": "Existe déjà.",
+    "404": "Introuvable.",
+    "503": "Annuaire d'identité indisponible.",
+    "502": "Erreur de l'annuaire d'identité.",
+    "generic": "Erreur ({{status}}).",
+    "invalidAuthResponse": "Réponse d'authentification invalide.",
+    "loginRefused": "Connexion refusée : {{error}}"
+  },
+  "language": {
+    "label": "Langue",
+    "change": "Changer de langue"
+  },
+  "accountAction": {
+    "password": "Mot de passe",
+    "totp": "Double authentification",
+    "generic": "Action",
+    "updated": "{{label}} mis à jour.",
+    "cancelled": "{{label}} : action annulée.",
+    "failed": "{{label}} : l'action a échoué."
+  },
+  "theme": {
+    "toLight": "Passer en clair",
+    "toDark": "Passer en sombre",
+    "light": "Thème clair",
+    "dark": "Thème sombre"
+  },
+  "pagination": {
+    "page": "Page",
+    "of": "sur",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "rowsPerPage": "Lignes par page"
+  },
+  "table": {
+    "searchPlaceholder": "Filtrer…",
+    "actions": "Actions",
+    "noFilterResult": "Aucun résultat pour ce filtre.",
+    "noResult": "Aucun résultat",
+    "result_one": "{{count}} résultat",
+    "result_other": "{{count}} résultats",
+    "rowsPerPage": "Lignes par page",
+    "pageOf": "Page {{current}} / {{total}}",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante"
+  }
+}

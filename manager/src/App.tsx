@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { PermissionsProvider } from "@/auth/permissions";
@@ -18,6 +19,7 @@ import { RolesPage } from "@/pages/RolesPage";
 import { UsersPage } from "@/pages/UsersPage";
 
 export function App() {
+  const { t } = useTranslation("common");
   const { booting, enabled, authenticated } = useAuth();
   const { notify } = useToast();
 
@@ -30,19 +32,19 @@ export function App() {
     if (!result) return;
     const label =
       result.action === "UPDATE_PASSWORD"
-        ? "Mot de passe"
+        ? t("accountAction.password")
         : result.action === "CONFIGURE_TOTP"
-          ? "Double authentification"
-          : "Action";
-    if (result.status === "success") notify(`${label} mis à jour.`, "success");
-    else if (result.status === "cancelled") notify(`${label} : action annulée.`, "error");
-    else notify(`${label} : l'action a échoué.`, "error");
-  }, [booting, notify]);
+          ? t("accountAction.totp")
+          : t("accountAction.generic");
+    if (result.status === "success") notify(t("accountAction.updated", { label }), "success");
+    else if (result.status === "cancelled") notify(t("accountAction.cancelled", { label }), "error");
+    else notify(t("accountAction.failed", { label }), "error");
+  }, [booting, notify, t]);
 
   if (booting) {
     return (
       <div className="flex h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-        Chargement…
+        {t("actions.loading")}
       </div>
     );
   }

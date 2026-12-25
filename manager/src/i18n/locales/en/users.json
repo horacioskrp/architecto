@@ -1,0 +1,90 @@
+{
+  "title": "Users",
+  "subtitle": "Corp realm directory (via the Keycloak Admin API).",
+  "columns": {
+    "user": "User",
+    "roles": "Role",
+    "created": "Created",
+    "status": "Status"
+  },
+  "status": {
+    "active": "Active",
+    "disabled": "Disabled",
+    "enableAria": "Enable {{name}}"
+  },
+  "table": {
+    "empty": "No users."
+  },
+  "filters": {
+    "roleAria": "Filter by role",
+    "allRoles": "All roles",
+    "statusAria": "Filter by status",
+    "allStatuses": "All statuses",
+    "active": "Active",
+    "disabled": "Disabled",
+    "reset": "Reset"
+  },
+  "actions": {
+    "invite": "Invite",
+    "details": "View details",
+    "usage": "Token usage",
+    "assignRole": "Assign role"
+  },
+  "invite": {
+    "title": "Invite a user",
+    "subtitle": "Creates an account in the corp realm (Keycloak).",
+    "submit": "Invite",
+    "submitting": "Inviting…",
+    "username": "Username",
+    "usernamePlaceholder": "jsmith",
+    "email": "Email",
+    "emailPlaceholder": "j.smith@acme.io"
+  },
+  "assign": {
+    "title": "Assign a role to {{name}}",
+    "subtitle": "Assigns a corp realm (application) role to this user.",
+    "submit": "Assign",
+    "submitting": "Assigning…",
+    "roleLabel": "Role",
+    "rolePlaceholder": "Choose a role…",
+    "noRole": "No role"
+  },
+  "detail": {
+    "subtitle": "User details (corp realm).",
+    "id": "ID",
+    "email": "Email",
+    "createdAt": "Created on",
+    "roles": "Roles"
+  },
+  "usage": {
+    "title": "Usage — {{name}}",
+    "subtitle": "LLM tokens consumed by this user (Architecto agent).",
+    "empty": "No usage recorded for this user.",
+    "totalTokens": "Total tokens",
+    "calls": "Model calls",
+    "promptTokens": "Input tokens (prompt)",
+    "completionTokens": "Output tokens (completion)",
+    "byDay": "By day",
+    "byModel": "By model",
+    "model": "Model",
+    "modelCalls": "Calls",
+    "modelTokens": "Tokens"
+  },
+  "disable": {
+    "title": "Disable user?",
+    "description": "{{name}} will no longer be able to sign in until re-enabled.",
+    "confirm": "Disable"
+  },
+  "toast": {
+    "invited": "Invitation sent to {{email}}.",
+    "enabled": "{{name}} enabled.",
+    "disabled": "{{name}} disabled.",
+    "roleAssigned": "Role “{{role}}” assigned to {{name}}."
+  },
+  "errors": {
+    "load": "Failed to load.",
+    "invite": "Could not invite.",
+    "action": "Action failed.",
+    "assign": "Could not assign."
+  }
+}

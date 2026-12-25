@@ -1,0 +1,92 @@
+{
+  "title": "Roles",
+  "subtitle": "Platform roles, per realm. Permissions (per resource) drive access (manager console and client app).",
+  "readonly": "read-only",
+  "columns": {
+    "role": "Role",
+    "description": "Description",
+    "permissions": "Permissions"
+  },
+  "source": {
+    "customShort": "custom",
+    "custom": "Custom",
+    "builtin": "Built-in"
+  },
+  "table": {
+    "searchPlaceholder": "Filter roles…",
+    "empty": "No roles."
+  },
+  "actions": {
+    "show": "View",
+    "edit": "Edit",
+    "managePerms": "Manage permissions",
+    "delete": "Delete",
+    "create": "Create role"
+  },
+  "editor": {
+    "noResource": "No resource for this realm.",
+    "checkAll": "Check all",
+    "uncheckAll": "Uncheck all",
+    "required": " · required"
+  },
+  "permList": {
+    "empty": "No permissions."
+  },
+  "fields": {
+    "name": "Role name",
+    "namePlaceholder": "beta-tester",
+    "descriptionOptional": "Description (optional)",
+    "description": "Description",
+    "descPlaceholderCreate": "Early access to new features",
+    "descPlaceholderEdit": "Role description"
+  },
+  "create": {
+    "title": "Create role",
+    "subtitle": "Creates a custom role in “{{realm}}” (Keycloak).",
+    "submit": "Create",
+    "submitting": "Creating…",
+    "permsTitle": "Permissions (optional)",
+    "permsHint": "Check the allowed actions, per resource. Editable at any time afterwards."
+  },
+  "edit": {
+    "title": "Edit “{{name}}”",
+    "subtitle": "Edit the role's name and description. Permissions are managed via “Manage permissions”."
+  },
+  "managePerms": {
+    "title": "Permissions of “{{name}}”",
+    "subtitle": "Add or remove permissions, per resource. They drive actual access.",
+    "hint": "Check to add, uncheck to remove.",
+    "selectedCount": "{{count}} selected",
+    "builtinNote": "Built-in role: its name and description are fixed (catalog). Only its permissions can be adjusted here.",
+    "lockedNote": " “roles:update” remains required (anti-lockout)."
+  },
+  "show": {
+    "stats": {
+      "permissions": "Permissions",
+      "resources": "Resources",
+      "users": "Users"
+    },
+    "description": "Description",
+    "permissions": "Permissions",
+    "usersHeading": "Users ({{count}})"
+  },
+  "delete": {
+    "title": "Delete role?",
+    "descriptionWithUsers": "Warning: {{count}} user(s) carry “{{name}}” ({{names}}). They will lose it. The role will be removed from the realm (Keycloak).",
+    "description": "Role “{{name}}” will be removed from its realm (Keycloak). Users who carry it will lose it."
+  },
+  "toast": {
+    "created": "Role “{{name}}” created.",
+    "updated": "Role “{{name}}” updated.",
+    "permsUpdated": "Permissions of “{{name}}” updated.",
+    "deleted": "Role “{{name}}” deleted."
+  },
+  "errors": {
+    "load": "Failed to load.",
+    "invalidName": "Invalid name (letters, digits, . _ : - ; min. 2 chars).",
+    "create": "Could not create.",
+    "nameConflict": "A role already has this name.",
+    "update": "Could not update.",
+    "delete": "Could not delete."
+  }
+}

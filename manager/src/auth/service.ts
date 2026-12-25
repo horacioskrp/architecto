@@ -2,6 +2,7 @@
 // détient le jeton EN MÉMOIRE. `client.ts` et le `AuthProvider` l'utilisent.
 // Le detail d'erreur (corps Keycloak) reste confiné ici.
 import { config } from "@/config";
+import i18n from "@/i18n";
 
 import {
   type TokenResponse,
@@ -120,11 +121,11 @@ export async function completeLogin(): Promise<void> {
 
   if (error) {
     cleanUrl();
-    throw new Error(`Connexion refusée : ${error}`);
+    throw new Error(i18n.t("apiErrors.loginRefused", { ns: "common", error }));
   }
   if (!code || !saved || saved.state !== state) {
     cleanUrl();
-    throw new Error("Réponse d'authentification invalide.");
+    throw new Error(i18n.t("apiErrors.invalidAuthResponse", { ns: "common" }));
   }
   const resp = await exchange(
     authorizationCodeBody({

@@ -1,0 +1,86 @@
+{
+  "title": "Teams",
+  "subtitle": "Isolated platform teams: attach users and manage each team.",
+  "roleOptions": {
+    "member": "Member",
+    "projectOwner": "Project owner",
+    "manager": "Manager",
+    "auditor": "Auditor"
+  },
+  "columns": {
+    "name": "Name",
+    "status": "Status",
+    "description": "Description",
+    "members": "Attached members"
+  },
+  "status": {
+    "enabled": "Enabled",
+    "disabled": "Disabled"
+  },
+  "table": {
+    "empty": "No teams."
+  },
+  "actions": {
+    "manage": "Manage team",
+    "rowActions": "Actions for {{name}}",
+    "edit": "Edit",
+    "disable": "Disable",
+    "enable": "Enable",
+    "delete": "Delete"
+  },
+  "create": {
+    "button": "Create",
+    "title": "New team",
+    "subtitle": "Creates an isolated platform tenant.",
+    "submit": "Create team",
+    "submitting": "Creating…",
+    "namePlaceholder": "ACME Corp",
+    "descPlaceholder": "Purpose of this team (optional)…",
+    "slugGenerated": "Generated slug:"
+  },
+  "fields": {
+    "name": "Name",
+    "description": "Description"
+  },
+  "edit": {
+    "title": "Edit “{{name}}”"
+  },
+  "manage": {
+    "title": "Members of “{{name}}”",
+    "membersHeading": "Attached members ({{count}})",
+    "noMember": "No attached users.",
+    "detach": "Detach",
+    "detachUser": "Detach {{name}}",
+    "roleOf": "Role of {{name}}",
+    "attachHeading": "Attach a user",
+    "attachUserAria": "User to attach",
+    "attachPlaceholder": "Choose a user…",
+    "subPlaceholder": "Keycloak sub (uuid)…",
+    "roleAria": "Role",
+    "attach": "Attach",
+    "attaching": "Adding…"
+  },
+  "delete": {
+    "title": "Delete team?",
+    "description": "“{{name}}” and its attachments will be permanently deleted. Documents already ingested under this team will no longer be attached to any team."
+  },
+  "toast": {
+    "created": "Team “{{name}}” created.",
+    "updated": "Team updated.",
+    "enabled": "Team “{{name}}” re-enabled.",
+    "disabled": "Team “{{name}}” disabled.",
+    "deleted": "Team “{{name}}” deleted.",
+    "attached": "User attached.",
+    "roleUpdated": "Role updated.",
+    "detached": "User detached."
+  },
+  "errors": {
+    "load": "Failed to load.",
+    "create": "Could not create.",
+    "update": "Could not update.",
+    "action": "Action failed.",
+    "delete": "Could not delete.",
+    "attach": "Could not attach.",
+    "detach": "Could not detach."
+  }
+}

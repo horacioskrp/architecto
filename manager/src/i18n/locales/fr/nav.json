@@ -1,0 +1,31 @@
+{
+  "sections": {
+    "pilotage": "Pilotage",
+    "configurer": "Configurer",
+    "gerer": "Gérer"
+  },
+  "items": {
+    "dashboard": "Tableau de bord",
+    "orgs": "Teams",
+    "users": "Utilisateurs",
+    "roles": "Rôles",
+    "permissions": "Permissions",
+    "knowledge": "Connaissances",
+    "memory": "Mémoire",
+    "audit": "Audit"
+  },
+  "sidebar": {
+    "searchPlaceholder": "Rechercher…",
+    "searchAria": "Rechercher dans le menu",
+    "collapse": "Réduire la barre latérale",
+    "expand": "Agrandir la barre latérale"
+  },
+  "user": {
+    "session": "Session",
+    "profile": "Mon profil",
+    "logout": "Se déconnecter",
+    "authDisabled": "Auth désactivée (dev)",
+    "admin": "Administrateur",
+    "devAdmin": "Dev admin"
+  }
+}

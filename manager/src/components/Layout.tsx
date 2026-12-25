@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   MdDarkMode,
   MdExpandMore,
@@ -21,6 +22,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { usePermissions } from "@/auth/permissions";
 import { useAuth } from "@/auth/useAuth";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import {
   DropdownContent,
   DropdownItem,
@@ -33,50 +35,52 @@ import { useTheme } from "@/components/theme";
 import { cn } from "@/lib/cn";
 
 // `perm` : permission minimale pour voir l'entrée (gating par permission).
-type NavItem = { to: string; label: string; icon: typeof MdSearch; perm: string };
+// `labelKey` : clé i18n (espace de noms « nav ») du libellé.
+type NavItem = { to: string; labelKey: string; icon: typeof MdSearch; perm: string };
 
-const SECTIONS: { label: string; items: NavItem[] }[] = [
+const SECTIONS: { labelKey: string; items: NavItem[] }[] = [
   {
-    label: "Pilotage",
+    labelKey: "sections.pilotage",
     items: [
-      { to: "/dashboard", label: "Tableau de bord", icon: MdOutlineSpaceDashboard, perm: "dashboard:view" },
+      { to: "/dashboard", labelKey: "items.dashboard", icon: MdOutlineSpaceDashboard, perm: "dashboard:view" },
     ],
   },
   {
-    label: "Configurer",
-    items: [{ to: "/orgs", label: "Teams", icon: MdOutlineBusiness, perm: "teams:view" }],
+    labelKey: "sections.configurer",
+    items: [{ to: "/orgs", labelKey: "items.orgs", icon: MdOutlineBusiness, perm: "teams:view" }],
   },
   {
-    label: "Gérer",
+    labelKey: "sections.gerer",
     items: [
-      { to: "/users", label: "Utilisateurs", icon: MdOutlinePeople, perm: "users:view" },
+      { to: "/users", labelKey: "items.users", icon: MdOutlinePeople, perm: "users:view" },
       {
         to: "/roles",
-        label: "Rôles",
+        labelKey: "items.roles",
         icon: MdOutlineAdminPanelSettings,
         perm: "roles:view",
       },
       {
         to: "/permissions",
-        label: "Permissions",
+        labelKey: "items.permissions",
         icon: MdOutlineVpnKey,
         perm: "roles:view",
       },
-      { to: "/knowledge", label: "Connaissances", icon: MdOutlineMenuBook, perm: "knowledge:view" },
-      { to: "/memory", label: "Mémoire", icon: MdOutlineLightbulb, perm: "memory:view" },
-      { to: "/audit", label: "Audit", icon: MdHistory, perm: "audit:view" },
+      { to: "/knowledge", labelKey: "items.knowledge", icon: MdOutlineMenuBook, perm: "knowledge:view" },
+      { to: "/memory", labelKey: "items.memory", icon: MdOutlineLightbulb, perm: "memory:view" },
+      { to: "/audit", labelKey: "items.audit", icon: MdHistory, perm: "audit:view" },
     ],
   },
 ];
 
 function ThemeToggle({ className }: { className?: string }) {
+  const { t } = useTranslation("common");
   const { resolved, toggle } = useTheme();
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={resolved === "dark" ? "Passer en clair" : "Passer en sombre"}
-      title={resolved === "dark" ? "Thème clair" : "Thème sombre"}
+      aria-label={resolved === "dark" ? t("theme.toLight") : t("theme.toDark")}
+      title={resolved === "dark" ? t("theme.light") : t("theme.dark")}
       className={cn(
         "grid size-9 shrink-0 place-items-center rounded-md text-sidebar-foreground outline-none transition-colors hover:bg-white/5 hover:text-white focus-visible:ring-1 focus-visible:ring-ring",
         className,
@@ -88,6 +92,7 @@ function ThemeToggle({ className }: { className?: string }) {
 }
 
 export function Layout() {
+  const { t } = useTranslation("nav");
   const { enabled, authenticated, logout, username, name } = useAuth();
   const { can } = usePermissions();
   const navigate = useNavigate();
@@ -95,19 +100,19 @@ export function Layout() {
   const [query, setQuery] = useState("");
 
   const userLabel =
-    name || username || (enabled && authenticated ? "Administrateur" : "Dev admin");
+    name || username || (enabled && authenticated ? t("user.admin") : t("user.devAdmin"));
 
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
     return SECTIONS.map((s) => ({
       ...s,
       // Gating par permission : on ne montre que les entrées autorisées,
-      // puis on applique le filtre de recherche.
+      // puis on applique le filtre de recherche (sur le libellé traduit).
       items: s.items.filter(
-        (i) => can(i.perm) && (!q || i.label.toLowerCase().includes(q)),
+        (i) => can(i.perm) && (!q || t(i.labelKey).toLowerCase().includes(q)),
       ),
     })).filter((s) => s.items.length > 0);
-  }, [query, can]);
+  }, [query, can, t]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -125,7 +130,7 @@ export function Layout() {
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? "Agrandir la barre latérale" : "Réduire la barre latérale"}
+            aria-label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
             className="grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground outline-none transition-colors hover:bg-white/5 hover:text-white focus-visible:ring-1 focus-visible:ring-ring"
           >
             {collapsed ? (
@@ -144,8 +149,8 @@ export function Layout() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher…"
-                aria-label="Rechercher dans le menu"
+                placeholder={t("sidebar.searchPlaceholder")}
+                aria-label={t("sidebar.searchAria")}
                 className="h-9 w-full rounded-md border border-sidebar-border bg-white/5 py-1.5 pl-8 pr-3 text-sm text-white outline-none transition-colors placeholder:text-sidebar-foreground/60 focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
@@ -155,20 +160,20 @@ export function Layout() {
         {/* Navigation */}
         <nav className="scroll-thin flex-1 overflow-y-auto px-3">
           {sections.map((section) => (
-            <div key={section.label} className="mb-5">
+            <div key={section.labelKey} className="mb-5">
               {collapsed ? (
                 <div className="mx-2 mb-2 h-px bg-sidebar-border" />
               ) : (
                 <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/50">
-                  {section.label}
+                  {t(section.labelKey)}
                 </p>
               )}
               <div className="space-y-1">
-                {section.items.map(({ to, label, icon: Icon }) => (
+                {section.items.map(({ to, labelKey, icon: Icon }) => (
                   <NavLink
                     key={to}
                     to={to}
-                    title={collapsed ? label : undefined}
+                    title={collapsed ? t(labelKey) : undefined}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center gap-3 rounded-md py-2 text-sm font-medium transition-colors",
@@ -180,7 +185,7 @@ export function Layout() {
                     }
                   >
                     <Icon className="size-[18px] shrink-0" />
-                    {!collapsed && label}
+                    {!collapsed && t(labelKey)}
                   </NavLink>
                 ))}
               </div>
@@ -205,32 +210,33 @@ export function Layout() {
                   <>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-white">{userLabel}</span>
-                      <span className="block text-xs text-sidebar-foreground/60">Session</span>
+                      <span className="block text-xs text-sidebar-foreground/60">{t("user.session")}</span>
                     </span>
                     <MdExpandMore className="size-4 shrink-0 text-sidebar-foreground/60" />
                   </>
                 )}
               </DropdownTrigger>
               <DropdownContent side="top" align="start">
-                <DropdownLabel>Session</DropdownLabel>
+                <DropdownLabel>{t("user.session")}</DropdownLabel>
                 <DropdownSeparator />
                 <DropdownItem onSelect={() => navigate("/profile")}>
                   <MdOutlineAccountCircle className="size-4" />
-                  Mon profil
+                  {t("user.profile")}
                 </DropdownItem>
                 {enabled && authenticated ? (
                   <>
                     <DropdownSeparator />
                     <DropdownItem tone="danger" onSelect={logout}>
                       <MdLogout className="size-4" />
-                      Se déconnecter
+                      {t("user.logout")}
                     </DropdownItem>
                   </>
                 ) : (
-                  <DropdownItem>Auth désactivée (dev)</DropdownItem>
+                  <DropdownItem>{t("user.authDisabled")}</DropdownItem>
                 )}
               </DropdownContent>
             </DropdownMenu>
+            {!collapsed && <LanguageToggle />}
             {!collapsed && <ThemeToggle />}
           </div>
         </div>

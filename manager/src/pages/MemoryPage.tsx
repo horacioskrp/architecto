@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MdOutlineLightbulb, MdVisibility } from "react-icons/md";
 
 import { ApiError, listDecisions, listProjects } from "@/api/client";
@@ -16,6 +17,7 @@ function statusTone(status: string): "slate" | "teal" | "red" {
 }
 
 function DecisionCard({ d }: { d: Decision }) {
+  const { t } = useTranslation("memory");
   return (
     <article className="rounded-lg border bg-card p-4">
       <header className="mb-3 flex items-start justify-between gap-3">
@@ -25,19 +27,19 @@ function DecisionCard({ d }: { d: Decision }) {
       <dl className="space-y-3 text-sm">
         {d.context && (
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Contexte</dt>
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("decision.context")}</dt>
             <dd className="mt-1 whitespace-pre-wrap text-foreground">{d.context}</dd>
           </div>
         )}
         {d.decision && (
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Décision</dt>
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("decision.decision")}</dt>
             <dd className="mt-1 whitespace-pre-wrap text-foreground">{d.decision}</dd>
           </div>
         )}
         {d.consequences && (
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Conséquences</dt>
+            <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("decision.consequences")}</dt>
             <dd className="mt-1 whitespace-pre-wrap text-foreground">{d.consequences}</dd>
           </div>
         )}
@@ -47,6 +49,7 @@ function DecisionCard({ d }: { d: Decision }) {
 }
 
 export function MemoryPage() {
+  const { t } = useTranslation("memory");
   const [projects, setProjects] = useState<MemoryProject[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -60,9 +63,9 @@ export function MemoryPage() {
       setLoadError(null);
       setProjects(await listProjects());
     } catch (e) {
-      setLoadError(e instanceof ApiError ? e.message : "Chargement impossible.");
+      setLoadError(e instanceof ApiError ? e.message : t("loadError"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -76,50 +79,50 @@ export function MemoryPage() {
     try {
       setDecisions(await listDecisions(p.slug));
     } catch (e) {
-      setDecisionsError(e instanceof ApiError ? e.message : "Chargement des décisions impossible.");
+      setDecisionsError(e instanceof ApiError ? e.message : t("decisionsError"));
     } finally {
       setLoadingDecisions(false);
     }
-  }, []);
+  }, [t]);
 
-  const columns: Column<MemoryProject>[] = [
-    {
-      key: "name",
-      header: "Projet",
-      render: (p) => (
-        <div>
-          <div className="font-medium text-foreground">{p.name}</div>
-          <div className="font-mono text-xs text-muted-foreground">{p.slug}</div>
-        </div>
-      ),
-    },
-    {
-      key: "decisions",
-      header: "Décisions",
-      render: (p) => <Badge tone="slate">{p.decision_count}</Badge>,
-    },
-  ];
+  const columns: Column<MemoryProject>[] = useMemo(
+    () => [
+      {
+        key: "name",
+        header: t("columns.project"),
+        render: (p) => (
+          <div>
+            <div className="font-medium text-foreground">{p.name}</div>
+            <div className="font-mono text-xs text-muted-foreground">{p.slug}</div>
+          </div>
+        ),
+      },
+      {
+        key: "decisions",
+        header: t("columns.decisions"),
+        render: (p) => <Badge tone="slate">{p.decision_count}</Badge>,
+      },
+    ],
+    [t],
+  );
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Mémoire"
-        subtitle="Projets mémorisés par le copilote et leurs décisions d'architecture (ADR), cloisonnés par organisation."
-      />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <DataTable
-        title="Projets"
+        title={t("table.title")}
         columns={columns}
         rows={projects}
         getRowId={(p) => p.slug}
         searchText={(p) => `${p.name} ${p.slug}`}
-        searchPlaceholder="Filtrer les projets…"
+        searchPlaceholder={t("table.searchPlaceholder")}
         error={loadError}
-        emptyLabel="Aucun projet mémorisé pour le moment."
+        emptyLabel={t("table.empty")}
         actions={(p) => (
           <div className="flex items-center justify-end gap-1">
             <IconButton
-              label="Voir les décisions"
+              label={t("actions.viewDecisions")}
               variant="ghost"
               icon={<MdVisibility />}
               onClick={() => void openProject(p)}
@@ -131,26 +134,24 @@ export function MemoryPage() {
       <Drawer
         open={selected !== null}
         onOpenChange={(o) => !o && setSelected(null)}
-        title={selected ? selected.name : "Décisions"}
+        title={selected ? selected.name : t("drawer.title")}
         description={
-          selected
-            ? `${selected.decision_count} décision${selected.decision_count > 1 ? "s" : ""} d'architecture`
-            : undefined
+          selected ? t("drawer.subtitle", { count: selected.decision_count }) : undefined
         }
         footer={
           <Button variant="secondary" onClick={() => setSelected(null)}>
-            Fermer
+            {t("actions.close", { ns: "common" })}
           </Button>
         }
       >
         {decisionsError ? (
           <p className="text-sm text-destructive">{decisionsError}</p>
         ) : loadingDecisions ? (
-          <p className="text-sm text-muted-foreground">Chargement…</p>
+          <p className="text-sm text-muted-foreground">{t("actions.loading", { ns: "common" })}</p>
         ) : decisions.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
             <MdOutlineLightbulb className="size-8 opacity-40" />
-            Aucune décision enregistrée pour ce projet.
+            {t("drawer.empty")}
           </div>
         ) : (
           <div className="space-y-4">
