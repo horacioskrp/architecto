@@ -20,9 +20,20 @@ type AccountAction = "UPDATE_PASSWORD" | "CONFIGURE_TOTP";
 
 interface WorkspaceRec {
   root: string;
+  trusted?: boolean;
+  deny?: string[];
 }
 // Résultat structuré d'une opération fichier (jamais une exception IPC brute).
 type WorkspaceOp = { ok: true; [k: string]: unknown } | { ok: false; error: string };
+
+// Une entrée du journal d'activité fichier (opérations mutantes).
+interface WorkspaceActivity {
+  at: string;
+  slug: string;
+  op: "write" | "edit" | "delete";
+  path: string;
+  ok: boolean;
+}
 
 // Actions poussées par le main process (menu natif, deep-link).
 type AppAction = { type: "new-conversation" };
@@ -65,6 +76,12 @@ const api = {
       ipcRenderer.invoke("workspace:edit", slug, relPath, oldStr, newStr, replaceAll),
     delete: (slug: string, relPath: string): Promise<WorkspaceOp> =>
       ipcRenderer.invoke("workspace:delete", slug, relPath),
+    trust: (slug: string, trusted: boolean): Promise<void> =>
+      ipcRenderer.invoke("workspace:trust", slug, trusted),
+    setDeny: (slug: string, deny: string[]): Promise<void> =>
+      ipcRenderer.invoke("workspace:setDeny", slug, deny),
+    activity: (max?: number): Promise<WorkspaceActivity[]> =>
+      ipcRenderer.invoke("workspace:activity", max),
   },
   // Écriture de fichiers : l'utilisateur choisit l'emplacement via un dialogue natif
   // « Enregistrer sous… » côté main process. Aucune écriture silencieuse.

@@ -14,9 +14,25 @@ export interface WorkspaceErr {
 }
 export type WorkspaceOp = WorkspaceOk | WorkspaceErr;
 
+/** Enregistrement d'un espace de travail (dossier + réglages). */
+export interface WorkspaceRec {
+  root: string;
+  trusted?: boolean;
+  deny?: string[];
+}
+
+/** Une entrée du journal d'activité fichier. */
+export interface ActivityEntry {
+  at: string;
+  slug: string;
+  op: "write" | "edit" | "delete";
+  path: string;
+  ok: boolean;
+}
+
 interface WorkspaceBridge {
-  choose(slug: string): Promise<{ root: string } | null>;
-  get(slug: string): Promise<{ root: string } | null>;
+  choose(slug: string): Promise<WorkspaceRec | null>;
+  get(slug: string): Promise<WorkspaceRec | null>;
   clear(slug: string): Promise<void>;
   list(slug: string, relDir?: string): Promise<WorkspaceOp>;
   read(slug: string, relPath: string): Promise<WorkspaceOp>;
@@ -29,6 +45,9 @@ interface WorkspaceBridge {
     replaceAll?: boolean,
   ): Promise<WorkspaceOp>;
   delete(slug: string, relPath: string): Promise<WorkspaceOp>;
+  trust(slug: string, trusted: boolean): Promise<void>;
+  setDeny(slug: string, deny: string[]): Promise<void>;
+  activity(max?: number): Promise<ActivityEntry[]>;
 }
 
 /** Pont workspace exposé par le preload Electron (absent en dev navigateur / tests). */
@@ -39,8 +58,12 @@ function bridge(): WorkspaceBridge | undefined {
 export class WorkspaceStore {
   /** Cache slug de projet → racine associée. */
   roots: Record<string, string> = {};
-  /** Projets « de confiance » : écritures auto-approuvées (session courante). */
+  /** Projets « de confiance » : écritures auto-approuvées (persistant côté main). */
   trusted: Record<string, boolean> = {};
+  /** Denylist additionnelle par projet (segments interdits configurés). */
+  deny: Record<string, string[]> = {};
+  /** Dernières opérations fichier mutantes (journal d'activité). */
+  activity: ActivityEntry[] = [];
 
   constructor() {
     makeAutoObservable(this);
@@ -51,9 +74,45 @@ export class WorkspaceStore {
     return Boolean(this.trusted[slug]);
   }
 
-  /** Marque un projet de confiance (bouton « Toujours autoriser »). */
+  /** Denylist additionnelle configurée pour un projet. */
+  denyFor(slug: string): string[] {
+    return this.deny[slug] ?? [];
+  }
+
+  /** Marque un projet de confiance (bouton « Toujours autoriser »), persistant. */
   trust(slug: string): void {
-    if (slug) this.trusted[slug] = true;
+    if (!slug) return;
+    this.trusted[slug] = true;
+    void bridge()?.trust(slug, true);
+  }
+
+  /** Active/désactive la confiance explicitement (toggle du panneau Paramètres). */
+  async setTrusted(slug: string, trusted: boolean): Promise<void> {
+    if (!slug) return;
+    await bridge()?.trust(slug, trusted);
+    runInAction(() => {
+      this.trusted[slug] = trusted;
+    });
+  }
+
+  /** Remplace la denylist additionnelle d'un projet (persistée côté main). */
+  async setDeny(slug: string, deny: string[]): Promise<void> {
+    if (!slug) return;
+    const cleaned = [...new Set(deny.map((d) => d.trim()).filter(Boolean))];
+    await bridge()?.setDeny(slug, cleaned);
+    runInAction(() => {
+      this.deny[slug] = cleaned;
+    });
+  }
+
+  /** Recharge le journal d'activité fichier (opérations mutantes récentes). */
+  async loadActivity(max = 50): Promise<void> {
+    const b = bridge();
+    if (!b) return;
+    const entries = await b.activity(max);
+    runInAction(() => {
+      this.activity = entries;
+    });
   }
 
   /** L'association de dossier est-elle disponible (app Electron) ? */
@@ -66,15 +125,25 @@ export class WorkspaceStore {
     return this.roots[slug];
   }
 
-  /** Recharge depuis le main process l'association d'un projet. */
+  /** Applique un enregistrement reçu du main process au cache local. */
+  private ingest(slug: string, rec: WorkspaceRec | null): void {
+    if (rec) {
+      this.roots[slug] = rec.root;
+      this.trusted[slug] = Boolean(rec.trusted);
+      this.deny[slug] = rec.deny ?? [];
+    } else {
+      delete this.roots[slug];
+      delete this.trusted[slug];
+      delete this.deny[slug];
+    }
+  }
+
+  /** Recharge depuis le main process l'association d'un projet (+ réglages). */
   async refresh(slug: string): Promise<void> {
     const b = bridge();
     if (!b || !slug) return;
     const rec = await b.get(slug);
-    runInAction(() => {
-      if (rec) this.roots[slug] = rec.root;
-      else delete this.roots[slug];
-    });
+    runInAction(() => this.ingest(slug, rec));
   }
 
   /** Ouvre le sélecteur natif de dossier et associe le choix au projet. */
@@ -83,7 +152,7 @@ export class WorkspaceStore {
     if (!b || !slug) return;
     const rec = await b.choose(slug);
     runInAction(() => {
-      if (rec) this.roots[slug] = rec.root;
+      if (rec) this.ingest(slug, rec);
     });
   }
 
@@ -92,9 +161,7 @@ export class WorkspaceStore {
     const b = bridge();
     if (!b || !slug) return;
     await b.clear(slug);
-    runInAction(() => {
-      delete this.roots[slug];
-    });
+    runInAction(() => this.ingest(slug, null));
   }
 
   /**

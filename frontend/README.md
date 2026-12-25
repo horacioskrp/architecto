@@ -41,6 +41,22 @@ src/
     └── src/            # main.tsx · router.tsx · api · stores · components · pages
 ```
 
+## Espace de travail projet
+
+Le client est le **seul** à toucher le disque de l'utilisateur, confiné à une racine
+que celui-ci autorise explicitement (un dossier par projet). L'agent ne fait que
+*demander* des opérations ; le main process les exécute après vérification.
+
+- `src/main/desktop/workspace.ts` — exécuteurs confinés + IPC (`workspace:*`). Garde
+  traversée `..` et lien symbolique, écriture atomique, plafonds de taille, garde binaire,
+  denylist par défaut (`.git`, `.env*`, `node_modules`, clés) + denylist **configurable**
+  par projet + respect du `.gitignore` (`desktop/gitignore.ts`).
+- `src/main/desktop/activitylog.ts` — journal local des opérations mutantes (jamais
+  d'envoi externe), relu par **Paramètres → Espace de travail**.
+- `stores/WorkspaceStore.ts` + `stores/ChatStore.ts` — association dossier↔projet,
+  confiance persistante (« toujours autoriser »), et boucle d'outils suspendable
+  (lecture auto, écriture approuvée par diff via `components/chat/ToolApproval.tsx`).
+
 ## Sécurité
 
 `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, preload minimal,
