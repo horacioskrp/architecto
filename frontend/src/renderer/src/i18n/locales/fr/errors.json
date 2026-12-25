@@ -4,5 +4,6 @@
     "description": "L'interface a rencontré un problème. Tes conversations restent enregistrées.",
     "reload": "Recharger l'app"
   },
-  "inline": "Ce contenu n'a pas pu s'afficher."
+  "inline": "Ce contenu n'a pas pu s'afficher.",
+  "unknown": "Erreur inconnue"
 }

@@ -31,9 +31,18 @@
   "appearance": {
     "theme": "Theme",
     "themes": {
-      "system": { "label": "System", "hint": "Follows the operating system theme" },
-      "light": { "label": "Light", "hint": "Warm background, dark text" },
-      "dark": { "label": "Dark", "hint": "Warm charcoal, light text" }
+      "system": {
+        "label": "System",
+        "hint": "Follows the operating system theme"
+      },
+      "light": {
+        "label": "Light",
+        "hint": "Warm background, dark text"
+      },
+      "dark": {
+        "label": "Dark",
+        "hint": "Warm charcoal, light text"
+      }
     }
   },
   "profile": {
@@ -64,7 +73,8 @@
     "calls": "Calls",
     "inOut": "Input / output",
     "byDay": "By day",
-    "byModel": "By model"
+    "byModel": "By model",
+    "loadError": "Could not load your usage."
   },
   "knowledge": {
     "dropTitle": "Click or drop files",

@@ -31,9 +31,18 @@
   "appearance": {
     "theme": "Thème",
     "themes": {
-      "system": { "label": "Système", "hint": "Suit le thème du système d'exploitation" },
-      "light": { "label": "Clair", "hint": "Fond chaud, texte foncé" },
-      "dark": { "label": "Sombre", "hint": "Charbon chaud, texte clair" }
+      "system": {
+        "label": "Système",
+        "hint": "Suit le thème du système d'exploitation"
+      },
+      "light": {
+        "label": "Clair",
+        "hint": "Fond chaud, texte foncé"
+      },
+      "dark": {
+        "label": "Sombre",
+        "hint": "Charbon chaud, texte clair"
+      }
     }
   },
   "profile": {
@@ -64,7 +73,8 @@
     "calls": "Appels",
     "inOut": "Entrée / sortie",
     "byDay": "Par jour",
-    "byModel": "Par modèle"
+    "byModel": "Par modèle",
+    "loadError": "Impossible de charger votre consommation."
   },
   "knowledge": {
     "dropTitle": "Clique ou dépose des fichiers",

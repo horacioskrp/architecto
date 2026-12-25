@@ -1,5 +1,6 @@
 // En Electron il n'y a pas de proxy nginx : on appelle le backend en URL absolue.
 // Surchargeable au build via VITE_API_BASE_URL.
+import i18n from "@/i18n";
 import type { components } from "@/api/schema";
 import { authBridge } from "@/stores/AuthStore";
 
@@ -146,7 +147,7 @@ async function consumeSse(res: Response, handlers: StreamHandlers): Promise<void
         handlers.onToolRequest?.(evt.op, evt.args ?? {});
       } else if (evt.type === "done") handlers.onDone?.();
       else if (evt.type === "error") {
-        handlers.onError?.(new Error(evt.message ?? "Erreur inconnue"));
+        handlers.onError?.(new Error(evt.message ?? i18n.t("errors:unknown")));
       }
     }
   }

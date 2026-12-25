@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 
 interface ModalProps {
@@ -14,6 +15,7 @@ const FOCUSABLE =
 
 /** Modal minimal : overlay, fermeture par Échap / clic extérieur / croix. */
 export function Modal({ open, onClose, title, description, children }: ModalProps) {
+  const { t } = useTranslation("common");
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={t("actions.close")}
             className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <X className="size-4" />

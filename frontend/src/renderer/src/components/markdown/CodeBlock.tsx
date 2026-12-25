@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, Copy, Download } from "lucide-react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
@@ -7,6 +8,7 @@ import { filenameForCodeBlock } from "@/lib/exportFile";
 import { canSaveToDisk, saveToDisk } from "@/lib/saveToDisk";
 
 export function CodeBlock({ language, value }: { language: string; value: string }) {
+  const { t } = useTranslation("common");
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const canSave = canSaveToDisk();
@@ -33,8 +35,8 @@ export function CodeBlock({ language, value }: { language: string; value: string
           <button
             type="button"
             onClick={save}
-            aria-label="Enregistrer dans un fichier"
-            title="Enregistrer dans un fichier…"
+            aria-label={t("actions.saveToFile")}
+            title={t("actions.saveToFileTitle")}
             className="rounded-md border border-white/10 bg-black/40 p-1.5 text-white/70 hover:text-white"
           >
             {saved ? <Check className="size-3.5" /> : <Download className="size-3.5" />}
@@ -43,7 +45,7 @@ export function CodeBlock({ language, value }: { language: string; value: string
         <button
           type="button"
           onClick={copy}
-          aria-label="Copier"
+          aria-label={t("actions.copy")}
           className="rounded-md border border-white/10 bg-black/40 p-1.5 text-white/70 hover:text-white"
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}

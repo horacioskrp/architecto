@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { Check, FolderGit2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -11,6 +12,7 @@ import { useStores } from "@/stores/context";
  * frappe qui créeraient une portée mémoire fantôme.
  */
 export const ProjectPicker = observer(function ProjectPicker() {
+  const { t } = useTranslation("chat");
   const { chat, projects } = useStores();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -44,15 +46,15 @@ export const ProjectPicker = observer(function ProjectPicker() {
     <div ref={rootRef} className="relative">
       <label
         className="group flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors focus-within:text-foreground hover:text-foreground"
-        title="Projet associé — cadre la mémoire des décisions"
+        title={t("project.title")}
       >
         <FolderGit2 className="size-3.5 shrink-0" />
         <input
           value={value}
           onChange={(e) => chat.setProject(e.target.value)}
           onFocus={openPicker}
-          placeholder="projet"
-          aria-label="Projet"
+          placeholder={t("project.placeholder")}
+          aria-label={t("project.aria")}
           aria-expanded={open}
           role="combobox"
           aria-autocomplete="list"
@@ -64,7 +66,7 @@ export const ProjectPicker = observer(function ProjectPicker() {
         <div className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-56 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg scrollbar-thin">
           {isNew && (
             <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">
-              Nouveau projet : <span className="font-medium text-foreground">{value.trim()}</span>
+              {t("project.new")} <span className="font-medium text-foreground">{value.trim()}</span>
             </div>
           )}
           {suggestions.map((p) => (
@@ -86,7 +88,7 @@ export const ProjectPicker = observer(function ProjectPicker() {
           ))}
           {suggestions.length === 0 && !isNew && (
             <div className="px-2.5 py-1.5 text-[11px] text-muted-foreground">
-              Aucun projet. Saisissez un nom pour en créer un.
+              {t("project.empty")}
             </div>
           )}
         </div>

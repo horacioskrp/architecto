@@ -14,7 +14,9 @@
     "copy": "Copier",
     "copied": "Copié",
     "loading": "Chargement…",
-    "back": "Retour"
+    "back": "Retour",
+    "saveToFile": "Enregistrer dans un fichier",
+    "saveToFileTitle": "Enregistrer dans un fichier…"
   },
   "language": {
     "label": "Langue",

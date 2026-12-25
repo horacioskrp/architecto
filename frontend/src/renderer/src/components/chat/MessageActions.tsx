@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, Copy, Download, RotateCcw } from "lucide-react";
 
 import { filenameForMessage } from "@/lib/exportFile";
@@ -15,6 +16,7 @@ interface Props {
  * Révélée au survol de la bulle parente (classe `group/msg`).
  */
 export function MessageActions({ content, canRegenerate, onRegenerate }: Props) {
+  const { t } = useTranslation("chat");
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const canSave = canSaveToDisk();
@@ -42,15 +44,15 @@ export function MessageActions({ content, canRegenerate, onRegenerate }: Props) 
         type="button"
         onClick={copy}
         className="flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors hover:bg-accent hover:text-foreground"
-        aria-label="Copier le message"
+        aria-label={t("actions.copyMessage")}
       >
         {copied ? (
           <>
-            <Check className="size-3.5" /> Copié
+            <Check className="size-3.5" /> {t("actions.copied", { ns: "common" })}
           </>
         ) : (
           <>
-            <Copy className="size-3.5" /> Copier
+            <Copy className="size-3.5" /> {t("actions.copy", { ns: "common" })}
           </>
         )}
       </button>
@@ -60,16 +62,16 @@ export function MessageActions({ content, canRegenerate, onRegenerate }: Props) 
           type="button"
           onClick={exportMd}
           className="flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors hover:bg-accent hover:text-foreground"
-          aria-label="Exporter la réponse en Markdown"
-          title="Exporter en .md…"
+          aria-label={t("actions.exportAria")}
+          title={t("actions.exportTitle")}
         >
           {saved ? (
             <>
-              <Check className="size-3.5" /> Exporté
+              <Check className="size-3.5" /> {t("actions.exported")}
             </>
           ) : (
             <>
-              <Download className="size-3.5" /> Exporter
+              <Download className="size-3.5" /> {t("actions.export")}
             </>
           )}
         </button>
@@ -80,9 +82,9 @@ export function MessageActions({ content, canRegenerate, onRegenerate }: Props) 
           type="button"
           onClick={onRegenerate}
           className="flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors hover:bg-accent hover:text-foreground"
-          aria-label="Régénérer la réponse"
+          aria-label={t("actions.regenerateAria")}
         >
-          <RotateCcw className="size-3.5" /> Régénérer
+          <RotateCcw className="size-3.5" /> {t("actions.regenerate")}
         </button>
       )}
     </div>
