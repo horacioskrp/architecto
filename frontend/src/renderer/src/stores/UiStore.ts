@@ -2,7 +2,13 @@ import { makeAutoObservable, reaction } from "mobx";
 
 const KEY = "architecto.sidebarOpen";
 
-export type SettingsTab = "profile" | "appearance" | "usage" | "knowledge" | "decisions";
+export type SettingsTab =
+  | "profile"
+  | "appearance"
+  | "usage"
+  | "knowledge"
+  | "decisions"
+  | "workspace";
 
 export class UiStore {
   sidebarOpen = true;
@@ -54,5 +60,9 @@ export class UiStore {
 
   openDecisions(): void {
     this.openSettings("decisions");
+  }
+
+  openWorkspace(): void {
+    this.openSettings("workspace");
   }
 }

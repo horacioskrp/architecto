@@ -1,12 +1,22 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
-import { BarChart3, FileText, Library, LogOut, Palette, UserRound, X } from "lucide-react";
+import {
+  BarChart3,
+  FileText,
+  FolderOpen,
+  Library,
+  LogOut,
+  Palette,
+  UserRound,
+  X,
+} from "lucide-react";
 
 import { AppearancePanel } from "@/components/settings/AppearancePanel";
 import { DecisionsPanel } from "@/components/settings/DecisionsPanel";
 import { KnowledgePanel } from "@/components/settings/KnowledgePanel";
 import { ProfilePanel } from "@/components/settings/ProfilePanel";
 import { UsagePanel } from "@/components/settings/UsagePanel";
+import { WorkspacePanel } from "@/components/settings/WorkspacePanel";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 import type { SettingsTab } from "@/stores/UiStore";
@@ -20,6 +30,7 @@ interface TabDef {
   description: string;
   icon: typeof UserRound;
   perm?: string;
+  desktopOnly?: boolean; // onglet réservé à l'app de bureau (espace de travail)
   render: () => ReactNode;
 }
 
@@ -62,10 +73,18 @@ const TABS: TabDef[] = [
     perm: "memory:read",
     render: () => <DecisionsPanel />,
   },
+  {
+    key: "workspace",
+    label: "Espace de travail",
+    description: "Le dossier de projet où l'agent lit et écrit, et son activité.",
+    icon: FolderOpen,
+    desktopOnly: true,
+    render: () => <WorkspacePanel />,
+  },
 ];
 
 export const SettingsModal = observer(function SettingsModal() {
-  const { ui, auth, permissions } = useStores();
+  const { ui, auth, permissions, workspace } = useStores();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const open = ui.settingsOpen;
@@ -105,7 +124,9 @@ export const SettingsModal = observer(function SettingsModal() {
 
   if (!open) return null;
 
-  const tabs = TABS.filter((t) => !t.perm || permissions.can(t.perm));
+  const tabs = TABS.filter(
+    (t) => (!t.perm || permissions.can(t.perm)) && (!t.desktopOnly || workspace.available),
+  );
   const active = tabs.find((t) => t.key === ui.settingsTab) ?? tabs[0];
 
   return (
