@@ -1,5 +1,7 @@
 import { makeAutoObservable, runInAction } from "mobx";
 
+import i18n from "@/i18n";
+
 export interface AuthStatus {
   enabled: boolean;
   authenticated: boolean;
@@ -113,7 +115,7 @@ export class AuthStore {
       if (status.authenticated) void this.loadProfile();
     } catch {
       runInAction(() => {
-        this.error = "La connexion a échoué. Réessayez.";
+        this.error = i18n.t("auth:loginFailed");
       });
     } finally {
       runInAction(() => {

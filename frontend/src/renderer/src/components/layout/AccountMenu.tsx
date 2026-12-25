@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { BarChart3, FileText, Library, LogOut, Palette, Settings } from "lucide-react";
 
 import { Avatar } from "@/components/layout/Brand";
@@ -7,17 +8,16 @@ import type { SettingsTab } from "@/stores/UiStore";
 
 interface MenuItem {
   tab: SettingsTab;
-  label: string;
   icon: typeof Settings;
   perm?: string;
 }
 
 const ITEMS: MenuItem[] = [
-  { tab: "profile", label: "Paramètres", icon: Settings },
-  { tab: "appearance", label: "Apparence", icon: Palette },
-  { tab: "usage", label: "Ma consommation", icon: BarChart3, perm: "app:use" },
-  { tab: "knowledge", label: "Base de connaissances", icon: Library, perm: "knowledge:read" },
-  { tab: "decisions", label: "Décisions", icon: FileText, perm: "memory:read" },
+  { tab: "profile", icon: Settings },
+  { tab: "appearance", icon: Palette },
+  { tab: "usage", icon: BarChart3, perm: "app:use" },
+  { tab: "knowledge", icon: Library, perm: "knowledge:read" },
+  { tab: "decisions", icon: FileText, perm: "memory:read" },
 ];
 
 /**
@@ -31,15 +31,19 @@ export const AccountMenu = observer(function AccountMenu({
   onSelect: (tab: SettingsTab) => void;
   onLogout: () => void;
 }) {
+  const { t } = useTranslation("layout");
   const { auth, permissions } = useStores();
-  const accountName = auth.profile?.name ?? auth.profile?.username ?? "Mon compte";
-  const accountSub = auth.profile?.email ?? (auth.enabled ? "architecto-corp" : "dev (auth désactivée)");
+  const accountName = auth.profile?.name ?? auth.profile?.username ?? t("account.fallback");
+  const accountSub =
+    auth.profile?.email ?? (auth.enabled ? "architecto-corp" : t("profile.realmDev", { ns: "settings" }));
   const items = ITEMS.filter((i) => !i.perm || permissions.can(i.perm));
+  const itemLabel = (tab: SettingsTab) =>
+    tab === "profile" ? t("title", { ns: "settings" }) : t(`tabs.${tab}.label`, { ns: "settings" });
 
   return (
     <div
       role="menu"
-      aria-label="Menu du compte"
+      aria-label={t("account.menuAria")}
       className="absolute inset-x-2 bottom-full z-20 mb-1 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
     >
       {/* En-tête : identité */}
@@ -64,7 +68,7 @@ export const AccountMenu = observer(function AccountMenu({
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <Icon className="size-4 shrink-0" />
-              <span className="truncate">{it.label}</span>
+              <span className="truncate">{itemLabel(it.tab)}</span>
             </button>
           );
         })}
@@ -79,10 +83,10 @@ export const AccountMenu = observer(function AccountMenu({
           className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
         >
           <LogOut className="size-4 shrink-0" />
-          <span className="truncate">Se déconnecter</span>
+          <span className="truncate">{t("logout", { ns: "settings" })}</span>
           {!auth.enabled && (
             <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              dev
+              {t("devBadge", { ns: "settings" })}
             </span>
           )}
         </button>

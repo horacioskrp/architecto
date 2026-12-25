@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { useEffect, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { LoginScreen } from "@/components/auth/LoginScreen";
 import { useStores } from "@/stores/context";
@@ -10,6 +11,7 @@ import { useStores } from "@/stores/context";
  * désactivée, hors Electron, ou déjà connecté), laisse passer l'application.
  */
 export const AuthGate = observer(function AuthGate({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("common");
   const { auth, permissions } = useStores();
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export const AuthGate = observer(function AuthGate({ children }: { children: Rea
   if (!auth.ready) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
-        <p className="text-sm text-muted-foreground">Chargement…</p>
+        <p className="text-sm text-muted-foreground">{t("actions.loading")}</p>
       </div>
     );
   }

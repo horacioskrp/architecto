@@ -1,0 +1,87 @@
+{
+  "defaultTitle": "Nouvelle conversation",
+  "interrupted": "(interrompu : {{reason}})",
+  "thinking": "Architecto réfléchit…",
+  "emptyTitle": "Comment puis-je t'aider à concevoir ?",
+  "emptyBody": "Décris ton besoin d'architecture, diagrammes, ADR, choix de base de données, revue de dépendances. Associe un projet pour que je me souvienne de tes décisions.",
+  "starters": [
+    "Conçois une architecture microservices pour une marketplace",
+    "Rédige un ADR pour choisir entre PostgreSQL et MongoDB",
+    "Propose un schéma de base de données pour un système de réservation",
+    "Analyse les compromis d'une architecture hexagonale"
+  ],
+  "noPermission": "Vous n'avez pas la permission d'utiliser le chat. Contactez un administrateur pour obtenir l'accès.",
+  "notAttached": "Non joint : {{notice}}",
+  "placeholder": "Décris ton besoin d'architecture…",
+  "messageAria": "Message",
+  "attachAria": "Joindre des fichiers",
+  "attachTitle": "Joindre des fichiers texte/code",
+  "stop": "Arrêter",
+  "send": "Envoyer",
+  "hintSend": "envoyer",
+  "hintNewline": "saut de ligne",
+  "actions": {
+    "copyMessage": "Copier le message",
+    "exportAria": "Exporter la réponse en Markdown",
+    "exportTitle": "Exporter en .md…",
+    "exported": "Exporté",
+    "export": "Exporter",
+    "regenerateAria": "Régénérer la réponse",
+    "regenerate": "Régénérer"
+  },
+  "tool": {
+    "wants": "L'agent veut",
+    "verb": {
+      "write": "écrire",
+      "edit": "modifier",
+      "delete": "supprimer"
+    },
+    "moreLines_one": "{{count}} ligne de plus",
+    "moreLines_other": "{{count}} lignes de plus",
+    "approve": "Autoriser",
+    "always": "Toujours autoriser",
+    "alwaysTitle": "Autoriser toutes les écritures de ce projet (session en cours)",
+    "refuse": "Refuser"
+  },
+  "activity": {
+    "read": "Lecture {{path}}",
+    "list": "Listage {{path}}",
+    "awaitingApproval": "En attente d'approbation…",
+    "write": "Écriture {{path}}",
+    "delete": "Suppression {{path}}"
+  },
+  "toolLabels": {
+    "search_knowledge_base": "Consulte la base de connaissances",
+    "generate_diagram": "Génère un diagramme",
+    "generate_adr": "Rédige un ADR",
+    "generate_architecture": "Conçoit l'architecture",
+    "design_database": "Conçoit la base de données",
+    "security_checklist": "Vérifie la sécurité (OWASP)",
+    "analyze_dependencies": "Analyse les dépendances",
+    "save_decision": "Enregistre une décision",
+    "recall_decisions": "Consulte les décisions",
+    "fallback": "Outil : {{name}}"
+  },
+  "project": {
+    "title": "Projet associé — cadre la mémoire des décisions",
+    "placeholder": "projet",
+    "aria": "Projet",
+    "new": "Nouveau projet :",
+    "empty": "Aucun projet. Saisissez un nom pour en créer un."
+  },
+  "attachment": {
+    "remove": "Retirer {{name}}",
+    "reason": {
+      "duplicate": "déjà joint",
+      "tooLarge": "trop volumineux (max {{max}})",
+      "totalLimit": "limite cumulée atteinte",
+      "readError": "lecture impossible",
+      "binary": "fichier non textuel"
+    }
+  },
+  "bytes": {
+    "b": "o",
+    "kb": "Ko",
+    "mb": "Mo"
+  }
+}

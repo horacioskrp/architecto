@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import {
   BarChart3,
   FileText,
@@ -26,8 +27,6 @@ const FOCUSABLE =
 
 interface TabDef {
   key: SettingsTab;
-  label: string;
-  description: string;
   icon: typeof UserRound;
   perm?: string;
   desktopOnly?: boolean; // onglet réservé à l'app de bureau (espace de travail)
@@ -35,55 +34,16 @@ interface TabDef {
 }
 
 const TABS: TabDef[] = [
-  {
-    key: "profile",
-    label: "Mon profil",
-    description: "Vos informations de compte, rôles et sécurité.",
-    icon: UserRound,
-    render: () => <ProfilePanel />,
-  },
-  {
-    key: "appearance",
-    label: "Apparence",
-    description: "Thème clair, sombre ou automatique.",
-    icon: Palette,
-    render: () => <AppearancePanel />,
-  },
-  {
-    key: "usage",
-    label: "Ma consommation",
-    description: "Vos tokens LLM consommés via Architecto.",
-    icon: BarChart3,
-    perm: "app:use",
-    render: () => <UsagePanel />,
-  },
-  {
-    key: "knowledge",
-    label: "Base de connaissances",
-    description: "Ancre les réponses de l'agent sur tes documents (RAG).",
-    icon: Library,
-    perm: "knowledge:read",
-    render: () => <KnowledgePanel />,
-  },
-  {
-    key: "decisions",
-    label: "Décisions",
-    description: "Les ADR mémorisés par l'agent, regroupés par projet.",
-    icon: FileText,
-    perm: "memory:read",
-    render: () => <DecisionsPanel />,
-  },
-  {
-    key: "workspace",
-    label: "Espace de travail",
-    description: "Le dossier de projet où l'agent lit et écrit, et son activité.",
-    icon: FolderOpen,
-    desktopOnly: true,
-    render: () => <WorkspacePanel />,
-  },
+  { key: "profile", icon: UserRound, render: () => <ProfilePanel /> },
+  { key: "appearance", icon: Palette, render: () => <AppearancePanel /> },
+  { key: "usage", icon: BarChart3, perm: "app:use", render: () => <UsagePanel /> },
+  { key: "knowledge", icon: Library, perm: "knowledge:read", render: () => <KnowledgePanel /> },
+  { key: "decisions", icon: FileText, perm: "memory:read", render: () => <DecisionsPanel /> },
+  { key: "workspace", icon: FolderOpen, desktopOnly: true, render: () => <WorkspacePanel /> },
 ];
 
 export const SettingsModal = observer(function SettingsModal() {
+  const { t } = useTranslation("settings");
   const { ui, auth, permissions, workspace } = useStores();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -142,19 +102,19 @@ export const SettingsModal = observer(function SettingsModal() {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Paramètres"
+        aria-label={t("title")}
       >
         {/* Navigation */}
         <nav className="flex w-56 shrink-0 flex-col gap-1 border-r border-border bg-sidebar p-2">
-          <div className="px-2.5 pb-1 pt-2 text-sm font-semibold">Paramètres</div>
-          {tabs.map((t) => {
-            const Icon = t.icon;
-            const isActive = t.key === active?.key;
+          <div className="px-2.5 pb-1 pt-2 text-sm font-semibold">{t("title")}</div>
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = tab.key === active?.key;
             return (
               <button
-                key={t.key}
+                key={tab.key}
                 type="button"
-                onClick={() => ui.setSettingsTab(t.key)}
+                onClick={() => ui.setSettingsTab(tab.key)}
                 className={cn(
                   "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
                   isActive
@@ -163,7 +123,7 @@ export const SettingsModal = observer(function SettingsModal() {
                 )}
               >
                 <Icon className="size-4 shrink-0" />
-                <span className="truncate">{t.label}</span>
+                <span className="truncate">{t(`tabs.${tab.key}.label`)}</span>
               </button>
             );
           })}
@@ -179,10 +139,10 @@ export const SettingsModal = observer(function SettingsModal() {
             className="mt-auto flex items-center gap-2.5 rounded-lg border-t border-border/60 px-2.5 py-2 pt-3 text-sm text-muted-foreground transition-colors hover:text-destructive"
           >
             <LogOut className="size-4 shrink-0" />
-            <span className="truncate">Se déconnecter</span>
+            <span className="truncate">{t("logout")}</span>
             {!auth.enabled && (
               <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                dev
+                {t("devBadge")}
               </span>
             )}
           </button>
@@ -192,15 +152,15 @@ export const SettingsModal = observer(function SettingsModal() {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
             <div className="min-w-0">
-              <h2 className="text-base font-semibold">{active?.label}</h2>
-              {active?.description && (
-                <p className="mt-0.5 text-sm text-muted-foreground">{active.description}</p>
+              <h2 className="text-base font-semibold">{active ? t(`tabs.${active.key}.label`) : ""}</h2>
+              {active && (
+                <p className="mt-0.5 text-sm text-muted-foreground">{t(`tabs.${active.key}.description`)}</p>
               )}
             </div>
             <button
               type="button"
               onClick={close}
-              aria-label="Fermer"
+              aria-label={t("actions.close", { ns: "common" })}
               className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <X className="size-4" />

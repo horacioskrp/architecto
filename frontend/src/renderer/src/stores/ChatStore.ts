@@ -1,5 +1,6 @@
 import { makeAutoObservable, reaction, runInAction, toJS } from "mobx";
 
+import i18n from "@/i18n";
 import { resumeChat, streamChat } from "@/api/client";
 import { type Attachment, foldPayload, readAttachments } from "@/lib/attachments";
 import { type DiffLine, diffLines } from "@/lib/diffLines";
@@ -75,7 +76,7 @@ function newId(): string {
 function emptyConversation(): Conversation {
   return {
     id: newId(),
-    title: "Nouvelle conversation",
+    title: i18n.t("chat:defaultTitle"),
     project: "",
     messages: [],
     updatedAt: Date.now(),
@@ -288,7 +289,7 @@ export class ChatStore {
       onError: (e: Error) => {
         runInAction(() => {
           if (conv.messages[idx].content) {
-            conv.messages[idx].content += `\n\n_(interrompu : ${e.message})_`;
+            conv.messages[idx].content += `\n\n_${i18n.t("chat:interrupted", { reason: e.message })}_`;
           } else {
             conv.messages[idx].role = "error";
             conv.messages[idx].content = e.message;
@@ -317,7 +318,7 @@ export class ChatStore {
         if (aborted) {
           if (!conv.messages[idx].content) conv.messages.splice(idx, 1);
         } else if (conv.messages[idx].content) {
-          conv.messages[idx].content += `\n\n_(interrompu : ${String(error)})_`;
+          conv.messages[idx].content += `\n\n_${i18n.t("chat:interrupted", { reason: String(error) })}_`;
         } else {
           conv.messages[idx].role = "error";
           conv.messages[idx].content = String(error);
@@ -355,7 +356,10 @@ export class ChatStore {
     // Lectures : exécutées sans redemander, dans le dossier autorisé.
     if (AUTO_OPS.has(op)) {
       runInAction(() => {
-        this.activity = op === "read" ? `Lecture ${path}` : `Listage ${path || "."}`;
+        this.activity =
+          op === "read"
+            ? i18n.t("chat:activity.read", { path })
+            : i18n.t("chat:activity.list", { path: path || "." });
       });
       return this.fsResultText(op, path, await ws.run(op as "list" | "read", slug, req.args));
     }
@@ -369,7 +373,7 @@ export class ChatStore {
       const diff = op === "delete" ? undefined : await this.buildDiff(ws, slug, op, path, req.args);
       const decision = await new Promise<ToolDecision>((resolve) => {
         runInAction(() => {
-          this.activity = "En attente d'approbation…";
+          this.activity = i18n.t("chat:activity.awaitingApproval");
           this.pendingTool = { op, path, diff, resolve };
         });
       });
@@ -382,7 +386,10 @@ export class ChatStore {
     }
 
     runInAction(() => {
-      this.activity = `${op === "delete" ? "Suppression" : "Écriture"} ${path}`;
+      this.activity =
+        op === "delete"
+          ? i18n.t("chat:activity.delete", { path })
+          : i18n.t("chat:activity.write", { path });
     });
     return this.fsResultText(op, path, await ws.run(op, slug, req.args));
   }

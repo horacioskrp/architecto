@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { FileText, Loader2, Trash2, Upload } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -8,6 +9,7 @@ import { useStores } from "@/stores/context";
 const ACCEPT = ".md,.txt,.pdf";
 
 export const KnowledgePanel = observer(function KnowledgePanel() {
+  const { t } = useTranslation("settings");
   const { knowledge } = useStores();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -56,10 +58,8 @@ export const KnowledgePanel = observer(function KnowledgePanel() {
           <Upload className="size-6 text-muted-foreground" />
         )}
         <div className="text-sm">
-          <span className="font-medium">Clique ou dépose des fichiers</span>
-          <p className="text-xs text-muted-foreground">
-            .md, .txt, .pdf — réingérer un fichier met à jour son contenu
-          </p>
+          <span className="font-medium">{t("knowledge.dropTitle")}</span>
+          <p className="text-xs text-muted-foreground">{t("knowledge.dropHint")}</p>
         </div>
         <input
           ref={inputRef}
@@ -82,9 +82,12 @@ export const KnowledgePanel = observer(function KnowledgePanel() {
 
       {result && (
         <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          {result.processed} traité(s) · {result.skipped_unchanged} inchangé(s) ·{" "}
-          {result.chunks} fragment(s) créé(s)
-          {result.rejected.length > 0 && <> · rejeté(s) : {result.rejected.join(", ")}</>}
+          {t("knowledge.processed", { count: result.processed })} ·{" "}
+          {t("knowledge.unchanged", { count: result.skipped_unchanged })} ·{" "}
+          {t("knowledge.chunksCreated", { count: result.chunks })}
+          {result.rejected.length > 0 && (
+            <> · {t("knowledge.rejected", { list: result.rejected.join(", ") })}</>
+          )}
         </p>
       )}
 
@@ -92,14 +95,15 @@ export const KnowledgePanel = observer(function KnowledgePanel() {
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
           <span>
-            {knowledge.sources.length} document(s) · {knowledge.totalChunks} fragment(s)
+            {t("knowledge.documents", { count: knowledge.sources.length })} ·{" "}
+            {t("knowledge.chunks", { count: knowledge.totalChunks })}
           </span>
           {knowledge.loading && <Loader2 className="size-3.5 animate-spin" />}
         </div>
 
         {knowledge.loaded && knowledge.sources.length === 0 && !knowledge.loading ? (
           <p className="px-1 py-6 text-center text-sm text-muted-foreground">
-            Aucun document pour l'instant.
+            {t("knowledge.empty")}
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
@@ -114,12 +118,12 @@ export const KnowledgePanel = observer(function KnowledgePanel() {
                     {s.title}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {s.source} · {s.chunk_count} fragment(s)
+                    {s.source} · {t("knowledge.chunks", { count: s.chunk_count })}
                   </p>
                 </div>
                 <button
                   type="button"
-                  aria-label={`Supprimer ${s.title}`}
+                  aria-label={t("knowledge.deleteAria", { title: s.title })}
                   disabled={knowledge.busy}
                   onClick={() => void knowledge.remove(s.source)}
                   className="shrink-0 rounded p-1 text-muted-foreground transition hover:text-destructive disabled:opacity-40"

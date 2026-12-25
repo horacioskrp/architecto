@@ -1,11 +1,12 @@
 import { type ReactNode, useEffect } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 
 import { useStores } from "@/stores/context";
+import { localeTag } from "@/i18n";
 
-const nf = new Intl.NumberFormat("fr-FR");
-const fmt = (n: number): string => nf.format(n);
+const fmt = (n: number, locale: string): string => new Intl.NumberFormat(locale).format(n);
 
 /** Formate une clé de jour ISO `YYYY-MM-DD` en `JJ/MM`. */
 function fmtDay(key: string): string {
@@ -14,6 +15,8 @@ function fmtDay(key: string): string {
 }
 
 export const UsagePanel = observer(function UsagePanel() {
+  const { t, i18n } = useTranslation("settings");
+  const locale = localeTag(i18n.language);
   const { usage } = useStores();
 
   useEffect(() => {
@@ -41,8 +44,7 @@ export const UsagePanel = observer(function UsagePanel() {
   if (!s || s.total_tokens === 0) {
     return (
       <p className="py-10 text-center text-sm text-muted-foreground">
-        Aucune consommation enregistrée pour l'instant. Vos échanges avec l'agent
-        apparaîtront ici.
+        {t("usage.empty")}
       </p>
     );
   }
@@ -50,22 +52,25 @@ export const UsagePanel = observer(function UsagePanel() {
   return (
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-3 gap-3">
-        <Kpi label="Tokens" value={fmt(s.total_tokens)} />
-        <Kpi label="Appels" value={fmt(s.calls)} />
+        <Kpi label={t("usage.tokens")} value={fmt(s.total_tokens, locale)} />
+        <Kpi label={t("usage.calls")} value={fmt(s.calls, locale)} />
         <Kpi
-          label="Entrée / sortie"
-          value={`${fmt(s.prompt_tokens)} / ${fmt(s.completion_tokens)}`}
+          label={t("usage.inOut")}
+          value={`${fmt(s.prompt_tokens, locale)} / ${fmt(s.completion_tokens, locale)}`}
         />
       </div>
 
       {byDay.length > 0 && (
-        <Section title="Par jour">
-          <Bars items={byDay.map((b) => ({ label: fmtDay(b.key), value: b.total_tokens }))} />
+        <Section title={t("usage.byDay")}>
+          <Bars
+            items={byDay.map((b) => ({ label: fmtDay(b.key), value: b.total_tokens }))}
+            locale={locale}
+          />
         </Section>
       )}
 
       {byModel.length > 0 && (
-        <Section title="Par modèle">
+        <Section title={t("usage.byModel")}>
           <div className="flex flex-wrap gap-1.5">
             {byModel.map((b) => (
               <span
@@ -73,7 +78,7 @@ export const UsagePanel = observer(function UsagePanel() {
                 className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground"
               >
                 {b.key}
-                <span className="ml-1 font-medium text-foreground">{fmt(b.total_tokens)}</span>
+                <span className="ml-1 font-medium text-foreground">{fmt(b.total_tokens, locale)}</span>
               </span>
             ))}
           </div>
@@ -105,7 +110,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Bars({ items }: { items: { label: string; value: number }[] }) {
+function Bars({ items, locale }: { items: { label: string; value: number }[]; locale: string }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <div className="flex flex-col gap-1.5">
@@ -119,7 +124,7 @@ function Bars({ items }: { items: { label: string; value: number }[] }) {
             />
           </div>
           <span className="w-16 shrink-0 text-right tabular-nums text-foreground">
-            {fmt(i.value)}
+            {fmt(i.value, locale)}
           </span>
         </div>
       ))}
