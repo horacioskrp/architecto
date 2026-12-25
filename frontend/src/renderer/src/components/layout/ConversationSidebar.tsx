@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { ChevronsUpDown, Plus, Trash2 } from "lucide-react";
 
 import { AccountMenu } from "@/components/layout/AccountMenu";
@@ -10,9 +11,10 @@ import { useStores } from "@/stores/context";
 import type { SettingsTab } from "@/stores/UiStore";
 
 export const ConversationSidebar = observer(function ConversationSidebar() {
+  const { t } = useTranslation("layout");
   const { auth, chat, ui, permissions } = useStores();
   const groups = groupConversationsByDate(chat.conversations);
-  const accountName = auth.profile?.name ?? auth.profile?.username ?? "Mon compte";
+  const accountName = auth.profile?.name ?? auth.profile?.username ?? t("account.fallback");
 
   const [menuOpen, setMenuOpen] = useState(false);
   const footerRef = useRef<HTMLDivElement>(null);
@@ -55,16 +57,16 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
           <span className="flex size-5 items-center justify-center rounded-md bg-clay text-clay-foreground shadow-sm">
             <Plus className="size-3.5" />
           </span>
-          Nouvelle conversation
+          {t("newConversation")}
         </button>
       </div>
 
       {/* Liste des conversations, groupée par date */}
       <nav className="scrollbar-thin mt-1 flex-1 overflow-y-auto px-2 pb-2">
         {groups.map((group) => (
-          <div key={group.label} className="mb-2">
+          <div key={group.key} className="mb-2">
             <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-              {group.label}
+              {t(`groups.${group.key}`)}
             </div>
             <ul className="flex flex-col gap-0.5">
               {group.items.map((c) => (
@@ -92,7 +94,7 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
                     </button>
                     <button
                       type="button"
-                      aria-label="Supprimer la conversation"
+                      aria-label={t("deleteConversation")}
                       onClick={() => chat.deleteConversation(c.id)}
                       className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition hover:text-destructive focus:opacity-100 group-hover:opacity-100"
                     >
@@ -118,12 +120,12 @@ export const ConversationSidebar = observer(function ConversationSidebar() {
             "flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent",
             menuOpen && "bg-accent",
           )}
-          title="Compte et paramètres"
+          title={t("account.menuTitle")}
         >
           <Avatar label={accountName} variant="clay" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-medium text-foreground">{accountName}</span>
-            <span className="truncate text-[11px] text-muted-foreground">Compte & paramètres</span>
+            <span className="truncate text-[11px] text-muted-foreground">{t("account.subtitle")}</span>
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
         </button>

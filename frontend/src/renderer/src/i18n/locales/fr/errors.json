@@ -1,1 +1,8 @@
-{}
+{
+  "boundary": {
+    "title": "Une erreur inattendue est survenue",
+    "description": "L'interface a rencontré un problème. Tes conversations restent enregistrées.",
+    "reload": "Recharger l'app"
+  },
+  "inline": "Ce contenu n'a pas pu s'afficher."
+}

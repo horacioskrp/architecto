@@ -1,1 +1,8 @@
-{}
+{
+  "boundary": {
+    "title": "An unexpected error occurred",
+    "description": "The interface ran into a problem. Your conversations remain saved.",
+    "reload": "Reload the app"
+  },
+  "inline": "This content could not be displayed."
+}

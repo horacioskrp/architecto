@@ -1,1 +1,25 @@
-{}
+{
+  "newConversation": "Nouvelle conversation",
+  "deleteConversation": "Supprimer la conversation",
+  "groups": {
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "week": "7 derniers jours",
+    "older": "Plus ancien"
+  },
+  "account": {
+    "fallback": "Mon compte",
+    "menuTitle": "Compte et paramètres",
+    "menuAria": "Menu du compte",
+    "subtitle": "Compte & paramètres"
+  },
+  "sidebar": {
+    "hide": "Masquer la barre latérale",
+    "show": "Afficher la barre latérale",
+    "toggle": "Basculer la barre latérale"
+  },
+  "notFound": {
+    "title": "Page introuvable.",
+    "home": "Retour à l'accueil"
+  }
+}

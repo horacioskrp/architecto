@@ -5,8 +5,11 @@ export interface Dated {
   updatedAt?: number;
 }
 
+export type ConversationGroupKey = "today" | "yesterday" | "week" | "older";
+
 export interface ConversationGroup<T> {
-  label: string;
+  /** Clé stable de tranche temporelle ; le libellé est traduit côté UI. */
+  key: ConversationGroupKey;
   items: T[];
 }
 
@@ -35,9 +38,9 @@ export function groupConversationsByDate<T extends Dated>(
   }
 
   const groups: ConversationGroup<T>[] = [];
-  if (today.length) groups.push({ label: "Aujourd'hui", items: today });
-  if (yesterday.length) groups.push({ label: "Hier", items: yesterday });
-  if (week.length) groups.push({ label: "7 derniers jours", items: week });
-  if (older.length) groups.push({ label: "Plus ancien", items: older });
+  if (today.length) groups.push({ key: "today", items: today });
+  if (yesterday.length) groups.push({ key: "yesterday", items: yesterday });
+  if (week.length) groups.push({ key: "week", items: week });
+  if (older.length) groups.push({ key: "older", items: older });
   return groups;
 }

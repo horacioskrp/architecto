@@ -1,1 +1,25 @@
-{}
+{
+  "newConversation": "New conversation",
+  "deleteConversation": "Delete conversation",
+  "groups": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "week": "Last 7 days",
+    "older": "Older"
+  },
+  "account": {
+    "fallback": "My account",
+    "menuTitle": "Account and settings",
+    "menuAria": "Account menu",
+    "subtitle": "Account & settings"
+  },
+  "sidebar": {
+    "hide": "Hide sidebar",
+    "show": "Show sidebar",
+    "toggle": "Toggle sidebar"
+  },
+  "notFound": {
+    "title": "Page not found.",
+    "home": "Back to home"
+  }
+}
