@@ -4,13 +4,22 @@
   Redéfinit la macro registrationLayout appelée par toutes les pages héritées
   (login.ftl, login-reset-password.ftl, login-update-password.ftl, etc.).
 -->
+<#--
+  Logo officiel Architecto : pastille arrondie vert de marque (#87e64b) + glyphe
+  « compas d'architecte » encré (#171717). Repris de frontend/build/icon.svg.
+-->
 <#macro acLogo>
-  <svg class="ac-logo" viewBox="0 0 40 40" width="34" height="34" fill="none"
+  <svg class="ac-logo" viewBox="0 0 40 40" width="34" height="34"
        xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-    <rect x="2.5" y="2.5" width="35" height="35" rx="7" stroke="currentColor" stroke-width="3"/>
-    <path d="M11 29 L20 11 L29 29" stroke="currentColor" stroke-width="3"
-          stroke-linecap="round" stroke-linejoin="round"/>
-    <rect class="ac-logo-accent" x="16.5" y="22" width="7" height="7" fill="currentColor"/>
+    <rect x="0" y="0" width="40" height="40" rx="9" fill="#87e64b"/>
+    <g transform="translate(10 10) scale(0.8333)" fill="none" stroke="#171717"
+       stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m12.99 6.74 1.93 3.44"/>
+      <path d="M19.136 12a10 10 0 0 1-14.271 0"/>
+      <path d="m21 21-2.16-3.84"/>
+      <path d="m3 21 8.02-14.26"/>
+      <circle cx="12" cy="5" r="2"/>
+    </g>
   </svg>
 </#macro>
 

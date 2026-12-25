@@ -81,10 +81,6 @@ body.ac-body {
 }
 .ac-brand--ink { color: var(--ac-ink); }
 .ac-brand .ac-logo { display: block; }
-
-/* Carré intérieur du monogramme « A » peint en vert de marque (accent repris
-   de la pastille d'accent de la barre latérale de l'app). */
-.ac-logo-accent { fill: var(--ac-brand); }
 .ac-brand-name {
   font-size: 1.35rem;
   font-weight: 700;
@@ -235,7 +231,7 @@ body.ac-body {
   margin-top: 0.25rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #fff;
+  color: var(--ac-brand);          /* libellé en vert de marque sur fond noir */
   background: var(--ac-ink);
   border: 0;
   border-radius: var(--ac-radius);
