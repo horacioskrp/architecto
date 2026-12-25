@@ -19,6 +19,14 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { app, type BrowserWindow, dialog, ipcMain } from "electron";
 
+import {
+  type ActivityOp,
+  appendActivityLog,
+  formatActivityLine,
+  readActivityLog,
+} from "./activitylog";
+import { type GitignoreRule, isIgnored, parseGitignore } from "./gitignore";
+
 // ---------------------------------------------------------------------------
 // Garde-fous purs (exportés pour les tests) — logique lexicale, sans I/O.
 // ---------------------------------------------------------------------------
@@ -35,22 +43,24 @@ export const MAX_LIST_ENTRIES = 1000;
  * (`.git`, `node_modules`, VCS) et les secrets (`.env*`, clés). Appliqué à chaque
  * segment du chemin relatif.
  */
-export function isDeniedSegment(segment: string): boolean {
+export function isDeniedSegment(segment: string, extra: readonly string[] = []): boolean {
   const s = segment.toLowerCase();
   if ([".git", "node_modules", ".svn", ".hg", ".ssh", ".aws", ".gnupg"].includes(s)) {
     return true;
   }
   if (s === ".env" || s.startsWith(".env.")) return true;
   if (s.endsWith(".pem") || s.endsWith(".key") || s === "id_rsa" || s === ".npmrc") return true;
+  // Denylist additionnelle configurée par projet (segments exacts, insensible à la casse).
+  if (extra.some((p) => p && s === p.toLowerCase())) return true;
   return false;
 }
 
 /** Le chemin relatif traverse-t-il un segment interdit ? */
-export function isDeniedPath(relPath: string): boolean {
+export function isDeniedPath(relPath: string, extra: readonly string[] = []): boolean {
   return relPath
     .split(/[\\/]+/)
     .filter(Boolean)
-    .some(isDeniedSegment);
+    .some((seg) => isDeniedSegment(seg, extra));
 }
 
 /**
@@ -58,10 +68,14 @@ export function isDeniedPath(relPath: string): boolean {
  * Renvoie le chemin absolu, ou `null` si : chemin absolu fourni, octet nul,
  * traversée `..` hors racine, ou segment interdit. `""`/`"."` → la racine (listage).
  */
-export function resolveWithinRoot(root: string, relPath: string): string | null {
+export function resolveWithinRoot(
+  root: string,
+  relPath: string,
+  extraDeny: readonly string[] = [],
+): string | null {
   if (typeof relPath !== "string" || relPath.includes("\u0000")) return null;
   if (isAbsolute(relPath)) return null;
-  if (isDeniedPath(relPath)) return null;
+  if (isDeniedPath(relPath, extraDeny)) return null;
 
   const abs = resolve(root, relPath);
   const rel = relative(root, abs);
@@ -96,6 +110,10 @@ function fail(error: string): OpResult {
 
 interface WorkspaceRec {
   root: string;
+  // Écritures auto-approuvées pour ce projet (« toujours autoriser »), persistant.
+  trusted?: boolean;
+  // Segments interdits additionnels, configurés par l'utilisateur dans Paramètres.
+  deny?: string[];
 }
 type WorkspaceMap = Record<string, WorkspaceRec>;
 
@@ -119,9 +137,32 @@ async function writeWorkspaces(map: WorkspaceMap): Promise<void> {
   await rename(tmp, file);
 }
 
-async function rootFor(slug: string): Promise<string | null> {
-  const rec = (await readWorkspaces())[slug];
-  return rec?.root ?? null;
+async function recFor(slug: string): Promise<WorkspaceRec | null> {
+  return (await readWorkspaces())[slug] ?? null;
+}
+
+/** Dossier de journaux de l'app (y vit le journal d'activité fichier). */
+function logsDir(): string {
+  return join(app.getPath("userData"), "logs");
+}
+
+/** Journalise une opération mutante (best-effort). */
+async function logActivity(
+  slug: string,
+  op: ActivityOp,
+  relPath: string,
+  ok: boolean,
+): Promise<void> {
+  await appendActivityLog(logsDir(), formatActivityLine(slug, op, relPath, ok));
+}
+
+/** Charge et compile le `.gitignore` de la racine (vide si absent). */
+async function loadGitignore(root: string): Promise<GitignoreRule[]> {
+  try {
+    return parseGitignore(await readFile(join(root, ".gitignore"), "utf-8"));
+  } catch {
+    return [];
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -148,9 +189,10 @@ async function safeResolve(
   relPath: string,
   parentOnly: boolean,
 ): Promise<{ root: string; abs: string } | { error: string }> {
-  const root = await rootFor(slug);
-  if (!root) return { error: "Aucun dossier n'est associé à ce projet." };
-  const abs = resolveWithinRoot(root, relPath);
+  const rec = await recFor(slug);
+  if (!rec?.root) return { error: "Aucun dossier n'est associé à ce projet." };
+  const root = rec.root;
+  const abs = resolveWithinRoot(root, relPath, rec.deny ?? []);
   if (!abs) return { error: `Chemin refusé (hors du dossier ou interdit) : ${relPath}` };
   if (!(await realWithinRoot(root, abs, parentOnly))) {
     return { error: `Chemin refusé (lien hors du dossier) : ${relPath}` };
@@ -165,11 +207,16 @@ async function safeResolve(
 async function listDir(slug: string, relDir: string): Promise<OpResult> {
   const r = await safeResolve(slug, relDir || "", false);
   if ("error" in r) return fail(r.error);
+  const rec = await recFor(slug);
+  const extraDeny = rec?.deny ?? [];
+  const rules = await loadGitignore(r.root);
   try {
     const dirents = await readdir(r.abs, { withFileTypes: true });
     const entries: { name: string; type: "file" | "dir"; size: number }[] = [];
     for (const d of dirents) {
-      if (isDeniedSegment(d.name)) continue;
+      if (isDeniedSegment(d.name, extraDeny)) continue;
+      // Respect du .gitignore du projet : on n'expose pas les fichiers ignorés.
+      if (isIgnored(relative(r.root, join(r.abs, d.name)), d.isDirectory(), rules)) continue;
       if (entries.length >= MAX_LIST_ENTRIES) break;
       const type = d.isDirectory() ? "dir" : "file";
       let size = 0;
@@ -276,15 +323,41 @@ export function registerWorkspaceIpc(getWindow: () => BrowserWindow | null): voi
     if (result.canceled || result.filePaths.length === 0) return null;
     const root = result.filePaths[0];
     const map = await readWorkspaces();
-    map[slug] = { root };
+    // Réassocier un dossier conserve les réglages (confiance, denylist) du projet.
+    map[slug] = { ...(map[slug] ?? {}), root };
     await writeWorkspaces(map);
-    return { root };
+    return map[slug];
   });
 
   ipcMain.handle("workspace:get", async (_e, slug: string): Promise<WorkspaceRec | null> => {
-    const root = await rootFor(slug);
-    return root ? { root } : null;
+    const rec = await recFor(slug);
+    return rec?.root ? { root: rec.root, trusted: Boolean(rec.trusted), deny: rec.deny ?? [] } : null;
   });
+
+  // Confiance persistante (« toujours autoriser les écritures dans ce projet »).
+  ipcMain.handle("workspace:trust", async (_e, slug: string, trusted: boolean): Promise<void> => {
+    const map = await readWorkspaces();
+    if (map[slug]) {
+      map[slug].trusted = Boolean(trusted);
+      await writeWorkspaces(map);
+    }
+  });
+
+  // Denylist additionnelle configurable (segments exacts), bornée.
+  ipcMain.handle("workspace:setDeny", async (_e, slug: string, deny: string[]): Promise<void> => {
+    const map = await readWorkspaces();
+    if (map[slug]) {
+      map[slug].deny = Array.isArray(deny)
+        ? [...new Set(deny.map((d) => String(d).trim()).filter(Boolean))].slice(0, 100)
+        : [];
+      await writeWorkspaces(map);
+    }
+  });
+
+  // Journal d'activité fichier (lecture des dernières opérations mutantes).
+  ipcMain.handle("workspace:activity", (_e, max?: number) =>
+    readActivityLog(logsDir(), typeof max === "number" && max > 0 ? Math.min(max, 500) : 50),
+  );
 
   ipcMain.handle("workspace:clear", async (_e, slug: string): Promise<void> => {
     const map = await readWorkspaces();
@@ -296,15 +369,35 @@ export function registerWorkspaceIpc(getWindow: () => BrowserWindow | null): voi
 
   ipcMain.handle("workspace:list", (_e, slug: string, relDir = "") => listDir(slug, relDir));
   ipcMain.handle("workspace:read", (_e, slug: string, relPath: string) => readWsFile(slug, relPath));
-  ipcMain.handle("workspace:write", (_e, slug: string, relPath: string, content: string) =>
-    writeWsFile(slug, relPath, content),
+  ipcMain.handle(
+    "workspace:write",
+    async (_e, slug: string, relPath: string, content: string): Promise<OpResult> => {
+      const res = await writeWsFile(slug, relPath, content);
+      await logActivity(slug, "write", relPath, res.ok);
+      return res;
+    },
   );
   ipcMain.handle(
     "workspace:edit",
-    (_e, slug: string, relPath: string, oldStr: string, newStr: string, replaceAll?: boolean) =>
-      editWsFile(slug, relPath, oldStr, newStr, replaceAll ?? false),
+    async (
+      _e,
+      slug: string,
+      relPath: string,
+      oldStr: string,
+      newStr: string,
+      replaceAll?: boolean,
+    ): Promise<OpResult> => {
+      const res = await editWsFile(slug, relPath, oldStr, newStr, replaceAll ?? false);
+      await logActivity(slug, "edit", relPath, res.ok);
+      return res;
+    },
   );
-  ipcMain.handle("workspace:delete", (_e, slug: string, relPath: string) =>
-    deleteWsFile(slug, relPath),
+  ipcMain.handle(
+    "workspace:delete",
+    async (_e, slug: string, relPath: string): Promise<OpResult> => {
+      const res = await deleteWsFile(slug, relPath);
+      await logActivity(slug, "delete", relPath, res.ok);
+      return res;
+    },
   );
 }

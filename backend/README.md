@@ -90,6 +90,33 @@ uv add architecto[deepseek]   # ou : uv add langchain-deepseek
 Ajouter un provider = un fichier dans `core/llm/providers/` qui s'enregistre via
 `register_chat(...)` / `register_embedding(...)`.
 
+## Espace de travail projet (outils fichier côté client)
+
+L'agent peut lire/écrire/modifier un **dossier de projet** confié par l'utilisateur,
+sans que le backend (Docker, potentiellement distant) ne touche jamais le disque :
+l'**exécution est déléguée au client Electron**, qui applique chaque opération à une
+racine autorisée (voir `frontend/src/main/desktop/workspace.ts`).
+
+**Protocole (interrupt / resume LangGraph).** Les outils fichier (`agent/client_tools.py` :
+`list_dir`, `read_file`, `write_file`, `edit_file`, `delete_file`) sont déclarés côté
+backend mais leur corps appelle `interrupt({"type":"fs","op":…,"args":…})`. Le `ToolNode`
+exécute l'appel → le graphe **se met en pause** (état porté par le checkpointer) :
+
+1. Le flux SSE émet `{"type":"tool_request","op":…,"args":…}` puis clôt le tour.
+2. Le client exécute l'opération dans le dossier autorisé (lecture auto / écriture
+   approuvée via diff), en respectant les garde-fous (traversée `..`, lien symbolique,
+   denylist `.env*`/`.git/`/`node_modules`/clés + denylist configurable + `.gitignore`).
+3. Le client `POST /api/v1/chat/resume` `{thread_id, result, project}` → le backend
+   reprend via `Command(resume=result)` ; le `ToolMessage` revient à l'agent.
+
+Le champ optionnel `workspace` de `POST /chat` (et `/chat/stream`) transmet le nom du
+dossier associé : il injecte un contexte dossier dans le prompt système et active les
+outils fichier. Les opérations mutantes (write/edit/delete) sont tracées localement par
+le client (journal d'activité consultable dans Paramètres → Espace de travail).
+
+> Aucune migration Alembic : l'état de la boucle outil-fichier est porté par le
+> checkpointer LangGraph existant.
+
 ## Notes production
 - Remplacer `MemorySaver` par `AsyncPostgresSaver` (persistance des threads).
 - Streaming SSE via `app.astream_events` pour l'UI.
