@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MdInsights, MdOutlineVisibility, MdPersonAddAlt, MdVerifiedUser } from "react-icons/md";
 
 import {
@@ -19,33 +20,36 @@ import { Select } from "@/components/radix/Select";
 import { Switch } from "@/components/radix/Switch";
 import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
+import { localeTag } from "@/i18n";
 
 const CORP_REALM = "architecto-corp";
 
 type StatusFilter = "all" | "active" | "disabled";
 const ALL = "__all__";
 
-/** Formate une date ISO en date+heure courtes (fr-FR), ou « — » si absente/invalide. */
-function formatDate(iso: string | null): string {
+/** Formate une date ISO en date+heure courtes, ou « — » si absente/invalide. */
+function formatDate(iso: string | null, locale: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+  return d.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** Entier formaté avec séparateurs de milliers (fr-FR), ex. 12 345. */
-function formatInt(n: number): string {
-  return n.toLocaleString("fr-FR");
+/** Entier formaté avec séparateurs de milliers, ex. 12 345. */
+function formatInt(n: number, locale: string): string {
+  return n.toLocaleString(locale);
 }
 
-/** Jour ISO "YYYY-MM-DD" → libellé court (fr-FR), ex. « 23 déc. ». */
-function formatDay(iso: string): string {
+/** Jour ISO "YYYY-MM-DD" → libellé court, ex. « 23 déc. ». */
+function formatDay(iso: string, locale: string): string {
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString(locale, { day: "2-digit", month: "short" });
 }
 
 export function UsersPage() {
+  const { t, i18n } = useTranslation("users");
+  const locale = localeTag(i18n.language);
   const { notify } = useToast();
   const { can } = usePermissions();
   const canInvite = can("users:invite");
@@ -81,9 +85,9 @@ export function UsersPage() {
       setUsers(await listUsers());
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      setLoadError(err instanceof ApiError ? err.message : t("errors.load"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -114,13 +118,13 @@ export function UsersPage() {
     setError(null);
     try {
       await inviteUser(username.trim(), email.trim());
-      notify(`Invitation envoyée à ${email.trim()}.`);
+      notify(t("toast.invited", { email: email.trim() }));
       setUsername("");
       setEmail("");
       setOpen(false);
       await refresh();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Invitation impossible.";
+      const msg = err instanceof ApiError ? err.message : t("errors.invite");
       setError(msg);
       notify(msg, "error");
     } finally {
@@ -132,13 +136,13 @@ export function UsersPage() {
     async (user: User, enabled: boolean) => {
       try {
         await setUserEnabled(user.id, enabled);
-        notify(enabled ? `${user.username} activé.` : `${user.username} désactivé.`);
+        notify(enabled ? t("toast.enabled", { name: user.username }) : t("toast.disabled", { name: user.username }));
         await refresh();
       } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Action impossible.", "error");
+        notify(err instanceof ApiError ? err.message : t("errors.action"), "error");
       }
     },
-    [notify, refresh],
+    [notify, refresh, t],
   );
 
   async function openAssign(user: User): Promise<void> {
@@ -158,10 +162,10 @@ export function UsersPage() {
     setAssignBusy(true);
     try {
       await assignRole(assignTarget.id, roleName);
-      notify(`Rôle « ${roleName} » attribué à ${assignTarget.username}.`);
+      notify(t("toast.roleAssigned", { role: roleName, name: assignTarget.username }));
       setAssignTarget(null);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Attribution impossible.", "error");
+      notify(err instanceof ApiError ? err.message : t("errors.assign"), "error");
     } finally {
       setAssignBusy(false);
     }
@@ -175,74 +179,77 @@ export function UsersPage() {
     try {
       setUsage(await getUserUsage(user.id));
     } catch (err) {
-      setUsageError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      setUsageError(err instanceof ApiError ? err.message : t("errors.load"));
     } finally {
       setUsageBusy(false);
     }
   }
 
-  const columns: Column<User>[] = [
-    {
-      key: "user",
-      header: "Utilisateur",
-      render: (u) => (
-        <div>
-          <div className="font-medium text-foreground">{u.username}</div>
-          {u.email && <div className="text-xs text-muted-foreground">{u.email}</div>}
-        </div>
-      ),
-    },
-    {
-      key: "roles",
-      header: "Rôle",
-      render: (u) =>
-        u.roles.length ? (
-          <div className="flex flex-wrap gap-1">
-            {u.roles.map((r) => (
-              <Badge key={r} tone="slate">
-                {r}
-              </Badge>
-            ))}
+  const columns: Column<User>[] = useMemo(
+    () => [
+      {
+        key: "user",
+        header: t("columns.user"),
+        render: (u) => (
+          <div>
+            <div className="font-medium text-foreground">{u.username}</div>
+            {u.email && <div className="text-xs text-muted-foreground">{u.email}</div>}
           </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">—</span>
         ),
-    },
-    {
-      key: "created",
-      header: "Date de création",
-      render: (u) => (
-        <span className="text-sm tabular-nums text-muted-foreground">
-          {formatDate(u.created_at)}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      header: "Statut",
-      render: (u) => (
-        <div className="flex items-center gap-2">
-          {canUpdate && (
-            <Switch
-              checked={u.enabled}
-              onCheckedChange={(next) => {
-                if (next) void applyEnabled(u, true);
-                else setToDisable(u);
-              }}
-              ariaLabel={`Activer ${u.username}`}
-            />
-          )}
-          {u.enabled ? <Badge tone="teal">Actif</Badge> : <Badge tone="red">Désactivé</Badge>}
-        </div>
-      ),
-    },
-  ];
+      },
+      {
+        key: "roles",
+        header: t("columns.roles"),
+        render: (u) =>
+          u.roles.length ? (
+            <div className="flex flex-wrap gap-1">
+              {u.roles.map((r) => (
+                <Badge key={r} tone="slate">
+                  {r}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          ),
+      },
+      {
+        key: "created",
+        header: t("columns.created"),
+        render: (u) => (
+          <span className="text-sm tabular-nums text-muted-foreground">
+            {formatDate(u.created_at, locale)}
+          </span>
+        ),
+      },
+      {
+        key: "status",
+        header: t("columns.status"),
+        render: (u) => (
+          <div className="flex items-center gap-2">
+            {canUpdate && (
+              <Switch
+                checked={u.enabled}
+                onCheckedChange={(next) => {
+                  if (next) void applyEnabled(u, true);
+                  else setToDisable(u);
+                }}
+                ariaLabel={t("status.enableAria", { name: u.username })}
+              />
+            )}
+            {u.enabled ? <Badge tone="teal">{t("status.active")}</Badge> : <Badge tone="red">{t("status.disabled")}</Badge>}
+          </div>
+        ),
+      },
+    ],
+    [t, locale, canUpdate, applyEnabled],
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Utilisateurs"
-        subtitle="Annuaire du realm corp (via l'Admin API Keycloak)."
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           canInvite ? (
             <Button
@@ -252,41 +259,41 @@ export function UsersPage() {
               }}
             >
               <MdPersonAddAlt className="size-4" />
-              Inviter
+              {t("actions.invite")}
             </Button>
           ) : undefined
         }
       />
 
       <DataTable
-        title="Utilisateurs"
+        title={t("title")}
         columns={columns}
         rows={filteredUsers}
         getRowId={(u) => u.id}
         searchText={(u) => `${u.username} ${u.email ?? ""}`}
         error={loadError}
-        emptyLabel="Aucun utilisateur."
+        emptyLabel={t("table.empty")}
         toolbar={
           <div className="flex items-center gap-2">
             <Select
-              ariaLabel="Filtrer par rôle"
+              ariaLabel={t("filters.roleAria")}
               value={roleFilter}
               onValueChange={setRoleFilter}
               className="h-9 w-44"
               options={[
-                { value: ALL, label: "Tous les rôles" },
+                { value: ALL, label: t("filters.allRoles") },
                 ...availableRoles.map((r) => ({ value: r, label: r })),
               ]}
             />
             <Select
-              ariaLabel="Filtrer par statut"
+              ariaLabel={t("filters.statusAria")}
               value={statusFilter}
               onValueChange={(v) => setStatusFilter(v as StatusFilter)}
               className="h-9 w-40"
               options={[
-                { value: "all", label: "Tous les statuts" },
-                { value: "active", label: "Actifs" },
-                { value: "disabled", label: "Désactivés" },
+                { value: "all", label: t("filters.allStatuses") },
+                { value: "active", label: t("filters.active") },
+                { value: "disabled", label: t("filters.disabled") },
               ]}
             />
             {(roleFilter !== ALL || statusFilter !== "all") && (
@@ -297,7 +304,7 @@ export function UsersPage() {
                   setStatusFilter("all");
                 }}
               >
-                Réinitialiser
+                {t("filters.reset")}
               </Button>
             )}
           </div>
@@ -305,14 +312,14 @@ export function UsersPage() {
         actions={(u) => (
           <div className="flex items-center justify-end gap-1">
             <IconButton
-              label="Voir les détails"
+              label={t("actions.details")}
               variant="secondary"
               icon={<MdOutlineVisibility />}
               onClick={() => setDetailTarget(u)}
             />
             {canView && (
               <IconButton
-                label="Consommation de tokens"
+                label={t("actions.usage")}
                 variant="secondary"
                 icon={<MdInsights />}
                 onClick={() => void openUsage(u)}
@@ -320,7 +327,7 @@ export function UsersPage() {
             )}
             {canAssign && (
               <IconButton
-                label="Assigner un rôle"
+                label={t("actions.assignRole")}
                 variant="secondary"
                 icon={<MdVerifiedUser />}
                 onClick={() => void openAssign(u)}
@@ -333,30 +340,30 @@ export function UsersPage() {
       <Drawer
         open={open}
         onOpenChange={setOpen}
-        title="Inviter un utilisateur"
-        description="Crée un compte dans le realm corp (Keycloak)."
+        title={t("invite.title")}
+        description={t("invite.subtitle")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setOpen(false)}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button type="submit" form="invite-form" disabled={busy}>
-              {busy ? "Invitation…" : "Inviter"}
+              {busy ? t("invite.submitting") : t("invite.submit")}
             </Button>
           </>
         }
       >
         <form id="invite-form" onSubmit={invite} className="space-y-4">
-          <Field label="Nom d'utilisateur" htmlFor="u-name">
-            <Input id="u-name" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="jdupont" />
+          <Field label={t("invite.username")} htmlFor="u-name">
+            <Input id="u-name" value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t("invite.usernamePlaceholder")} />
           </Field>
-          <Field label="E-mail" htmlFor="u-email">
+          <Field label={t("invite.email")} htmlFor="u-email">
             <Input
               id="u-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="j.dupont@acme.io"
+              placeholder={t("invite.emailPlaceholder")}
             />
           </Field>
           <ErrorText message={error} />
@@ -368,25 +375,25 @@ export function UsersPage() {
         onOpenChange={(o) => {
           if (!o) setAssignTarget(null);
         }}
-        title={assignTarget ? `Assigner un rôle à ${assignTarget.username}` : ""}
-        description="Attribue un rôle du realm corp (application) à cet utilisateur."
+        title={assignTarget ? t("assign.title", { name: assignTarget.username }) : ""}
+        description={t("assign.subtitle")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setAssignTarget(null)}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button disabled={!roleName || assignBusy} onClick={() => void submitAssign()}>
-              {assignBusy ? "Attribution…" : "Assigner"}
+              {assignBusy ? t("assign.submitting") : t("assign.submit")}
             </Button>
           </>
         }
       >
-        <Field label="Rôle" htmlFor="assign-role">
+        <Field label={t("assign.roleLabel")} htmlFor="assign-role">
           <Select
-            ariaLabel="Rôle"
+            ariaLabel={t("assign.roleLabel")}
             value={roleName}
             onValueChange={setRoleName}
-            placeholder={corpRoles.length ? "Choisir un rôle…" : "Aucun rôle"}
+            placeholder={corpRoles.length ? t("assign.rolePlaceholder") : t("assign.noRole")}
             className="w-full"
             options={corpRoles.map((r) => ({
               value: r.name,
@@ -402,10 +409,10 @@ export function UsersPage() {
           if (!o) setDetailTarget(null);
         }}
         title={detailTarget ? detailTarget.username : ""}
-        description="Détails de l'utilisateur (realm corp)."
+        description={t("detail.subtitle")}
         footer={
           <Button variant="ghost" onClick={() => setDetailTarget(null)}>
-            Fermer
+            {t("actions.close", { ns: "common" })}
           </Button>
         }
       >
@@ -422,20 +429,20 @@ export function UsersPage() {
                 </div>
               </div>
               {detailTarget.enabled ? (
-                <Badge tone="teal">Actif</Badge>
+                <Badge tone="teal">{t("status.active")}</Badge>
               ) : (
-                <Badge tone="red">Désactivé</Badge>
+                <Badge tone="red">{t("status.disabled")}</Badge>
               )}
             </div>
 
             <div className="grid grid-cols-[7rem_1fr] gap-x-4 gap-y-2.5">
-              <span className="text-muted-foreground">Identifiant</span>
+              <span className="text-muted-foreground">{t("detail.id")}</span>
               <span className="break-all font-mono text-xs text-foreground">{detailTarget.id}</span>
-              <span className="text-muted-foreground">E-mail</span>
+              <span className="text-muted-foreground">{t("detail.email")}</span>
               <span className="break-all text-foreground">{detailTarget.email || "—"}</span>
-              <span className="text-muted-foreground">Créé le</span>
-              <span className="tabular-nums text-foreground">{formatDate(detailTarget.created_at)}</span>
-              <span className="text-muted-foreground">Rôles</span>
+              <span className="text-muted-foreground">{t("detail.createdAt")}</span>
+              <span className="tabular-nums text-foreground">{formatDate(detailTarget.created_at, locale)}</span>
+              <span className="text-muted-foreground">{t("detail.roles")}</span>
               <span className="flex flex-wrap gap-1">
                 {detailTarget.roles.length ? (
                   detailTarget.roles.map((r) => (
@@ -457,15 +464,15 @@ export function UsersPage() {
         onOpenChange={(o) => {
           if (!o) setUsageTarget(null);
         }}
-        title={usageTarget ? `Consommation — ${usageTarget.username}` : ""}
-        description="Tokens LLM consommés par cet utilisateur (agent Architecto)."
+        title={usageTarget ? t("usage.title", { name: usageTarget.username }) : ""}
+        description={t("usage.subtitle")}
         footer={
           <Button variant="ghost" onClick={() => setUsageTarget(null)}>
-            Fermer
+            {t("actions.close", { ns: "common" })}
           </Button>
         }
       >
-        {usageBusy && <div className="text-sm text-muted-foreground">Chargement…</div>}
+        {usageBusy && <div className="text-sm text-muted-foreground">{t("actions.loading", { ns: "common" })}</div>}
         <ErrorText message={usageError} />
         {!usageBusy && !usageError && usage && <UsageReport usage={usage} />}
       </Drawer>
@@ -475,11 +482,9 @@ export function UsersPage() {
         onOpenChange={(o) => {
           if (!o) setToDisable(null);
         }}
-        title="Désactiver l'utilisateur ?"
-        description={
-          toDisable ? `${toDisable.username} ne pourra plus se connecter tant qu'il n'est pas réactivé.` : ""
-        }
-        confirmLabel="Désactiver"
+        title={t("disable.title")}
+        description={toDisable ? t("disable.description", { name: toDisable.username }) : ""}
+        confirmLabel={t("disable.confirm")}
         destructive
         onConfirm={() => {
           if (toDisable) void applyEnabled(toDisable, false);
@@ -491,10 +496,10 @@ export function UsersPage() {
 }
 
 /** Carte d'une métrique (valeur + libellé). */
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, locale }: { label: string; value: number; locale: string }) {
   return (
     <div className="rounded-lg border bg-card px-3 py-2.5">
-      <div className="text-lg font-semibold tabular-nums text-foreground">{formatInt(value)}</div>
+      <div className="text-lg font-semibold tabular-nums text-foreground">{formatInt(value, locale)}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
     </div>
   );
@@ -502,12 +507,11 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 /** Détail de consommation : totaux, histogramme par jour, tableau par modèle. */
 function UsageReport({ usage }: { usage: UserUsage }) {
+  const { t, i18n } = useTranslation("users");
+  const locale = localeTag(i18n.language);
+
   if (usage.calls === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Aucune consommation enregistrée pour cet utilisateur.
-      </p>
-    );
+    return <p className="text-sm text-muted-foreground">{t("usage.empty")}</p>;
   }
 
   const maxDay = Math.max(1, ...usage.by_day.map((d) => d.total_tokens));
@@ -515,19 +519,19 @@ function UsageReport({ usage }: { usage: UserUsage }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Tokens au total" value={usage.total_tokens} />
-        <Stat label="Appels au modèle" value={usage.calls} />
-        <Stat label="Tokens d'entrée (prompt)" value={usage.prompt_tokens} />
-        <Stat label="Tokens de sortie (réponse)" value={usage.completion_tokens} />
+        <Stat label={t("usage.totalTokens")} value={usage.total_tokens} locale={locale} />
+        <Stat label={t("usage.calls")} value={usage.calls} locale={locale} />
+        <Stat label={t("usage.promptTokens")} value={usage.prompt_tokens} locale={locale} />
+        <Stat label={t("usage.completionTokens")} value={usage.completion_tokens} locale={locale} />
       </div>
 
       <section className="space-y-2.5">
-        <h3 className="text-sm font-semibold text-foreground">Par jour</h3>
+        <h3 className="text-sm font-semibold text-foreground">{t("usage.byDay")}</h3>
         <div className="space-y-1.5">
           {usage.by_day.map((d) => (
             <div key={d.key} className="flex items-center gap-2">
               <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground">
-                {formatDay(d.key)}
+                {formatDay(d.key, locale)}
               </span>
               <div className="h-5 flex-1 overflow-hidden rounded bg-muted">
                 <div
@@ -536,7 +540,7 @@ function UsageReport({ usage }: { usage: UserUsage }) {
                 />
               </div>
               <span className="w-16 shrink-0 text-right text-xs tabular-nums text-foreground">
-                {formatInt(d.total_tokens)}
+                {formatInt(d.total_tokens, locale)}
               </span>
             </div>
           ))}
@@ -544,13 +548,13 @@ function UsageReport({ usage }: { usage: UserUsage }) {
       </section>
 
       <section className="space-y-2.5">
-        <h3 className="text-sm font-semibold text-foreground">Par modèle</h3>
+        <h3 className="text-sm font-semibold text-foreground">{t("usage.byModel")}</h3>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="py-1.5 font-medium">Modèle</th>
-              <th className="py-1.5 text-right font-medium">Appels</th>
-              <th className="py-1.5 text-right font-medium">Tokens</th>
+              <th className="py-1.5 font-medium">{t("usage.model")}</th>
+              <th className="py-1.5 text-right font-medium">{t("usage.modelCalls")}</th>
+              <th className="py-1.5 text-right font-medium">{t("usage.modelTokens")}</th>
             </tr>
           </thead>
           <tbody>
@@ -558,10 +562,10 @@ function UsageReport({ usage }: { usage: UserUsage }) {
               <tr key={m.key} className="border-b last:border-0">
                 <td className="py-1.5 font-mono text-xs text-foreground">{m.key}</td>
                 <td className="py-1.5 text-right tabular-nums text-muted-foreground">
-                  {formatInt(m.calls)}
+                  {formatInt(m.calls, locale)}
                 </td>
                 <td className="py-1.5 text-right tabular-nums text-foreground">
-                  {formatInt(m.total_tokens)}
+                  {formatInt(m.total_tokens, locale)}
                 </td>
               </tr>
             ))}

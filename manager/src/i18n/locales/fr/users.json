@@ -1,1 +1,90 @@
-{}
+{
+  "title": "Utilisateurs",
+  "subtitle": "Annuaire du realm corp (via l'Admin API Keycloak).",
+  "columns": {
+    "user": "Utilisateur",
+    "roles": "Rôle",
+    "created": "Date de création",
+    "status": "Statut"
+  },
+  "status": {
+    "active": "Actif",
+    "disabled": "Désactivé",
+    "enableAria": "Activer {{name}}"
+  },
+  "table": {
+    "empty": "Aucun utilisateur."
+  },
+  "filters": {
+    "roleAria": "Filtrer par rôle",
+    "allRoles": "Tous les rôles",
+    "statusAria": "Filtrer par statut",
+    "allStatuses": "Tous les statuts",
+    "active": "Actifs",
+    "disabled": "Désactivés",
+    "reset": "Réinitialiser"
+  },
+  "actions": {
+    "invite": "Inviter",
+    "details": "Voir les détails",
+    "usage": "Consommation de tokens",
+    "assignRole": "Assigner un rôle"
+  },
+  "invite": {
+    "title": "Inviter un utilisateur",
+    "subtitle": "Crée un compte dans le realm corp (Keycloak).",
+    "submit": "Inviter",
+    "submitting": "Invitation…",
+    "username": "Nom d'utilisateur",
+    "usernamePlaceholder": "jdupont",
+    "email": "E-mail",
+    "emailPlaceholder": "j.dupont@acme.io"
+  },
+  "assign": {
+    "title": "Assigner un rôle à {{name}}",
+    "subtitle": "Attribue un rôle du realm corp (application) à cet utilisateur.",
+    "submit": "Assigner",
+    "submitting": "Attribution…",
+    "roleLabel": "Rôle",
+    "rolePlaceholder": "Choisir un rôle…",
+    "noRole": "Aucun rôle"
+  },
+  "detail": {
+    "subtitle": "Détails de l'utilisateur (realm corp).",
+    "id": "Identifiant",
+    "email": "E-mail",
+    "createdAt": "Créé le",
+    "roles": "Rôles"
+  },
+  "usage": {
+    "title": "Consommation — {{name}}",
+    "subtitle": "Tokens LLM consommés par cet utilisateur (agent Architecto).",
+    "empty": "Aucune consommation enregistrée pour cet utilisateur.",
+    "totalTokens": "Tokens au total",
+    "calls": "Appels au modèle",
+    "promptTokens": "Tokens d'entrée (prompt)",
+    "completionTokens": "Tokens de sortie (réponse)",
+    "byDay": "Par jour",
+    "byModel": "Par modèle",
+    "model": "Modèle",
+    "modelCalls": "Appels",
+    "modelTokens": "Tokens"
+  },
+  "disable": {
+    "title": "Désactiver l'utilisateur ?",
+    "description": "{{name}} ne pourra plus se connecter tant qu'il n'est pas réactivé.",
+    "confirm": "Désactiver"
+  },
+  "toast": {
+    "invited": "Invitation envoyée à {{email}}.",
+    "enabled": "{{name}} activé.",
+    "disabled": "{{name}} désactivé.",
+    "roleAssigned": "Rôle « {{role}} » attribué à {{name}}."
+  },
+  "errors": {
+    "load": "Chargement impossible.",
+    "invite": "Invitation impossible.",
+    "action": "Action impossible.",
+    "assign": "Attribution impossible."
+  }
+}
