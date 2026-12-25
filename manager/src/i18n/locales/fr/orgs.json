@@ -1,0 +1,86 @@
+{
+  "title": "Teams",
+  "subtitle": "Teams isolées de la plateforme : rattachez les utilisateurs et gérez chaque team.",
+  "roleOptions": {
+    "member": "Membre",
+    "projectOwner": "Propriétaire de projet",
+    "manager": "Manager",
+    "auditor": "Auditeur"
+  },
+  "columns": {
+    "name": "Nom",
+    "status": "Statut",
+    "description": "Description",
+    "members": "Membres rattachés"
+  },
+  "status": {
+    "enabled": "Activée",
+    "disabled": "Désactivée"
+  },
+  "table": {
+    "empty": "Aucune team."
+  },
+  "actions": {
+    "manage": "Gérer la team",
+    "rowActions": "Actions pour {{name}}",
+    "edit": "Éditer",
+    "disable": "Désactiver",
+    "enable": "Réactiver",
+    "delete": "Supprimer"
+  },
+  "create": {
+    "button": "Créer",
+    "title": "Nouvelle team",
+    "subtitle": "Crée un tenant isolé de la plateforme.",
+    "submit": "Créer la team",
+    "submitting": "Création…",
+    "namePlaceholder": "ACME Corp",
+    "descPlaceholder": "Rôle de cette team (optionnel)…",
+    "slugGenerated": "Slug généré :"
+  },
+  "fields": {
+    "name": "Nom",
+    "description": "Description"
+  },
+  "edit": {
+    "title": "Éditer « {{name}} »"
+  },
+  "manage": {
+    "title": "Membres de « {{name}} »",
+    "membersHeading": "Membres rattachés ({{count}})",
+    "noMember": "Aucun utilisateur rattaché.",
+    "detach": "Détacher",
+    "detachUser": "Détacher {{name}}",
+    "roleOf": "Rôle de {{name}}",
+    "attachHeading": "Rattacher un utilisateur",
+    "attachUserAria": "Utilisateur à rattacher",
+    "attachPlaceholder": "Choisir un utilisateur…",
+    "subPlaceholder": "sub Keycloak (uuid)…",
+    "roleAria": "Rôle",
+    "attach": "Rattacher",
+    "attaching": "Ajout…"
+  },
+  "delete": {
+    "title": "Supprimer la team ?",
+    "description": "« {{name}} » et ses rattachements seront supprimés définitivement. Les documents déjà ingérés sous cette team ne seront plus rattachés à aucune team."
+  },
+  "toast": {
+    "created": "Team « {{name}} » créée.",
+    "updated": "Team mise à jour.",
+    "enabled": "Team « {{name}} » réactivée.",
+    "disabled": "Team « {{name}} » désactivée.",
+    "deleted": "Team « {{name}} » supprimée.",
+    "attached": "Utilisateur rattaché.",
+    "roleUpdated": "Rôle mis à jour.",
+    "detached": "Utilisateur détaché."
+  },
+  "errors": {
+    "load": "Chargement impossible.",
+    "create": "Création impossible.",
+    "update": "Mise à jour impossible.",
+    "action": "Action impossible.",
+    "delete": "Suppression impossible.",
+    "attach": "Rattachement impossible.",
+    "detach": "Détachement impossible."
+  }
+}

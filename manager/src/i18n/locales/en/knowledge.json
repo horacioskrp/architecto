@@ -1,0 +1,107 @@
+{
+  "title": "Knowledge",
+  "subtitle": "Feed the RAG base used by the employee copilot (.md, .txt, .pdf documents).",
+  "company": "Company",
+  "companyScope": "Company (all employees)",
+  "allScopes": "All scopes",
+  "scopeHint": {
+    "company": "the company base (all employees)",
+    "team": "the “{{scope}}” team"
+  },
+  "jobStatus": {
+    "pending": "Pending",
+    "running": "Running…",
+    "succeeded": "Done",
+    "failed": "Failed"
+  },
+  "columns": {
+    "source": "Source",
+    "scope": "Scope",
+    "by": "Ingested by",
+    "date": "Date",
+    "chunks": "Chunks",
+    "browseChunks": "Browse chunks"
+  },
+  "stats": {
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "processed_one": "{{count}} processed",
+    "processed_other": "{{count}} processed",
+    "chunks": "{{count}} chunks",
+    "unchanged_one": "{{count}} unchanged",
+    "unchanged_other": "{{count}} unchanged",
+    "rejected_one": "{{count}} rejected",
+    "rejected_other": "{{count}} rejected"
+  },
+  "jobs": {
+    "title": "Recent ingestions",
+    "active": "{{count}} running…"
+  },
+  "actions": {
+    "ingest": "Ingest",
+    "show": "View",
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "table": {
+    "title": "Sources",
+    "empty": "No document ingested.",
+    "filterAria": "Filter by scope"
+  },
+  "ingest": {
+    "title": "Ingest documents",
+    "subtitle": "Choose the scope then upload the files.",
+    "submit": "Ingest {{count}}",
+    "submitZero": "Ingest",
+    "submitting": "Ingesting…",
+    "scopeLabel": "Scope",
+    "scopeAria": "Ingestion scope",
+    "scopeHelpPrefix": "Documents in the ",
+    "scopeHelpCompany": "Company",
+    "scopeHelpSuffix": " scope are read by all employees; a team's documents only by its members. The files will feed {{target}}.",
+    "filesLabel": "Files (.md, .txt, .pdf)",
+    "fileSize": "({{kb}} KB)",
+    "started": "Ingestion started (job #{{jobId}}) — follow progress below.",
+    "done": "Ingestion complete: {{summary}}.",
+    "rejectedList": "Rejected: {{list}}",
+    "error": "Ingestion failed."
+  },
+  "edit": {
+    "title": "Edit source",
+    "submitting": "Saving…",
+    "titleLabel": "Title",
+    "scopeLabel": "Scope",
+    "scopeAria": "Source scope",
+    "scopeHelp": "Changing the scope reindexes the source's chunks into the target scope.",
+    "updated": "Source updated: {{name}}.",
+    "error": "Could not update."
+  },
+  "view": {
+    "fallbackTitle": "Source",
+    "scope": "Scope",
+    "chunks": "Chunks",
+    "by": "Ingested by",
+    "createdAt": "Created",
+    "updatedAt": "Updated",
+    "hash": "Fingerprint",
+    "browse": "Browse the {{count}} chunks"
+  },
+  "chunks": {
+    "fallbackTitle": "Chunks",
+    "prev": "Previous",
+    "next": "Next",
+    "position": "Chunk {{current}} / {{total}}",
+    "label": "Chunk #{{index}}"
+  },
+  "delete": {
+    "title": "Delete source?",
+    "description": "“{{name}}” and its {{count}} chunks will be removed from {{target}}.",
+    "targetCompany": "the company base",
+    "targetTeam": "the “{{name}}” team",
+    "toast": "Source deleted: {{name}}."
+  },
+  "errors": {
+    "load": "Failed to load.",
+    "delete": "Could not delete."
+  }
+}

@@ -33,10 +33,12 @@ export function DropdownItem({
   children,
   onSelect,
   tone = "default",
+  className,
 }: {
   children: ReactNode;
   onSelect?: () => void;
   tone?: "default" | "danger";
+  className?: string;
 }) {
   return (
     <DropdownPrimitive.Item
@@ -46,6 +48,7 @@ export function DropdownItem({
         tone === "danger"
           ? "text-destructive data-[highlighted]:bg-destructive data-[highlighted]:text-destructive-foreground"
           : "text-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
+        className,
       )}
     >
       {children}

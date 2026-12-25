@@ -1,0 +1,76 @@
+{
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "add": "Add",
+    "remove": "Remove",
+    "confirm": "Confirm",
+    "search": "Search",
+    "searchPlaceholder": "Search…",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "back": "Back",
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "all": "All",
+    "none": "None"
+  },
+  "apiErrors": {
+    "401": "Session expired or unauthorized.",
+    "403": "Access denied (manager role required).",
+    "409": "Already exists.",
+    "404": "Not found.",
+    "503": "Identity directory unavailable.",
+    "502": "Identity directory error.",
+    "generic": "Error ({{status}}).",
+    "invalidAuthResponse": "Invalid authentication response.",
+    "loginRefused": "Login refused: {{error}}"
+  },
+  "state": {
+    "empty": "No items",
+    "error": "An error occurred",
+    "loadError": "Failed to load",
+    "unauthorized": "Access denied"
+  },
+  "language": {
+    "label": "Language",
+    "change": "Change language"
+  },
+  "accountAction": {
+    "password": "Password",
+    "totp": "Two-factor authentication",
+    "generic": "Action",
+    "updated": "{{label}} updated.",
+    "cancelled": "{{label}}: action cancelled.",
+    "failed": "{{label}}: the action failed."
+  },
+  "theme": {
+    "toLight": "Switch to light",
+    "toDark": "Switch to dark",
+    "light": "Light theme",
+    "dark": "Dark theme"
+  },
+  "pagination": {
+    "page": "Page",
+    "of": "of",
+    "previous": "Previous",
+    "next": "Next",
+    "rowsPerPage": "Rows per page"
+  },
+  "table": {
+    "searchPlaceholder": "Filter…",
+    "actions": "Actions",
+    "noFilterResult": "No results for this filter.",
+    "noResult": "No results",
+    "result_one": "{{count}} result",
+    "result_other": "{{count}} results",
+    "rowsPerPage": "Rows per page",
+    "pageOf": "Page {{current}} / {{total}}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
+  }
+}

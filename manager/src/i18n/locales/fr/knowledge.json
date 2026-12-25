@@ -1,0 +1,107 @@
+{
+  "title": "Connaissances",
+  "subtitle": "Alimentez la base RAG utilisée par le copilote des employés (documents .md, .txt, .pdf).",
+  "company": "Entreprise",
+  "companyScope": "Entreprise (tous les employés)",
+  "allScopes": "Toutes les portées",
+  "scopeHint": {
+    "company": "la base entreprise (tous les employés)",
+    "team": "la team « {{scope}} »"
+  },
+  "jobStatus": {
+    "pending": "En attente",
+    "running": "En cours…",
+    "succeeded": "Terminé",
+    "failed": "Échec"
+  },
+  "columns": {
+    "source": "Source",
+    "scope": "Portée",
+    "by": "Ingéré par",
+    "date": "Date",
+    "chunks": "Chunks",
+    "browseChunks": "Parcourir les chunks"
+  },
+  "stats": {
+    "files_one": "{{count}} fichier",
+    "files_other": "{{count}} fichiers",
+    "processed_one": "{{count}} traité",
+    "processed_other": "{{count}} traités",
+    "chunks": "{{count}} chunks",
+    "unchanged_one": "{{count}} inchangé",
+    "unchanged_other": "{{count}} inchangés",
+    "rejected_one": "{{count}} rejeté",
+    "rejected_other": "{{count}} rejetés"
+  },
+  "jobs": {
+    "title": "Ingestions récentes",
+    "active": "{{count}} en cours…"
+  },
+  "actions": {
+    "ingest": "Ingérer",
+    "show": "Afficher",
+    "edit": "Éditer",
+    "delete": "Supprimer"
+  },
+  "table": {
+    "title": "Sources",
+    "empty": "Aucun document ingéré.",
+    "filterAria": "Filtrer par portée"
+  },
+  "ingest": {
+    "title": "Ingérer des documents",
+    "subtitle": "Choisissez la portée puis téléversez les fichiers.",
+    "submit": "Ingérer {{count}}",
+    "submitZero": "Ingérer",
+    "submitting": "Ingestion…",
+    "scopeLabel": "Portée",
+    "scopeAria": "Portée de l'ingestion",
+    "scopeHelpPrefix": "Les documents de la portée ",
+    "scopeHelpCompany": "Entreprise",
+    "scopeHelpSuffix": " sont lus par tous les employés ; ceux d'une team ne le sont que par ses membres. Les fichiers alimenteront {{target}}.",
+    "filesLabel": "Fichiers (.md, .txt, .pdf)",
+    "fileSize": "({{kb}} Ko)",
+    "started": "Ingestion lancée (job #{{jobId}}) — suivez l'avancement ci-dessous.",
+    "done": "Ingestion terminée : {{summary}}.",
+    "rejectedList": "Rejeté(s) : {{list}}",
+    "error": "Ingestion impossible."
+  },
+  "edit": {
+    "title": "Éditer la source",
+    "submitting": "Enregistrement…",
+    "titleLabel": "Titre",
+    "scopeLabel": "Portée",
+    "scopeAria": "Portée de la source",
+    "scopeHelp": "Changer de portée réindexe les chunks de la source dans la portée cible.",
+    "updated": "Source mise à jour : {{name}}.",
+    "error": "Modification impossible."
+  },
+  "view": {
+    "fallbackTitle": "Source",
+    "scope": "Portée",
+    "chunks": "Chunks",
+    "by": "Ingéré par",
+    "createdAt": "Créé le",
+    "updatedAt": "Modifié le",
+    "hash": "Empreinte",
+    "browse": "Parcourir les {{count}} chunks"
+  },
+  "chunks": {
+    "fallbackTitle": "Chunks",
+    "prev": "Précédent",
+    "next": "Suivant",
+    "position": "Chunk {{current}} / {{total}}",
+    "label": "Chunk #{{index}}"
+  },
+  "delete": {
+    "title": "Supprimer la source ?",
+    "description": "« {{name}} » et ses {{count}} chunks seront retirés de {{target}}.",
+    "targetCompany": "la base entreprise",
+    "targetTeam": "la team « {{name}} »",
+    "toast": "Source supprimée : {{name}}."
+  },
+  "errors": {
+    "load": "Chargement impossible.",
+    "delete": "Suppression impossible."
+  }
+}

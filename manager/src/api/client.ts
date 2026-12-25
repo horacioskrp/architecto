@@ -2,6 +2,7 @@
 // l'auth est active ; sinon aucune en-tête (repli dev-admin du backend).
 import { getAccessToken } from "@/auth/service";
 import { config } from "@/config";
+import i18n from "@/i18n";
 
 import type {
   AuditEvent,
@@ -59,13 +60,9 @@ function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 function messageForStatus(status: number): string {
-  if (status === 401) return "Session expirée ou non autorisée.";
-  if (status === 403) return "Accès refusé (rôle manager requis).";
-  if (status === 409) return "Existe déjà.";
-  if (status === 404) return "Introuvable.";
-  if (status === 503) return "Annuaire d'identité indisponible.";
-  if (status === 502) return "Erreur de l'annuaire d'identité.";
-  return `Erreur (${status}).`;
+  const known = [401, 403, 409, 404, 503, 502];
+  if (known.includes(status)) return i18n.t(`apiErrors.${status}`, { ns: "common" });
+  return i18n.t("apiErrors.generic", { ns: "common", status });
 }
 
 function jsonBody(data: unknown, method = "POST"): RequestInit {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MdVisibility } from "react-icons/md";
 
 import { ApiError, listRoles } from "@/api/client";
@@ -25,6 +26,7 @@ type Row = {
  * code applique. On édite leur attribution via les rôles (page Rôles).
  */
 export function PermissionsPage() {
+  const { t } = useTranslation("permissions");
   const [data, setData] = useState<RolesCatalog | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeRealm, setActiveRealm] = useState<string>("");
@@ -37,9 +39,9 @@ export function PermissionsPage() {
       setActiveRealm((cur) => cur || res.resources[0]?.realm || res.realms[0]?.realm || "");
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      setLoadError(err instanceof ApiError ? err.message : t("loadError"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -74,41 +76,44 @@ export function PermissionsPage() {
     );
   }, [data, activeRealm]);
 
-  const columns: Column<Row>[] = [
-    {
-      key: "key",
-      header: "Permission",
-      render: (r) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="font-mono text-xs font-medium text-foreground">{r.key}</span>
-          <span className="text-xs text-muted-foreground">{r.label}</span>
-        </div>
-      ),
-    },
-    {
-      key: "resource",
-      header: "Ressource",
-      render: (r) => (
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-          {r.resourceLabel}
-        </span>
-      ),
-    },
-    {
-      key: "roles",
-      header: "Rôles",
-      render: (r) => (
-        <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-          {r.roles.length}
-        </span>
-      ),
-    },
-  ];
+  const columns: Column<Row>[] = useMemo(
+    () => [
+      {
+        key: "key",
+        header: t("columns.permission"),
+        render: (r) => (
+          <div className="flex flex-col gap-0.5">
+            <span className="font-mono text-xs font-medium text-foreground">{r.key}</span>
+            <span className="text-xs text-muted-foreground">{r.label}</span>
+          </div>
+        ),
+      },
+      {
+        key: "resource",
+        header: t("columns.resource"),
+        render: (r) => (
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            {r.resourceLabel}
+          </span>
+        ),
+      },
+      {
+        key: "roles",
+        header: t("columns.roles"),
+        render: (r) => (
+          <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+            {r.roles.length}
+          </span>
+        ),
+      },
+    ],
+    [t],
+  );
 
   const rowActions = (row: Row) => (
     <div className="flex items-center justify-end">
       <IconButton
-        label="Afficher"
+        label={t("actions.show")}
         variant="ghost"
         icon={<MdVisibility />}
         onClick={() => setShow(row)}
@@ -118,10 +123,7 @@ export function PermissionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Permissions"
-        subtitle="Catalogue des permissions de l'app (ressource:action), en lecture seule. Chacune définit un accès appliqué par le code ; l'attribution se gère via les rôles."
-      />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <ErrorText message={loadError} />
 
@@ -157,8 +159,8 @@ export function PermissionsPage() {
             rows={rows}
             getRowId={(r) => r.key}
             searchText={(r) => `${r.key} ${r.label} ${r.resourceLabel}`}
-            searchPlaceholder="Filtrer les permissions…"
-            emptyLabel="Aucune permission."
+            searchPlaceholder={t("table.searchPlaceholder")}
+            emptyLabel={t("table.empty")}
             actions={rowActions}
           />
         </>
@@ -176,23 +178,23 @@ export function PermissionsPage() {
             onClick={() => setShow(null)}
             className="rounded-md border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Fermer
+            {t("actions.close", { ns: "common" })}
           </button>
         }
       >
         {show && (
           <div className="space-y-5 text-sm">
             <div>
-              <div className="mb-1 text-sm font-medium text-foreground">Libellé</div>
+              <div className="mb-1 text-sm font-medium text-foreground">{t("drawer.label")}</div>
               <p className="text-muted-foreground">{show.label}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border bg-muted/40 p-3">
-                <div className="text-xs text-muted-foreground">Ressource</div>
+                <div className="text-xs text-muted-foreground">{t("drawer.resource")}</div>
                 <div className="mt-0.5 text-sm font-medium text-foreground">{show.resourceLabel}</div>
               </div>
               <div className="rounded-lg border bg-muted/40 p-3">
-                <div className="text-xs text-muted-foreground">Action</div>
+                <div className="text-xs text-muted-foreground">{t("drawer.action")}</div>
                 <div className="mt-0.5 font-mono text-sm font-medium text-foreground">
                   {show.key.split(":")[1] ?? show.key}
                 </div>
@@ -200,7 +202,7 @@ export function PermissionsPage() {
             </div>
             <div>
               <div className="mb-2 text-sm font-medium text-foreground">
-                Rôles portant cette permission ({show.roles.length})
+                {t("drawer.rolesCarrying", { count: show.roles.length })}
               </div>
               {show.roles.length > 0 ? (
                 <ul className="divide-y rounded-lg border">
@@ -211,13 +213,13 @@ export function PermissionsPage() {
                     >
                       <span className="font-mono text-xs text-foreground">{role.name}</span>
                       <span className="text-[11px] text-muted-foreground">
-                        {role.source === "keycloak" ? "personnalisé" : "intégré"}
+                        {role.source === "keycloak" ? t("drawer.sourceCustom") : t("drawer.sourceBuiltin")}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">Aucun rôle ne porte cette permission.</p>
+                <p className="text-sm text-muted-foreground">{t("drawer.noRole")}</p>
               )}
             </div>
           </div>

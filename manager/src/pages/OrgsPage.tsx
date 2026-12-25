@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   MdAdd,
   MdClose,
@@ -39,17 +40,23 @@ import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 
-// Rôles proposés (le backend accepte toute chaîne ; ceux-ci couvrent les cas usuels).
-const ROLE_OPTIONS = [
-  { value: "member", label: "Membre" },
-  { value: "project-owner", label: "Propriétaire de projet" },
-  { value: "manager", label: "Manager" },
-  { value: "auditor", label: "Auditeur" },
-];
+// Valeurs de rôles proposées (le backend accepte toute chaîne ; libellés traduits).
+const ROLE_VALUES = ["member", "project-owner", "manager", "auditor"] as const;
+const ROLE_LABEL_KEYS: Record<string, string> = {
+  member: "roleOptions.member",
+  "project-owner": "roleOptions.projectOwner",
+  manager: "roleOptions.manager",
+  auditor: "roleOptions.auditor",
+};
 
 export function OrgsPage() {
+  const { t } = useTranslation("orgs");
   const { notify } = useToast();
   const { can } = usePermissions();
+  const ROLE_OPTIONS = useMemo(
+    () => ROLE_VALUES.map((value) => ({ value, label: t(ROLE_LABEL_KEYS[value]) })),
+    [t],
+  );
   const canCreate = can("teams:create");
   const canUpdate = can("teams:update");
   const canDelete = can("teams:delete");
@@ -103,7 +110,7 @@ export function OrgsPage() {
       setLoadError(null);
       await loadMembers(loaded.map((o) => o.slug));
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      setLoadError(err instanceof ApiError ? err.message : t("errors.load"));
     }
     // Annuaire Keycloak : optionnel (indisponible en dev sans Keycloak).
     try {
@@ -113,7 +120,7 @@ export function OrgsPage() {
     } catch {
       setDirectoryUsers([]);
     }
-  }, [loadMembers]);
+  }, [loadMembers, t]);
 
   useEffect(() => {
     void refresh();
@@ -135,11 +142,11 @@ export function OrgsPage() {
     setCreateError(null);
     try {
       await createOrg(slug, name.trim(), description.trim() || null);
-      notify(`Team « ${name.trim()} » créée.`);
+      notify(t("toast.created", { name: name.trim() }));
       setCreateOpen(false);
       await refresh();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Création impossible.";
+      const msg = err instanceof ApiError ? err.message : t("errors.create");
       setCreateError(msg);
       notify(msg, "error");
     } finally {
@@ -163,11 +170,11 @@ export function OrgsPage() {
     setEditError(null);
     try {
       await updateOrg(editing.slug, { name: editName.trim(), description: editDesc.trim() || null });
-      notify("Team mise à jour.");
+      notify(t("toast.updated"));
       setEditing(null);
       await refresh();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Mise à jour impossible.";
+      const msg = err instanceof ApiError ? err.message : t("errors.update");
       setEditError(msg);
       notify(msg, "error");
     } finally {
@@ -181,13 +188,13 @@ export function OrgsPage() {
     async (org: Org, enabled: boolean) => {
       try {
         await updateOrg(org.slug, { enabled });
-        notify(enabled ? `Team « ${org.name} » réactivée.` : `Team « ${org.name} » désactivée.`);
+        notify(enabled ? t("toast.enabled", { name: org.name }) : t("toast.disabled", { name: org.name }));
         await refresh();
       } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Action impossible.", "error");
+        notify(err instanceof ApiError ? err.message : t("errors.action"), "error");
       }
     },
-    [notify, refresh],
+    [notify, refresh, t],
   );
 
   async function confirmDelete(): Promise<void> {
@@ -195,11 +202,11 @@ export function OrgsPage() {
     const slugToDelete = toDelete.slug;
     try {
       await deleteOrg(slugToDelete);
-      notify(`Team « ${toDelete.name} » supprimée.`);
+      notify(t("toast.deleted", { name: toDelete.name }));
       setToDelete(null);
       await refresh();
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Suppression impossible.", "error");
+      notify(err instanceof ApiError ? err.message : t("errors.delete"), "error");
     }
   }
 
@@ -229,11 +236,11 @@ export function OrgsPage() {
     setManageError(null);
     try {
       await grantAccess(managed.slug, attachSub.trim(), attachRole);
-      notify("Utilisateur rattaché.");
+      notify(t("toast.attached"));
       setAttachSub("");
       await reloadManagedMembers();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Rattachement impossible.";
+      const msg = err instanceof ApiError ? err.message : t("errors.attach");
       setManageError(msg);
       notify(msg, "error");
     } finally {
@@ -245,20 +252,20 @@ export function OrgsPage() {
     if (!managed || role === grant.role) return;
     try {
       await grantAccess(managed.slug, grant.subject_sub, role);
-      notify("Rôle mis à jour.");
+      notify(t("toast.roleUpdated"));
       await reloadManagedMembers();
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Action impossible.", "error");
+      notify(err instanceof ApiError ? err.message : t("errors.action"), "error");
     }
   }
 
   async function detach(grant: Grant): Promise<void> {
     try {
       await revokeGrant(grant.id);
-      notify("Utilisateur détaché.");
+      notify(t("toast.detached"));
       await reloadManagedMembers();
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : "Détachement impossible.", "error");
+      notify(err instanceof ApiError ? err.message : t("errors.detach"), "error");
     }
   }
 
@@ -266,7 +273,7 @@ export function OrgsPage() {
     () => [
       {
         key: "name",
-        header: "Nom",
+        header: t("columns.name"),
         render: (o) => (
           <div>
             <div className="font-medium text-foreground">{o.name}</div>
@@ -276,18 +283,18 @@ export function OrgsPage() {
       },
       {
         key: "status",
-        header: "Statut",
+        header: t("columns.status"),
         render: (o) =>
-          o.enabled ? <Badge tone="teal">Activée</Badge> : <Badge tone="red">Désactivée</Badge>,
+          o.enabled ? <Badge tone="teal">{t("status.enabled")}</Badge> : <Badge tone="red">{t("status.disabled")}</Badge>,
       },
       {
         key: "description",
-        header: "Description",
+        header: t("columns.description"),
         render: (o) => <span className="text-muted-foreground">{o.description || "—"}</span>,
       },
       {
         key: "members",
-        header: "Membres rattachés",
+        header: t("columns.members"),
         render: (o) => {
           const grants = membersByOrg[o.slug] ?? [];
           if (grants.length === 0) return <span className="text-muted-foreground">—</span>;
@@ -304,39 +311,39 @@ export function OrgsPage() {
         },
       },
     ],
-    [membersByOrg, userLabel],
+    [membersByOrg, userLabel, t],
   );
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Teams"
-        subtitle="Teams isolées de la plateforme : rattachez les utilisateurs et gérez chaque team."
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           canCreate ? (
             <Button onClick={openCreate}>
               <MdAdd className="size-4" />
-              Créer
+              {t("create.button")}
             </Button>
           ) : undefined
         }
       />
 
       <DataTable
-        title="Teams"
+        title={t("title")}
         columns={columns}
         rows={orgs}
         getRowId={(o) => o.id}
         searchText={(o) => `${o.slug} ${o.name} ${o.description ?? ""}`}
-        emptyLabel="Aucune team."
+        emptyLabel={t("table.empty")}
         error={loadError}
         actions={(o) => (
           <div className="flex items-center justify-end gap-1">
-            <IconButton label="Gérer la team" variant="secondary" icon={<MdTune />} onClick={() => openManage(o)} />
+            <IconButton label={t("actions.manage")} variant="secondary" icon={<MdTune />} onClick={() => openManage(o)} />
             {(canUpdate || canDelete) && (
               <DropdownMenu>
                 <DropdownTrigger
-                  aria-label={`Actions pour ${o.name}`}
+                  aria-label={t("actions.rowActions", { name: o.name })}
                   className="grid size-8 place-items-center rounded-md border border-input bg-background text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <MdMoreVert className="size-5" />
@@ -345,26 +352,26 @@ export function OrgsPage() {
                   {canUpdate && (
                     <DropdownItem onSelect={() => openEdit(o)}>
                       <MdEdit className="size-4" />
-                      Éditer
+                      {t("actions.edit")}
                     </DropdownItem>
                   )}
                   {canUpdate && <DropdownSeparator />}
                   {canUpdate && o.enabled && (
                     <DropdownItem onSelect={() => void setEnabled(o, false)}>
                       <MdToggleOff className="size-4" />
-                      Désactiver
+                      {t("actions.disable")}
                     </DropdownItem>
                   )}
                   {canUpdate && !o.enabled && (
                     <DropdownItem onSelect={() => void setEnabled(o, true)}>
                       <MdToggleOn className="size-4" />
-                      Réactiver
+                      {t("actions.enable")}
                     </DropdownItem>
                   )}
                   {canDelete && !o.enabled && (
                     <DropdownItem tone="danger" onSelect={() => setToDelete(o)}>
                       <MdDeleteOutline className="size-4" />
-                      Supprimer
+                      {t("actions.delete")}
                     </DropdownItem>
                   )}
                 </DropdownContent>
@@ -378,41 +385,41 @@ export function OrgsPage() {
       <Drawer
         open={createOpen}
         onOpenChange={setCreateOpen}
-        title="Nouvelle team"
-        description="Crée un tenant isolé de la plateforme."
+        title={t("create.title")}
+        description={t("create.subtitle")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button type="submit" form="team-create-form" disabled={creating || !slug}>
-              {creating ? "Création…" : "Créer la team"}
+              {creating ? t("create.submitting") : t("create.submit")}
             </Button>
           </>
         }
       >
         <form id="team-create-form" onSubmit={submitCreate} className="space-y-4">
-          <Field label="Nom" htmlFor="org-name">
+          <Field label={t("fields.name")} htmlFor="org-name">
             <Input
               id="org-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="ACME Corp"
+              placeholder={t("create.namePlaceholder")}
               autoFocus
             />
           </Field>
-          <Field label="Description" htmlFor="org-desc">
+          <Field label={t("fields.description")} htmlFor="org-desc">
             <textarea
               id="org-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Rôle de cette team (optionnel)…"
+              placeholder={t("create.descPlaceholder")}
               rows={3}
               className="w-full resize-y rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
           <div className="rounded border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Slug généré : <span className="font-mono text-foreground">{slug || "—"}</span>
+            {t("create.slugGenerated")} <span className="font-mono text-foreground">{slug || "—"}</span>
           </div>
           <ErrorText message={createError} />
         </form>
@@ -424,24 +431,24 @@ export function OrgsPage() {
         onOpenChange={(o) => {
           if (!o) setEditing(null);
         }}
-        title={editing ? `Éditer « ${editing.name} »` : ""}
+        title={editing ? t("edit.title", { name: editing.name }) : ""}
         description={editing ? editing.slug : undefined}
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditing(null)}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button type="submit" form="team-edit-form" disabled={savingEdit || !editName.trim()}>
-              {savingEdit ? "Enregistrement…" : "Enregistrer"}
+              {savingEdit ? t("actions.saving", { ns: "common" }) : t("actions.save", { ns: "common" })}
             </Button>
           </>
         }
       >
         <form id="team-edit-form" onSubmit={submitEdit} className="space-y-4">
-          <Field label="Nom" htmlFor="edit-name">
+          <Field label={t("fields.name")} htmlFor="edit-name">
             <Input id="edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} autoFocus />
           </Field>
-          <Field label="Description" htmlFor="edit-desc">
+          <Field label={t("fields.description")} htmlFor="edit-desc">
             <textarea
               id="edit-desc"
               value={editDesc}
@@ -460,17 +467,17 @@ export function OrgsPage() {
         onOpenChange={(o) => {
           if (!o) setManaged(null);
         }}
-        title={managed ? `Membres de « ${managed.name} »` : ""}
+        title={managed ? t("manage.title", { name: managed.name }) : ""}
         description={managed ? managed.slug : undefined}
       >
         {managed && (
           <div className="space-y-4">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Membres rattachés ({members.length})
+              {t("manage.membersHeading", { count: members.length })}
             </h3>
 
             {members.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucun utilisateur rattaché.</p>
+              <p className="text-sm text-muted-foreground">{t("manage.noMember")}</p>
             ) : (
               <ul className="divide-y divide-border/70 rounded border border-border">
                 {members.map((g) => {
@@ -487,7 +494,7 @@ export function OrgsPage() {
                         {u?.email && <div className="truncate text-xs text-muted-foreground">{u.email}</div>}
                       </div>
                       <Select
-                        ariaLabel={`Rôle de ${u?.username ?? g.subject_sub}`}
+                        ariaLabel={t("manage.roleOf", { name: u?.username ?? g.subject_sub })}
                         value={g.role}
                         onValueChange={(role) => void changeRole(g, role)}
                         options={roleOptions}
@@ -496,8 +503,8 @@ export function OrgsPage() {
                       <button
                         type="button"
                         onClick={() => void detach(g)}
-                        title="Détacher"
-                        aria-label={`Détacher ${u?.username ?? g.subject_sub}`}
+                        title={t("manage.detach")}
+                        aria-label={t("manage.detachUser", { name: u?.username ?? g.subject_sub })}
                         className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <MdClose className="size-4" />
@@ -512,14 +519,14 @@ export function OrgsPage() {
             <form onSubmit={attach} className="space-y-2 rounded border border-border bg-muted p-3">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <MdPersonAddAlt className="size-4" />
-                Rattacher un utilisateur
+                {t("manage.attachHeading")}
               </p>
               {attachableUsers.length > 0 ? (
                 <Select
-                  ariaLabel="Utilisateur à rattacher"
+                  ariaLabel={t("manage.attachUserAria")}
                   value={attachSub}
                   onValueChange={setAttachSub}
-                  placeholder="Choisir un utilisateur…"
+                  placeholder={t("manage.attachPlaceholder")}
                   options={attachableUsers.map((u) => ({
                     value: u.id,
                     label: u.email ? `${u.username} (${u.email})` : u.username,
@@ -530,19 +537,19 @@ export function OrgsPage() {
                 <Input
                   value={attachSub}
                   onChange={(e) => setAttachSub(e.target.value)}
-                  placeholder="sub Keycloak (uuid)…"
+                  placeholder={t("manage.subPlaceholder")}
                 />
               )}
               <div className="flex items-center gap-2">
                 <Select
-                  ariaLabel="Rôle"
+                  ariaLabel={t("manage.roleAria")}
                   value={attachRole}
                   onValueChange={setAttachRole}
                   options={ROLE_OPTIONS}
                   className="min-w-0 w-44"
                 />
                 <Button type="submit" disabled={attaching || !attachSub.trim()} className="ml-auto">
-                  {attaching ? "Ajout…" : "Rattacher"}
+                  {attaching ? t("manage.attaching") : t("manage.attach")}
                 </Button>
               </div>
             </form>
@@ -556,13 +563,9 @@ export function OrgsPage() {
         onOpenChange={(o) => {
           if (!o) setToDelete(null);
         }}
-        title="Supprimer la team ?"
-        description={
-          toDelete
-            ? `« ${toDelete.name} » et ses rattachements seront supprimés définitivement. Les documents déjà ingérés sous cette team ne seront plus rattachés à aucune team.`
-            : ""
-        }
-        confirmLabel="Supprimer"
+        title={t("delete.title")}
+        description={toDelete ? t("delete.description", { name: toDelete.name }) : ""}
+        confirmLabel={t("actions.delete", { ns: "common" })}
         destructive
         onConfirm={() => void confirmDelete()}
       />

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   MdChevronLeft,
   MdChevronRight,
@@ -19,6 +21,7 @@ import {
   listOrgs,
 } from "@/api/client";
 import { GLOBAL_SCOPE, isAccepted } from "@/api/types";
+import { localeTag } from "@/i18n";
 import { usePermissions } from "@/auth/permissions";
 import type { IngestionJob, KnowledgeSource, KnowledgeSourceDetail, Org } from "@/api/types";
 import { Column, DataTable } from "@/components/DataTable";
@@ -29,16 +32,16 @@ import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, Card, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 
-function jobStatusBadge(status: IngestionJob["status"]) {
+function jobStatusBadge(status: IngestionJob["status"], t: TFunction<"knowledge">) {
   switch (status) {
     case "pending":
-      return <Badge tone="slate">En attente</Badge>;
+      return <Badge tone="slate">{t("jobStatus.pending")}</Badge>;
     case "running":
-      return <Badge tone="teal">En cours…</Badge>;
+      return <Badge tone="teal">{t("jobStatus.running")}</Badge>;
     case "succeeded":
-      return <Badge tone="teal">Terminé</Badge>;
+      return <Badge tone="teal">{t("jobStatus.succeeded")}</Badge>;
     case "failed":
-      return <Badge tone="red">Échec</Badge>;
+      return <Badge tone="red">{t("jobStatus.failed")}</Badge>;
   }
 }
 
@@ -48,15 +51,17 @@ const ALL = "__filter_all__"; // valeur du filtre « toutes les portées ».
 // org_id effectif (ce que renvoie l'API) → paramètre `scope` attendu par l'API.
 const apiScope = (orgId: string): string => (orgId === GLOBAL_SCOPE ? GLOBAL : orgId);
 
-function fmtDate(iso: string | null): string {
+function fmtDate(iso: string | null, locale: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? "—"
-    : d.toLocaleString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function KnowledgePage() {
+  const { t, i18n } = useTranslation("knowledge");
+  const locale = localeTag(i18n.language);
   const { notify } = useToast();
   const { can } = usePermissions();
   const canIngest = can("knowledge:ingest");
@@ -105,23 +110,23 @@ export function KnowledgePage() {
   // Portées cibles pour l'ingestion et le déplacement.
   const scopeOptions = useMemo(
     () => [
-      { value: GLOBAL, label: "Entreprise (tous les employés)" },
+      { value: GLOBAL, label: t("companyScope") },
       ...orgs.map((o) => ({ value: o.slug, label: `${o.name} (${o.slug})` })),
     ],
-    [orgs],
+    [orgs, t],
   );
 
   // Options du filtre : toutes + les portées effectivement présentes dans la liste.
   const filterOptions = useMemo(() => {
     const present = Array.from(new Set(sources.map((s) => s.scope)));
     return [
-      { value: ALL, label: "Toutes les portées" },
+      { value: ALL, label: t("allScopes") },
       ...present.map((sc) => ({
         value: sc,
-        label: sc === GLOBAL_SCOPE ? "Entreprise" : orgName(sc),
+        label: sc === GLOBAL_SCOPE ? t("company") : orgName(sc),
       })),
     ];
-  }, [sources, orgName]);
+  }, [sources, orgName, t]);
 
   const rows = useMemo(
     () => (scopeFilter === ALL ? sources : sources.filter((s) => s.scope === scopeFilter)),
@@ -129,7 +134,7 @@ export function KnowledgePage() {
   );
 
   const scopeHint = (scope: string) =>
-    scope === GLOBAL ? "la base entreprise (tous les employés)" : `la team « ${scope} »`;
+    scope === GLOBAL ? t("scopeHint.company") : t("scopeHint.team", { scope });
 
   useEffect(() => {
     void (async () => {
@@ -146,9 +151,9 @@ export function KnowledgePage() {
       setSources(await listKnowledgeSources());
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      setLoadError(err instanceof ApiError ? err.message : t("errors.load"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -193,15 +198,15 @@ export function KnowledgePage() {
     try {
       setChunkDetail(await getKnowledgeSourceDetail(apiScope(s.scope), s.source));
     } catch (err) {
-      setChunkError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      setChunkError(err instanceof ApiError ? err.message : t("errors.load"));
     }
-  }, []);
+  }, [t]);
 
   const columns: Column<KnowledgeSource>[] = useMemo(
     () => [
       {
         key: "source",
-        header: "Source",
+        header: t("columns.source"),
         render: (s) => (
           <div>
             <div className="font-medium text-foreground">{s.title || s.source}</div>
@@ -211,34 +216,34 @@ export function KnowledgePage() {
       },
       {
         key: "scope",
-        header: "Portée",
+        header: t("columns.scope"),
         render: (s) =>
           s.scope === GLOBAL_SCOPE ? (
-            <Badge tone="teal">Entreprise</Badge>
+            <Badge tone="teal">{t("company")}</Badge>
           ) : (
             <Badge tone="slate">{orgName(s.scope)}</Badge>
           ),
       },
       {
         key: "by",
-        header: "Ingéré par",
+        header: t("columns.by"),
         render: (s) => <span className="text-sm text-muted-foreground">{s.ingested_by || "—"}</span>,
       },
       {
         key: "date",
-        header: "Date",
-        render: (s) => <span className="text-sm text-muted-foreground">{fmtDate(s.updated_at)}</span>,
+        header: t("columns.date"),
+        render: (s) => <span className="text-sm text-muted-foreground">{fmtDate(s.updated_at, locale)}</span>,
       },
       {
         key: "chunks",
-        header: "Chunks",
+        header: t("columns.chunks"),
         align: "right",
         render: (s) =>
           s.chunk_count > 0 ? (
             <button
               type="button"
               onClick={() => void openChunks(s)}
-              title="Parcourir les chunks"
+              title={t("columns.browseChunks")}
               className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Badge tone="teal">{s.chunk_count}</Badge>
@@ -248,7 +253,7 @@ export function KnowledgePage() {
           ),
       },
     ],
-    [orgName, openChunks],
+    [orgName, openChunks, t, locale],
   );
 
   async function submitIngest(e: React.FormEvent): Promise<void> {
@@ -262,18 +267,21 @@ export function KnowledgePage() {
       setIngestOpen(false);
       if (isAccepted(res)) {
         // Traitement en arrière-plan : on suit le job plutôt que d'attendre.
-        notify(`Ingestion lancée (job #${res.job_id}) — suivez l'avancement ci-dessous.`);
+        notify(t("ingest.started", { jobId: res.job_id }));
         await refreshJobs();
       } else {
-        const parts = [`${res.processed} traité(s)`, `${res.chunks} chunks`];
-        if (res.skipped_unchanged) parts.push(`${res.skipped_unchanged} inchangé(s)`);
-        if (res.rejected.length) parts.push(`${res.rejected.length} rejeté(s)`);
-        notify(`Ingestion terminée : ${parts.join(", ")}.`);
-        if (res.rejected.length) notify(`Rejeté(s) : ${res.rejected.join(", ")}`, "error");
+        const parts = [
+          t("stats.processed", { count: res.processed }),
+          t("stats.chunks", { count: res.chunks }),
+        ];
+        if (res.skipped_unchanged) parts.push(t("stats.unchanged", { count: res.skipped_unchanged }));
+        if (res.rejected.length) parts.push(t("stats.rejected", { count: res.rejected.length }));
+        notify(t("ingest.done", { summary: parts.join(", ") }));
+        if (res.rejected.length) notify(t("ingest.rejectedList", { list: res.rejected.join(", ") }), "error");
         await refresh();
       }
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Ingestion impossible.";
+      const msg = err instanceof ApiError ? err.message : t("ingest.error");
       setError(msg);
       notify(msg, "error");
     } finally {
@@ -303,11 +311,11 @@ export function KnowledgePage() {
     setEditError(null);
     try {
       await editKnowledgeSource(apiScope(editing.scope), editing.source, changes);
-      notify(`Source mise à jour : ${trimmed || editing.source}.`);
+      notify(t("edit.updated", { name: trimmed || editing.source }));
       setEditing(null);
       await refresh();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Modification impossible.";
+      const msg = err instanceof ApiError ? err.message : t("edit.error");
       setEditError(msg);
       notify(msg, "error");
     } finally {
@@ -323,10 +331,10 @@ export function KnowledgePage() {
       try {
         setDetail(await getKnowledgeSourceDetail(apiScope(s.scope), s.source));
       } catch (err) {
-        setDetailError(err instanceof ApiError ? err.message : "Chargement impossible.");
+        setDetailError(err instanceof ApiError ? err.message : t("errors.load"));
       }
     },
-    [],
+    [t],
   );
 
   const chunkTotal = chunkDetail?.chunks.length ?? 0;
@@ -350,20 +358,20 @@ export function KnowledgePage() {
     async (s: KnowledgeSource) => {
       try {
         await deleteKnowledgeSource(apiScope(s.scope), s.source);
-        notify(`Source supprimée : ${s.title || s.source}.`);
+        notify(t("delete.toast", { name: s.title || s.source }));
         await refresh();
       } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Suppression impossible.", "error");
+        notify(err instanceof ApiError ? err.message : t("errors.delete"), "error");
       }
     },
-    [notify, refresh],
+    [notify, refresh, t],
   );
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Connaissances"
-        subtitle="Alimentez la base RAG utilisée par le copilote des employés (documents .md, .txt, .pdf)."
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           canIngest ? (
             <Button
@@ -375,7 +383,7 @@ export function KnowledgePage() {
               }}
             >
               <MdUploadFile className="size-4" />
-              Ingérer
+              {t("actions.ingest")}
             </Button>
           ) : undefined
         }
@@ -383,10 +391,10 @@ export function KnowledgePage() {
 
       {jobs.length > 0 && (
         <Card
-          title="Ingestions récentes"
+          title={t("jobs.title")}
           actions={
             activeJobs > 0 ? (
-              <span className="text-xs text-muted-foreground">{activeJobs} en cours…</span>
+              <span className="text-xs text-muted-foreground">{t("jobs.active", { count: activeJobs })}</span>
             ) : undefined
           }
         >
@@ -394,25 +402,25 @@ export function KnowledgePage() {
             {jobs.slice(0, 8).map((j) => (
               <li key={j.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                 {j.scope === GLOBAL_SCOPE ? (
-                  <Badge tone="teal">Entreprise</Badge>
+                  <Badge tone="teal">{t("company")}</Badge>
                 ) : (
                   <Badge tone="slate">{orgName(j.scope)}</Badge>
                 )}
-                <span className="text-muted-foreground">{j.files} fichier(s)</span>
-                {jobStatusBadge(j.status)}
+                <span className="text-muted-foreground">{t("stats.files", { count: j.files })}</span>
+                {jobStatusBadge(j.status, t)}
                 {j.status === "succeeded" && (
                   <span className="text-muted-foreground">
-                    {j.processed} traité(s), {j.chunks} chunks
-                    {j.skipped_unchanged ? `, ${j.skipped_unchanged} inchangé(s)` : ""}
+                    {t("stats.processed", { count: j.processed })}, {t("stats.chunks", { count: j.chunks })}
+                    {j.skipped_unchanged ? `, ${t("stats.unchanged", { count: j.skipped_unchanged })}` : ""}
                   </span>
                 )}
                 {j.status === "failed" && j.error && (
                   <span className="text-destructive">{j.error}</span>
                 )}
                 {j.rejected.length > 0 && (
-                  <span className="text-destructive">{j.rejected.length} rejeté(s)</span>
+                  <span className="text-destructive">{t("stats.rejected", { count: j.rejected.length })}</span>
                 )}
-                <span className="ml-auto text-xs text-muted-foreground">{fmtDate(j.created_at)}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{fmtDate(j.created_at, locale)}</span>
               </li>
             ))}
           </ul>
@@ -420,27 +428,27 @@ export function KnowledgePage() {
       )}
 
       <DataTable
-        title="Sources"
+        title={t("table.title")}
         columns={columns}
         rows={rows}
         getRowId={(s) => `${s.scope}:${s.source}`}
         searchText={(s) => `${s.title} ${s.source} ${s.ingested_by ?? ""}`}
         error={loadError}
-        emptyLabel="Aucun document ingéré."
+        emptyLabel={t("table.empty")}
         actions={(s) => (
           <div className="flex items-center justify-end gap-1">
-            <IconButton label="Afficher" variant="ghost" icon={<MdVisibility />} onClick={() => void openView(s)} />
+            <IconButton label={t("actions.show")} variant="ghost" icon={<MdVisibility />} onClick={() => void openView(s)} />
             {canUpdate && (
-              <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(s)} />
+              <IconButton label={t("actions.edit")} variant="secondary" icon={<MdEdit />} onClick={() => openEdit(s)} />
             )}
             {canDelete && (
-              <IconButton label="Supprimer" variant="danger" icon={<MdDeleteOutline />} onClick={() => setToDelete(s)} />
+              <IconButton label={t("actions.delete")} variant="danger" icon={<MdDeleteOutline />} onClick={() => setToDelete(s)} />
             )}
           </div>
         )}
         headerAction={
           <Select
-            ariaLabel="Filtrer par portée"
+            ariaLabel={t("table.filterAria")}
             value={scopeFilter}
             onValueChange={setScopeFilter}
             options={filterOptions}
@@ -452,34 +460,38 @@ export function KnowledgePage() {
       <Drawer
         open={ingestOpen}
         onOpenChange={setIngestOpen}
-        title="Ingérer des documents"
-        description="Choisissez la portée puis téléversez les fichiers."
+        title={t("ingest.title")}
+        description={t("ingest.subtitle")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setIngestOpen(false)}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button type="submit" form="ingest-form" disabled={busy || files.length === 0}>
-              {busy ? "Ingestion…" : `Ingérer ${files.length || ""}`.trim()}
+              {busy
+                ? t("ingest.submitting")
+                : files.length > 0
+                  ? t("ingest.submit", { count: files.length })
+                  : t("ingest.submitZero")}
             </Button>
           </>
         }
       >
         <form id="ingest-form" onSubmit={submitIngest} className="space-y-4">
-          <Field label="Portée" htmlFor="ingest-scope">
+          <Field label={t("ingest.scopeLabel")} htmlFor="ingest-scope">
             <Select
-              ariaLabel="Portée de l'ingestion"
+              ariaLabel={t("ingest.scopeAria")}
               value={ingestScope}
               onValueChange={setIngestScope}
               options={scopeOptions}
             />
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Les documents de la portée <strong className="text-foreground">Entreprise</strong> sont lus par tous
-              les employés ; ceux d'une team ne le sont que par ses membres. Les fichiers alimenteront{" "}
-              {scopeHint(ingestScope)}.
+              {t("ingest.scopeHelpPrefix")}
+              <strong className="text-foreground">{t("ingest.scopeHelpCompany")}</strong>
+              {t("ingest.scopeHelpSuffix", { target: scopeHint(ingestScope) })}
             </p>
           </Field>
-          <Field label="Fichiers (.md, .txt, .pdf)" htmlFor="ingest-files">
+          <Field label={t("ingest.filesLabel")} htmlFor="ingest-files">
             <input
               id="ingest-files"
               type="file"
@@ -493,7 +505,7 @@ export function KnowledgePage() {
             <ul className="space-y-1 text-xs text-muted-foreground">
               {files.map((f) => (
                 <li key={f.name} className="font-mono">
-                  {f.name} <span className="text-muted-foreground/70">({Math.ceil(f.size / 1024)} Ko)</span>
+                  {f.name} <span className="text-muted-foreground/70">{t("ingest.fileSize", { kb: Math.ceil(f.size / 1024) })}</span>
                 </li>
               ))}
             </ul>
@@ -508,32 +520,32 @@ export function KnowledgePage() {
         onOpenChange={(o) => {
           if (!o) setEditing(null);
         }}
-        title="Éditer la source"
+        title={t("edit.title")}
         description={editing ? editing.source : ""}
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditing(null)}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button type="submit" form="edit-form" disabled={editBusy}>
-              {editBusy ? "Enregistrement…" : "Enregistrer"}
+              {editBusy ? t("edit.submitting") : t("actions.save", { ns: "common" })}
             </Button>
           </>
         }
       >
         <form id="edit-form" onSubmit={submitEdit} className="space-y-4">
-          <Field label="Titre" htmlFor="edit-title">
+          <Field label={t("edit.titleLabel")} htmlFor="edit-title">
             <Input id="edit-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
           </Field>
-          <Field label="Portée" htmlFor="edit-scope">
+          <Field label={t("edit.scopeLabel")} htmlFor="edit-scope">
             <Select
-              ariaLabel="Portée de la source"
+              ariaLabel={t("edit.scopeAria")}
               value={editScope}
               onValueChange={setEditScope}
               options={scopeOptions}
             />
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Changer de portée réindexe les chunks de la source dans la portée cible.
+              {t("edit.scopeHelp")}
             </p>
           </Field>
           <ErrorText message={editError} />
@@ -549,32 +561,32 @@ export function KnowledgePage() {
             setDetail(null);
           }
         }}
-        title={viewing ? viewing.title || viewing.source : "Source"}
+        title={viewing ? viewing.title || viewing.source : t("view.fallbackTitle")}
         description={viewing ? viewing.source : ""}
       >
         {detailError && <ErrorText message={detailError} />}
-        {!detail && !detailError && <p className="text-sm text-muted-foreground">Chargement…</p>}
+        {!detail && !detailError && <p className="text-sm text-muted-foreground">{t("actions.loading", { ns: "common" })}</p>}
         {detail && (
           <div className="space-y-5">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-muted-foreground">Portée</dt>
+              <dt className="text-muted-foreground">{t("view.scope")}</dt>
               <dd className="text-foreground">
-                {detail.scope === GLOBAL_SCOPE ? "Entreprise" : orgName(detail.scope)}
+                {detail.scope === GLOBAL_SCOPE ? t("company") : orgName(detail.scope)}
               </dd>
-              <dt className="text-muted-foreground">Chunks</dt>
+              <dt className="text-muted-foreground">{t("view.chunks")}</dt>
               <dd className="text-foreground">{detail.chunk_count}</dd>
-              <dt className="text-muted-foreground">Ingéré par</dt>
+              <dt className="text-muted-foreground">{t("view.by")}</dt>
               <dd className="text-foreground">{detail.ingested_by || "—"}</dd>
-              <dt className="text-muted-foreground">Créé le</dt>
-              <dd className="text-foreground">{fmtDate(detail.created_at)}</dd>
-              <dt className="text-muted-foreground">Modifié le</dt>
-              <dd className="text-foreground">{fmtDate(detail.updated_at)}</dd>
-              <dt className="text-muted-foreground">Empreinte</dt>
+              <dt className="text-muted-foreground">{t("view.createdAt")}</dt>
+              <dd className="text-foreground">{fmtDate(detail.created_at, locale)}</dd>
+              <dt className="text-muted-foreground">{t("view.updatedAt")}</dt>
+              <dd className="text-foreground">{fmtDate(detail.updated_at, locale)}</dd>
+              <dt className="text-muted-foreground">{t("view.hash")}</dt>
               <dd className="font-mono text-xs text-muted-foreground">{detail.content_hash.slice(0, 16)}…</dd>
             </dl>
             {detail.chunk_count > 0 && (
               <Button variant="secondary" onClick={() => viewing && void openChunks(viewing)}>
-                Parcourir les {detail.chunk_count} chunks
+                {t("view.browse", { count: detail.chunk_count })}
               </Button>
             )}
           </div>
@@ -590,24 +602,24 @@ export function KnowledgePage() {
             setChunkDetail(null);
           }
         }}
-        title={chunkOf ? chunkOf.title || chunkOf.source : "Chunks"}
+        title={chunkOf ? chunkOf.title || chunkOf.source : t("chunks.fallbackTitle")}
         description={chunkOf ? chunkOf.source : ""}
         footer={
           chunkTotal > 0 ? (
             <>
               <Button variant="secondary" onClick={() => stepChunk(-1)} disabled={chunkIdx === 0}>
                 <MdChevronLeft className="size-4" />
-                Précédent
+                {t("chunks.prev")}
               </Button>
               <span className="text-sm text-muted-foreground">
-                Chunk {chunkIdx + 1} / {chunkTotal}
+                {t("chunks.position", { current: chunkIdx + 1, total: chunkTotal })}
               </span>
               <Button
                 variant="secondary"
                 onClick={() => stepChunk(1)}
                 disabled={chunkIdx >= chunkTotal - 1}
               >
-                Suivant
+                {t("chunks.next")}
                 <MdChevronRight className="size-4" />
               </Button>
             </>
@@ -615,11 +627,11 @@ export function KnowledgePage() {
         }
       >
         {chunkError && <ErrorText message={chunkError} />}
-        {!chunkDetail && !chunkError && <p className="text-sm text-muted-foreground">Chargement…</p>}
+        {!chunkDetail && !chunkError && <p className="text-sm text-muted-foreground">{t("actions.loading", { ns: "common" })}</p>}
         {chunkDetail && chunkDetail.chunks[chunkIdx] && (
           <div className="rounded border border-border bg-surface p-4">
             <div className="mb-2 text-xs font-medium text-muted-foreground">
-              Chunk #{chunkDetail.chunks[chunkIdx].index}
+              {t("chunks.label", { index: chunkDetail.chunks[chunkIdx].index })}
             </div>
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
               {chunkDetail.chunks[chunkIdx].text}
@@ -633,15 +645,20 @@ export function KnowledgePage() {
         onOpenChange={(o) => {
           if (!o) setToDelete(null);
         }}
-        title="Supprimer la source ?"
+        title={t("delete.title")}
         description={
           toDelete
-            ? `« ${toDelete.title || toDelete.source} » et ses ${toDelete.chunk_count} chunks seront retirés de ${
-                toDelete.scope === GLOBAL_SCOPE ? "la base entreprise" : `la team « ${orgName(toDelete.scope)} »`
-              }.`
+            ? t("delete.description", {
+                name: toDelete.title || toDelete.source,
+                count: toDelete.chunk_count,
+                target:
+                  toDelete.scope === GLOBAL_SCOPE
+                    ? t("delete.targetCompany")
+                    : t("delete.targetTeam", { name: orgName(toDelete.scope) }),
+              })
             : ""
         }
-        confirmLabel="Supprimer"
+        confirmLabel={t("actions.delete")}
         destructive
         onConfirm={() => {
           if (toDelete) void remove(toDelete);
