@@ -66,6 +66,14 @@ const api = {
     delete: (slug: string, relPath: string): Promise<WorkspaceOp> =>
       ipcRenderer.invoke("workspace:delete", slug, relPath),
   },
+  // Écriture de fichiers : l'utilisateur choisit l'emplacement via un dialogue natif
+  // « Enregistrer sous… » côté main process. Aucune écriture silencieuse.
+  fs: {
+    saveFile: (opts: {
+      suggestedName: string;
+      content: string;
+    }): Promise<{ saved: boolean; path?: string }> => ipcRenderer.invoke("fs:saveFile", opts),
+  },
   // Authentification OIDC/PKCE : le flux et les jetons vivent dans le main
   // process ; le renderer n'obtient qu'un statut et un access token.
   auth: {

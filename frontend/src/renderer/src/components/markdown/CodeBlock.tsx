@@ -1,10 +1,15 @@
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 
+import { filenameForCodeBlock } from "@/lib/exportFile";
+import { canSaveToDisk, saveToDisk } from "@/lib/saveToDisk";
+
 export function CodeBlock({ language, value }: { language: string; value: string }) {
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const canSave = canSaveToDisk();
 
   function copy(): void {
     void navigator.clipboard.writeText(value).then(() => {
@@ -13,16 +18,37 @@ export function CodeBlock({ language, value }: { language: string; value: string
     });
   }
 
+  function save(): void {
+    void saveToDisk(filenameForCodeBlock(language), value).then((r) => {
+      if (!r.saved) return;
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1500);
+    });
+  }
+
   return (
     <div className="group relative my-2">
-      <button
-        type="button"
-        onClick={copy}
-        aria-label="Copier"
-        className="absolute right-2 top-2 rounded-md border border-white/10 bg-black/40 p-1.5 text-white/70 opacity-0 transition-opacity hover:text-white group-hover:opacity-100"
-      >
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-      </button>
+      <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        {canSave && (
+          <button
+            type="button"
+            onClick={save}
+            aria-label="Enregistrer dans un fichier"
+            title="Enregistrer dans un fichier…"
+            className="rounded-md border border-white/10 bg-black/40 p-1.5 text-white/70 hover:text-white"
+          >
+            {saved ? <Check className="size-3.5" /> : <Download className="size-3.5" />}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={copy}
+          aria-label="Copier"
+          className="rounded-md border border-white/10 bg-black/40 p-1.5 text-white/70 hover:text-white"
+        >
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        </button>
+      </div>
       <SyntaxHighlighter
         language={language || "text"}
         style={oneDark}
