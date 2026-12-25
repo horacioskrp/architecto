@@ -1,4 +1,5 @@
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui";
 
@@ -7,8 +8,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Confirmer",
-  cancelLabel = "Annuler",
+  confirmLabel,
+  cancelLabel,
   destructive,
   onConfirm,
 }: {
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   destructive?: boolean;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation("common");
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialogPrimitive.Portal>
@@ -34,11 +36,11 @@ export function ConfirmDialog({
           </AlertDialogPrimitive.Description>
           <div className="mt-6 flex justify-end gap-2">
             <AlertDialogPrimitive.Cancel asChild>
-              <Button variant="secondary">{cancelLabel}</Button>
+              <Button variant="secondary">{cancelLabel ?? t("actions.cancel")}</Button>
             </AlertDialogPrimitive.Cancel>
             <AlertDialogPrimitive.Action asChild>
               <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm}>
-                {confirmLabel}
+                {confirmLabel ?? t("actions.confirm")}
               </Button>
             </AlertDialogPrimitive.Action>
           </div>
