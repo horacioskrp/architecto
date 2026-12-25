@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { Check, Copy, RotateCcw } from "lucide-react";
+import { Check, Copy, Download, RotateCcw } from "lucide-react";
+
+import { filenameForMessage } from "@/lib/exportFile";
+import { canSaveToDisk, saveToDisk } from "@/lib/saveToDisk";
 
 interface Props {
   content: string;
@@ -8,11 +11,13 @@ interface Props {
 }
 
 /**
- * Barre d'actions d'un message assistant (copier, régénérer).
+ * Barre d'actions d'un message assistant (copier, exporter en .md, régénérer).
  * Révélée au survol de la bulle parente (classe `group/msg`).
  */
 export function MessageActions({ content, canRegenerate, onRegenerate }: Props) {
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const canSave = canSaveToDisk();
 
   const copy = async () => {
     try {
@@ -22,6 +27,13 @@ export function MessageActions({ content, canRegenerate, onRegenerate }: Props) 
     } catch {
       // presse-papier indisponible : on ignore silencieusement
     }
+  };
+
+  const exportMd = async () => {
+    const r = await saveToDisk(filenameForMessage(content), content);
+    if (!r.saved) return;
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1500);
   };
 
   return (
@@ -42,6 +54,26 @@ export function MessageActions({ content, canRegenerate, onRegenerate }: Props) 
           </>
         )}
       </button>
+
+      {canSave && (
+        <button
+          type="button"
+          onClick={exportMd}
+          className="flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors hover:bg-accent hover:text-foreground"
+          aria-label="Exporter la réponse en Markdown"
+          title="Exporter en .md…"
+        >
+          {saved ? (
+            <>
+              <Check className="size-3.5" /> Exporté
+            </>
+          ) : (
+            <>
+              <Download className="size-3.5" /> Exporter
+            </>
+          )}
+        </button>
+      )}
 
       {canRegenerate && (
         <button

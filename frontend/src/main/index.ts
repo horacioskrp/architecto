@@ -1,5 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { electronApp, is, optimizer } from "@electron-toolkit/utils";
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from "electron";
@@ -49,6 +49,48 @@ async function writeConversations(data: unknown): Promise<void> {
 function registerStorageIpc(): void {
   ipcMain.handle("conversations:load", () => readConversations());
   ipcMain.handle("conversations:save", (_event, data: unknown) => writeConversations(data));
+}
+
+// Dernier dossier d'export choisi, pour rouvrir le dialogue au bon endroit (session courante).
+let lastExportDir: string | null = null;
+const MAX_EXPORT_BYTES = 5_000_000; // plafond ~5 Mo pour un export texte
+
+/**
+ * Export de fichier déclenché par le renderer : ouvre un dialogue natif
+ * « Enregistrer sous… ». Le chemin provient UNIQUEMENT du dialogue (jamais du
+ * contenu ni du backend) ; on ne garde que le nom de base de la suggestion.
+ */
+function registerFsIpc(): void {
+  ipcMain.handle(
+    "fs:saveFile",
+    async (
+      _event,
+      opts: { suggestedName?: string; content?: string },
+    ): Promise<{ saved: boolean; path?: string }> => {
+      const name = basename(opts?.suggestedName?.trim() || "export.txt");
+      const content = String(opts?.content ?? "");
+      if (content.length > MAX_EXPORT_BYTES) return { saved: false };
+
+      const ext = extname(name).replace(/^\./, "") || "txt";
+      const defaultPath = lastExportDir ? join(lastExportDir, name) : name;
+      const options = {
+        defaultPath,
+        filters: [
+          { name: ext.toUpperCase(), extensions: [ext] },
+          { name: "Tous les fichiers", extensions: ["*"] },
+        ],
+      };
+
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return { saved: false };
+
+      await writeFile(result.filePath, content, "utf-8");
+      lastExportDir = dirname(result.filePath);
+      return { saved: true, path: result.filePath };
+    },
+  );
 }
 
 // Backend appelé par le renderer (client léger). Surchargeable via l'env.
@@ -259,6 +301,7 @@ if (!gotLock) {
     installMenu();
     registerStorageIpc();
     registerWorkspaceIpc(() => mainWindow);
+    registerFsIpc();
     // La session persistée est restaurée en tâche de fond ; `status`/`getToken`
     // attendent cette promesse pour refléter une éventuelle reconnexion silencieuse.
     const authService = new AuthService();
