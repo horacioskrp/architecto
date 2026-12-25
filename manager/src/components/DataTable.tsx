@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { MdChevronLeft, MdChevronRight, MdSearch } from "react-icons/md";
 
 import { Select } from "@/components/radix/Select";
@@ -20,11 +21,11 @@ export function DataTable<T>({
   rows,
   getRowId,
   searchText,
-  searchPlaceholder = "Filtrer…",
+  searchPlaceholder,
   toolbar,
   headerAction,
   actions,
-  actionsHeader = "Actions",
+  actionsHeader,
   emptyLabel,
   error,
 }: {
@@ -42,6 +43,7 @@ export function DataTable<T>({
   emptyLabel: string;
   error?: string | null;
 }) {
+  const { t } = useTranslation("common");
   const [query, setQuery] = useState("");
   const [perPage, setPerPage] = useState(10);
   const [page, setPage] = useState(0);
@@ -78,7 +80,7 @@ export function DataTable<T>({
                   setQuery(e.target.value);
                   setPage(0);
                 }}
-                placeholder={searchPlaceholder}
+                placeholder={searchPlaceholder ?? t("table.searchPlaceholder")}
                 className="h-9 w-56 rounded-md border border-input bg-transparent py-1.5 pl-8 pr-3 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
@@ -106,7 +108,7 @@ export function DataTable<T>({
               ))}
               {actions && (
                 <th className="h-10 whitespace-nowrap px-4 text-right align-middle text-xs font-medium text-muted-foreground">
-                  {actionsHeader}
+                  {actionsHeader ?? t("table.actions")}
                 </th>
               )}
             </tr>
@@ -121,7 +123,7 @@ export function DataTable<T>({
             ) : slice.length === 0 ? (
               <tr>
                 <td colSpan={colCount} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                  {query.trim() ? "Aucun résultat pour ce filtre." : emptyLabel}
+                  {query.trim() ? t("table.noFilterResult") : emptyLabel}
                 </td>
               </tr>
             ) : (
@@ -146,13 +148,13 @@ export function DataTable<T>({
       {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          {total === 0 ? "Aucun résultat" : `${total} résultat${total > 1 ? "s" : ""}`}
+          {total === 0 ? t("table.noResult") : t("table.result", { count: total })}
         </p>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">Lignes par page</span>
+            <span className="hidden text-xs text-muted-foreground sm:inline">{t("table.rowsPerPage")}</span>
             <Select
-              ariaLabel="Lignes par page"
+              ariaLabel={t("table.rowsPerPage")}
               value={String(perPage)}
               onValueChange={(v) => {
                 setPerPage(Number(v));
@@ -164,13 +166,13 @@ export function DataTable<T>({
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="tabular-nums">
-              Page {current + 1} / {pageCount}
+              {t("table.pageOf", { current: current + 1, total: pageCount })}
             </span>
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={current === 0}
-              aria-label="Page précédente"
+              aria-label={t("table.previousPage")}
               className="grid size-8 place-items-center rounded-md border border-input bg-transparent text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               <MdChevronLeft className="size-4" />
@@ -179,7 +181,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               disabled={current >= pageCount - 1}
-              aria-label="Page suivante"
+              aria-label={t("table.nextPage")}
               className="grid size-8 place-items-center rounded-md border border-input bg-transparent text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               <MdChevronRight className="size-4" />

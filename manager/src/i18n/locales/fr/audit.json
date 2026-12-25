@@ -1,1 +1,16 @@
-{}
+{
+  "title": "Audit",
+  "subtitle": "Journal append-only des actions de gestion.",
+  "columns": {
+    "timestamp": "Horodatage",
+    "action": "Action",
+    "actor": "Acteur",
+    "target": "Cible"
+  },
+  "table": {
+    "title": "Évènements",
+    "searchPlaceholder": "Filtrer (action, acteur, cible)…",
+    "empty": "Aucun évènement."
+  },
+  "loadError": "Chargement impossible."
+}

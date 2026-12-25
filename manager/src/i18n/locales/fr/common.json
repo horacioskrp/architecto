@@ -41,5 +41,17 @@
     "previous": "Précédent",
     "next": "Suivant",
     "rowsPerPage": "Lignes par page"
+  },
+  "table": {
+    "searchPlaceholder": "Filtrer…",
+    "actions": "Actions",
+    "noFilterResult": "Aucun résultat pour ce filtre.",
+    "noResult": "Aucun résultat",
+    "result_one": "{{count}} résultat",
+    "result_other": "{{count}} résultats",
+    "rowsPerPage": "Lignes par page",
+    "pageOf": "Page {{current}} / {{total}}",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante"
   }
 }

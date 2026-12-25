@@ -1,1 +1,16 @@
-{}
+{
+  "title": "Audit",
+  "subtitle": "Append-only log of management actions.",
+  "columns": {
+    "timestamp": "Timestamp",
+    "action": "Action",
+    "actor": "Actor",
+    "target": "Target"
+  },
+  "table": {
+    "title": "Events",
+    "searchPlaceholder": "Filter (action, actor, target)…",
+    "empty": "No events."
+  },
+  "loadError": "Failed to load."
+}
