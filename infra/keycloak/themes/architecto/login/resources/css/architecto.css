@@ -1,6 +1,8 @@
 /* =========================================================================
-   Thème de connexion Architecto — maquette split-screen, palette noir.
-   Gauche : formulaire sur fond clair. Droite : panneau de marque noir + motif.
+   Thème de connexion Architecto — maquette split-screen.
+   Système de couleurs : noir primaire + accent vert de marque #87e64b
+   (repris de l'app Electron et de la console Manager : --brand/--ring/--success).
+   Gauche : formulaire sur fond clair. Droite : panneau de marque noir + lueur verte.
    Cible les ids/attributs stables émis par les pages Keycloak héritées.
    ========================================================================= */
 
@@ -13,11 +15,18 @@
   --ac-muted: #6b7280;
   --ac-line: #e3e4e8;
   --ac-field-bg: #fff;
-  --ac-field-focus: #101010;
+
+  /* Accent de marque Architecto — vert #87e64b (hsl 97 76% 60%), repris de
+     l'app Electron et de la console Manager (--brand / --ring / --success). */
+  --ac-brand: #87e64b;        /* vert de marque (accent, focus, détails) */
+  --ac-brand-strong: #518c2c; /* vert foncé lisible sur fond clair (texte, succès) */
+  --ac-brand-ring: rgba(135, 230, 75, 0.45); /* halo de focus vert */
+  --ac-field-focus: var(--ac-brand-strong);
+
   --ac-danger: #c0392b;
   --ac-danger-bg: #fdecea;
-  --ac-success: #1e7e4f;
-  --ac-success-bg: #e8f5ee;
+  --ac-success: var(--ac-brand-strong);
+  --ac-success-bg: #eef8e4;
   --ac-info: #2f6f9f;
   --ac-info-bg: #e9f2f9;
   --ac-warning: #9a6b00;
@@ -72,6 +81,10 @@ body.ac-body {
 }
 .ac-brand--ink { color: var(--ac-ink); }
 .ac-brand .ac-logo { display: block; }
+
+/* Carré intérieur du monogramme « A » peint en vert de marque (accent repris
+   de la pastille d'accent de la barre latérale de l'app). */
+.ac-logo-accent { fill: var(--ac-brand); }
 .ac-brand-name {
   font-size: 1.35rem;
   font-weight: 700;
@@ -132,7 +145,7 @@ body.ac-body {
 .ac-form select:focus,
 #kc-form-login input:focus {
   border-color: var(--ac-field-focus);
-  box-shadow: 0 0 0 3px rgba(16, 16, 16, 0.12);
+  box-shadow: 0 0 0 3px var(--ac-brand-ring);
 }
 
 /* Espacement entre groupes de champs */
@@ -197,7 +210,7 @@ body.ac-body {
   color: var(--ac-muted);
   cursor: pointer;
 }
-#kc-form-options input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ac-ink); }
+#kc-form-options input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ac-brand-strong); }
 
 /* Liens (mot de passe oublié, inscription, retour) */
 .ac-card a {
@@ -277,7 +290,7 @@ body.ac-body {
   border: 1px solid transparent;
 }
 .ac-alert--error   { background: var(--ac-danger-bg);  color: var(--ac-danger);  border-color: #f3c6c0; }
-.ac-alert--success { background: var(--ac-success-bg); color: var(--ac-success); border-color: #bfe3cf; }
+.ac-alert--success { background: var(--ac-success-bg); color: var(--ac-success); border-color: #cce9ad; }
 .ac-alert--info    { background: var(--ac-info-bg);    color: var(--ac-info);    border-color: #c6ddee; }
 .ac-alert--warning { background: var(--ac-warning-bg); color: var(--ac-warning); border-color: #eedab0; }
 
@@ -310,7 +323,9 @@ body.ac-body {
 .ac-right {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(120% 120% at 70% 20%, var(--ac-panel-2) 0%, var(--ac-panel) 60%);
+  background:
+    radial-gradient(60% 55% at 50% 42%, rgba(135, 230, 75, 0.16) 0%, transparent 70%),
+    radial-gradient(120% 120% at 70% 20%, var(--ac-panel-2) 0%, var(--ac-panel) 60%);
   color: #fff;
   display: flex;
   align-items: center;
@@ -341,7 +356,7 @@ body.ac-body {
   font-size: 0.82rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--ac-brand);
 }
 
 /* ───────────────────────── Responsive : masque le panneau droit ───────────────────────── */

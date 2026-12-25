@@ -10,7 +10,7 @@
     <rect x="2.5" y="2.5" width="35" height="35" rx="7" stroke="currentColor" stroke-width="3"/>
     <path d="M11 29 L20 11 L29 29" stroke="currentColor" stroke-width="3"
           stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="16.5" y="22" width="7" height="7" fill="currentColor"/>
+    <rect class="ac-logo-accent" x="16.5" y="22" width="7" height="7" fill="currentColor"/>
   </svg>
 </#macro>
 
