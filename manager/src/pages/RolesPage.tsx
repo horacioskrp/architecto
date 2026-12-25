@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MdAdd, MdDeleteOutline, MdEdit, MdTune, MdVisibility } from "react-icons/md";
 
 import {
@@ -40,8 +41,9 @@ function PermissionList({
   permissions: Permission[];
   resources: Resource[];
 }) {
+  const { t } = useTranslation("roles");
   if (permissions.length === 0) {
-    return <p className="text-sm text-muted-foreground">Aucune permission.</p>;
+    return <p className="text-sm text-muted-foreground">{t("permList.empty")}</p>;
   }
   const labelFor = new Map(resources.map((r) => [r.key, r.label]));
   const groups = new Map<string, Permission[]>();
@@ -85,8 +87,9 @@ function PermissionEditor({
   // Permissions imposées (cochées + non décochables), ex. garde-fou platform-admin.
   locked?: Set<string>;
 }) {
+  const { t } = useTranslation("roles");
   if (resources.length === 0) {
-    return <p className="text-xs text-muted-foreground">Aucune ressource pour ce realm.</p>;
+    return <p className="text-xs text-muted-foreground">{t("editor.noResource")}</p>;
   }
   const lockedSet = locked ?? new Set<string>();
   const set = new Set(selected);
@@ -108,7 +111,7 @@ function PermissionEditor({
                 onClick={() => onToggleResource(togglable, !allOn)}
                 className="text-xs font-medium text-brand hover:underline disabled:opacity-40 disabled:no-underline"
               >
-                {allOn ? "Tout décocher" : "Tout cocher"}
+                {allOn ? t("editor.uncheckAll") : t("editor.checkAll")}
               </button>
             </div>
             <div className="grid gap-2 p-2 sm:grid-cols-2">
@@ -135,7 +138,7 @@ function PermissionEditor({
                       <span className="font-mono text-xs text-foreground">{a.key}</span>
                       <span className="block text-xs text-muted-foreground">
                         {a.label}
-                        {isLocked && " · requise"}
+                        {isLocked && t("editor.required")}
                       </span>
                     </span>
                   </label>
@@ -160,6 +163,7 @@ function StatCard({ value, label }: { value: number | string; label: string }) {
 }
 
 export function RolesPage() {
+  const { t } = useTranslation("roles");
   const { notify } = useToast();
   const { can } = usePermissions();
   const [data, setData] = useState<RolesCatalog | null>(null);
@@ -183,9 +187,9 @@ export function RolesPage() {
       setActiveRealm((cur) => cur || res.realms[0]?.realm || "");
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Chargement impossible.");
+      setLoadError(err instanceof ApiError ? err.message : t("errors.load"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -276,16 +280,16 @@ export function RolesPage() {
         description.trim() || null,
         permKeys.length ? permKeys : undefined,
       );
-      notify(`Rôle « ${name.trim()} » créé.`);
+      notify(t("toast.created", { name: name.trim() }));
       closeModal();
       await refresh();
     } catch (err) {
       const msg =
         err instanceof ApiError
           ? err.status === 422
-            ? "Nom invalide (lettres, chiffres, . _ : - ; 2 car. min)."
+            ? t("errors.invalidName")
             : err.message
-          : "Création impossible.";
+          : t("errors.create");
       setFormError(msg);
     } finally {
       setBusy(false);
@@ -303,18 +307,18 @@ export function RolesPage() {
         new_name: renamed ? name.trim() : undefined,
         description: description.trim(),
       });
-      notify(`Rôle « ${renamed ? name.trim() : modal.role.name} » mis à jour.`);
+      notify(t("toast.updated", { name: renamed ? name.trim() : modal.role.name }));
       closeModal();
       await refresh();
     } catch (err) {
       const msg =
         err instanceof ApiError
           ? err.status === 409
-            ? "Un rôle porte déjà ce nom."
+            ? t("errors.nameConflict")
             : err.status === 422
-              ? "Nom invalide (lettres, chiffres, . _ : - ; 2 car. min)."
+              ? t("errors.invalidName")
               : err.message
-          : "Mise à jour impossible.";
+          : t("errors.update");
       setFormError(msg);
     } finally {
       setBusy(false);
@@ -329,11 +333,11 @@ export function RolesPage() {
     const perms = [...new Set([...permKeys, ...lockedPerms])];
     try {
       await updateRole(modal.role.realm, modal.role.name, { permissions: perms });
-      notify(`Permissions de « ${modal.role.name} » mises à jour.`);
+      notify(t("toast.permsUpdated", { name: modal.role.name }));
       closeModal();
       await refresh();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Mise à jour impossible.");
+      setFormError(err instanceof ApiError ? err.message : t("errors.update"));
     } finally {
       setBusy(false);
     }
@@ -343,58 +347,61 @@ export function RolesPage() {
     async (role: Role) => {
       try {
         await deleteRole(role.realm, role.name);
-        notify(`Rôle « ${role.name} » supprimé.`);
+        notify(t("toast.deleted", { name: role.name }));
         await refresh();
       } catch (err) {
-        notify(err instanceof ApiError ? err.message : "Suppression impossible.", "error");
+        notify(err instanceof ApiError ? err.message : t("errors.delete"), "error");
       }
     },
-    [notify, refresh],
+    [notify, refresh, t],
   );
 
-  const columns: Column<Role>[] = [
-    {
-      key: "name",
-      header: "Rôle",
-      render: (r) => (
-        <div className="flex items-baseline gap-2">
-          <span className="font-mono font-medium text-foreground">{r.name}</span>
-          {r.source === "keycloak" && (
-            <span className="text-[11px] text-muted-foreground">personnalisé</span>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "description",
-      header: "Description",
-      render: (r) => <span className="text-foreground">{r.description}</span>,
-    },
-    {
-      key: "permissions",
-      header: "Permissions",
-      render: (r) => (
-        <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-          {r.permissions.length}
-        </span>
-      ),
-    },
-  ];
+  const columns: Column<Role>[] = useMemo(
+    () => [
+      {
+        key: "name",
+        header: t("columns.role"),
+        render: (r) => (
+          <div className="flex items-baseline gap-2">
+            <span className="font-mono font-medium text-foreground">{r.name}</span>
+            {r.source === "keycloak" && (
+              <span className="text-[11px] text-muted-foreground">{t("source.customShort")}</span>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: "description",
+        header: t("columns.description"),
+        render: (r) => <span className="text-foreground">{r.description}</span>,
+      },
+      {
+        key: "permissions",
+        header: t("columns.permissions"),
+        render: (r) => (
+          <span className="inline-flex min-w-[1.75rem] items-center justify-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+            {r.permissions.length}
+          </span>
+        ),
+      },
+    ],
+    [t],
+  );
 
   const rowActions = (role: Role) => (
     <div className="flex items-center justify-end gap-1">
       <IconButton
-        label="Afficher"
+        label={t("actions.show")}
         variant="ghost"
         icon={<MdVisibility />}
         onClick={() => openShow(role)}
       />
       {managed && role.editable && canUpdate && (
-        <IconButton label="Éditer" variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
+        <IconButton label={t("actions.edit")} variant="secondary" icon={<MdEdit />} onClick={() => openEdit(role)} />
       )}
       {managed && role.permissions_editable && canUpdate && (
         <IconButton
-          label="Gérer les permissions"
+          label={t("actions.managePerms")}
           variant="secondary"
           icon={<MdTune />}
           onClick={() => openManagePerms(role)}
@@ -402,7 +409,7 @@ export function RolesPage() {
       )}
       {managed && role.editable && canDelete && (
         <IconButton
-          label="Supprimer"
+          label={t("actions.delete")}
           variant="danger"
           icon={<MdDeleteOutline />}
           onClick={() => openDelete(role)}
@@ -416,10 +423,7 @@ export function RolesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Rôles"
-        subtitle="Rôles de la plateforme, par realm. Les permissions (par ressource) pilotent l'accès (console manager et app client)."
-      />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <ErrorText message={loadError} />
 
@@ -445,7 +449,7 @@ export function RolesPage() {
                 >
                   {g.label}
                   <span className="ml-1.5 tabular-nums text-muted-foreground">{g.roles.length}</span>
-                  {!g.managed && <span className="ml-2 text-muted-foreground">· lecture seule</span>}
+                  {!g.managed && <span className="ml-2 text-muted-foreground">· {t("readonly")}</span>}
                 </button>
               );
             })}
@@ -457,14 +461,14 @@ export function RolesPage() {
               rows={group.roles}
               getRowId={(r) => r.name}
               searchText={(r) => `${r.name} ${r.description}`}
-              searchPlaceholder="Filtrer les rôles…"
-              emptyLabel="Aucun rôle."
+              searchPlaceholder={t("table.searchPlaceholder")}
+              emptyLabel={t("table.empty")}
               actions={rowActions}
               headerAction={
                 managed && canCreate ? (
                   <Button onClick={openCreate}>
                     <MdAdd className="size-4" />
-                    Créer un rôle
+                    {t("actions.create")}
                   </Button>
                 ) : undefined
               }
@@ -477,40 +481,40 @@ export function RolesPage() {
       <Drawer
         open={modal?.kind === "create"}
         onOpenChange={(o) => !o && closeModal()}
-        title="Créer un rôle"
-        description={`Crée un rôle personnalisé dans « ${group?.label ?? activeRealm} » (Keycloak).`}
+        title={t("create.title")}
+        description={t("create.subtitle", { realm: group?.label ?? activeRealm })}
         footer={
           <>
             <Button variant="secondary" onClick={closeModal}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button type="submit" form="role-create-form" disabled={busy}>
-              {busy ? "Création…" : "Créer"}
+              {busy ? t("create.submitting") : t("create.submit")}
             </Button>
           </>
         }
       >
         <form id="role-create-form" onSubmit={submitCreate} className="space-y-4">
-          <Field label="Nom du rôle" htmlFor="role-name">
+          <Field label={t("fields.name")} htmlFor="role-name">
             <Input
               id="role-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="beta-tester"
+              placeholder={t("fields.namePlaceholder")}
             />
           </Field>
-          <Field label="Description (optionnelle)" htmlFor="role-desc">
+          <Field label={t("fields.descriptionOptional")} htmlFor="role-desc">
             <Input
               id="role-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Accès anticipé aux nouveautés"
+              placeholder={t("fields.descPlaceholderCreate")}
             />
           </Field>
           <div>
-            <div className="mb-1 text-sm font-medium text-foreground">Permissions (optionnel)</div>
+            <div className="mb-1 text-sm font-medium text-foreground">{t("create.permsTitle")}</div>
             <p className="mb-2 text-xs text-muted-foreground">
-              Cochez les actions autorisées, par ressource. Modifiables à tout moment ensuite.
+              {t("create.permsHint")}
             </p>
             <PermissionEditor
               resources={realmResources}
@@ -527,34 +531,34 @@ export function RolesPage() {
       <Drawer
         open={modal?.kind === "edit"}
         onOpenChange={(o) => !o && closeModal()}
-        title={modal?.kind === "edit" ? `Éditer « ${modal.role.name} »` : ""}
-        description="Modifie le nom et la description du rôle. Les permissions se gèrent via « Gérer les permissions »."
+        title={modal?.kind === "edit" ? t("edit.title", { name: modal.role.name }) : ""}
+        description={t("edit.subtitle")}
         footer={
           <>
             <Button variant="secondary" onClick={closeModal}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button type="submit" form="role-edit-form" disabled={busy}>
-              {busy ? "Enregistrement…" : "Enregistrer"}
+              {busy ? t("actions.saving", { ns: "common" }) : t("actions.save", { ns: "common" })}
             </Button>
           </>
         }
       >
         <form id="role-edit-form" onSubmit={submitEdit} className="space-y-5">
-          <Field label="Nom du rôle" htmlFor="role-edit-name">
+          <Field label={t("fields.name")} htmlFor="role-edit-name">
             <Input
               id="role-edit-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="beta-tester"
+              placeholder={t("fields.namePlaceholder")}
             />
           </Field>
-          <Field label="Description" htmlFor="role-edit-desc">
+          <Field label={t("fields.description")} htmlFor="role-edit-desc">
             <Input
               id="role-edit-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Description du rôle"
+              placeholder={t("fields.descPlaceholderEdit")}
             />
           </Field>
           <ErrorText message={formError} />
@@ -565,29 +569,28 @@ export function RolesPage() {
       <Drawer
         open={modal?.kind === "managePerms"}
         onOpenChange={(o) => !o && closeModal()}
-        title={modal?.kind === "managePerms" ? `Permissions de « ${modal.role.name} »` : ""}
-        description="Ajoutez ou retirez des permissions, par ressource. Elles pilotent l'accès réel."
+        title={modal?.kind === "managePerms" ? t("managePerms.title", { name: modal.role.name }) : ""}
+        description={t("managePerms.subtitle")}
         footer={
           <>
             <Button variant="secondary" onClick={closeModal}>
-              Annuler
+              {t("actions.cancel", { ns: "common" })}
             </Button>
             <Button disabled={busy} onClick={() => void submitManagePerms()}>
-              {busy ? "Enregistrement…" : "Enregistrer"}
+              {busy ? t("actions.saving", { ns: "common" }) : t("actions.save", { ns: "common" })}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Cochez pour ajouter, décochez pour retirer.</span>
-            <span className="tabular-nums">{permKeys.length} sélectionnée(s)</span>
+            <span>{t("managePerms.hint")}</span>
+            <span className="tabular-nums">{t("managePerms.selectedCount", { count: permKeys.length })}</span>
           </div>
           {managedRole?.source === "builtin" && (
             <p className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-              Rôle intégré : son nom et sa description sont figés (catalogue). Seules ses
-              permissions sont ajustables ici.
-              {lockedPerms.size > 0 && " « roles:update » reste requise (anti-verrouillage)."}
+              {t("managePerms.builtinNote")}
+              {lockedPerms.size > 0 && t("managePerms.lockedNote")}
             </p>
           )}
           <PermissionEditor
@@ -610,7 +613,7 @@ export function RolesPage() {
         footer={
           <>
             <Button variant="secondary" onClick={closeModal}>
-              Fermer
+              {t("actions.close", { ns: "common" })}
             </Button>
             {showRole && managed && showRole.editable && canUpdate && (
               <Button
@@ -621,7 +624,7 @@ export function RolesPage() {
                 }}
               >
                 <MdEdit className="size-4" />
-                Éditer
+                {t("actions.edit")}
               </Button>
             )}
           </>
@@ -635,37 +638,37 @@ export function RolesPage() {
                 {group?.label ?? showRole.realm}
               </span>
               <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                {showRole.source === "keycloak" ? "Personnalisé" : "Intégré"}
+                {showRole.source === "keycloak" ? t("source.custom") : t("source.builtin")}
               </span>
             </div>
 
             {/* Cartes de stats */}
             <div className="grid grid-cols-3 gap-3">
-              <StatCard value={showRole.permissions.length} label="Permissions" />
+              <StatCard value={showRole.permissions.length} label={t("show.stats.permissions")} />
               <StatCard
                 value={new Set(showRole.permissions.map((p) => resourceOf(p.key))).size}
-                label="Ressources"
+                label={t("show.stats.resources")}
               />
               <StatCard
                 value={members === null ? "…" : members.available ? members.count : "—"}
-                label="Utilisateurs"
+                label={t("show.stats.users")}
               />
             </div>
 
             <div>
-              <div className="mb-1 text-sm font-medium text-foreground">Description</div>
+              <div className="mb-1 text-sm font-medium text-foreground">{t("show.description")}</div>
               <p className="text-muted-foreground">{showRole.description}</p>
             </div>
 
             <div>
-              <div className="mb-2 text-sm font-medium text-foreground">Permissions</div>
+              <div className="mb-2 text-sm font-medium text-foreground">{t("show.permissions")}</div>
               <PermissionList permissions={showRole.permissions} resources={data?.resources ?? []} />
             </div>
 
             {members?.available && members.count > 0 && (
               <div>
                 <div className="mb-2 text-sm font-medium text-foreground">
-                  Utilisateurs ({members.count})
+                  {t("show.usersHeading", { count: members.count })}
                 </div>
                 <ul className="divide-y rounded-lg border">
                   {members.users.map((u) => (
@@ -684,18 +687,23 @@ export function RolesPage() {
       <ConfirmDialog
         open={modal?.kind === "delete"}
         onOpenChange={(o) => !o && closeModal()}
-        title="Supprimer le rôle ?"
+        title={t("delete.title")}
         description={
           deleteTarget
             ? members?.available && members.count > 0
-              ? `Attention : ${members.count} utilisateur(s) portent « ${deleteTarget.name} » (${members.users
-                  .slice(0, 5)
-                  .map((u) => u.username)
-                  .join(", ")}${members.count > 5 ? "…" : ""}). Ils le perdront. Le rôle sera retiré du realm (Keycloak).`
-              : `Le rôle « ${deleteTarget.name} » sera retiré de son realm (Keycloak). Les utilisateurs qui le portent le perdront.`
+              ? t("delete.descriptionWithUsers", {
+                  count: members.count,
+                  name: deleteTarget.name,
+                  names:
+                    members.users
+                      .slice(0, 5)
+                      .map((u) => u.username)
+                      .join(", ") + (members.count > 5 ? "…" : ""),
+                })
+              : t("delete.description", { name: deleteTarget.name })
             : ""
         }
-        confirmLabel="Supprimer"
+        confirmLabel={t("actions.delete", { ns: "common" })}
         destructive
         onConfirm={() => {
           if (deleteTarget) void confirmDelete(deleteTarget);

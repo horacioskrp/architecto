@@ -1,1 +1,92 @@
-{}
+{
+  "title": "Rôles",
+  "subtitle": "Rôles de la plateforme, par realm. Les permissions (par ressource) pilotent l'accès (console manager et app client).",
+  "readonly": "lecture seule",
+  "columns": {
+    "role": "Rôle",
+    "description": "Description",
+    "permissions": "Permissions"
+  },
+  "source": {
+    "customShort": "personnalisé",
+    "custom": "Personnalisé",
+    "builtin": "Intégré"
+  },
+  "table": {
+    "searchPlaceholder": "Filtrer les rôles…",
+    "empty": "Aucun rôle."
+  },
+  "actions": {
+    "show": "Afficher",
+    "edit": "Éditer",
+    "managePerms": "Gérer les permissions",
+    "delete": "Supprimer",
+    "create": "Créer un rôle"
+  },
+  "editor": {
+    "noResource": "Aucune ressource pour ce realm.",
+    "checkAll": "Tout cocher",
+    "uncheckAll": "Tout décocher",
+    "required": " · requise"
+  },
+  "permList": {
+    "empty": "Aucune permission."
+  },
+  "fields": {
+    "name": "Nom du rôle",
+    "namePlaceholder": "beta-tester",
+    "descriptionOptional": "Description (optionnelle)",
+    "description": "Description",
+    "descPlaceholderCreate": "Accès anticipé aux nouveautés",
+    "descPlaceholderEdit": "Description du rôle"
+  },
+  "create": {
+    "title": "Créer un rôle",
+    "subtitle": "Crée un rôle personnalisé dans « {{realm}} » (Keycloak).",
+    "submit": "Créer",
+    "submitting": "Création…",
+    "permsTitle": "Permissions (optionnel)",
+    "permsHint": "Cochez les actions autorisées, par ressource. Modifiables à tout moment ensuite."
+  },
+  "edit": {
+    "title": "Éditer « {{name}} »",
+    "subtitle": "Modifie le nom et la description du rôle. Les permissions se gèrent via « Gérer les permissions »."
+  },
+  "managePerms": {
+    "title": "Permissions de « {{name}} »",
+    "subtitle": "Ajoutez ou retirez des permissions, par ressource. Elles pilotent l'accès réel.",
+    "hint": "Cochez pour ajouter, décochez pour retirer.",
+    "selectedCount": "{{count}} sélectionnée(s)",
+    "builtinNote": "Rôle intégré : son nom et sa description sont figés (catalogue). Seules ses permissions sont ajustables ici.",
+    "lockedNote": " « roles:update » reste requise (anti-verrouillage)."
+  },
+  "show": {
+    "stats": {
+      "permissions": "Permissions",
+      "resources": "Ressources",
+      "users": "Utilisateurs"
+    },
+    "description": "Description",
+    "permissions": "Permissions",
+    "usersHeading": "Utilisateurs ({{count}})"
+  },
+  "delete": {
+    "title": "Supprimer le rôle ?",
+    "descriptionWithUsers": "Attention : {{count}} utilisateur(s) portent « {{name}} » ({{names}}). Ils le perdront. Le rôle sera retiré du realm (Keycloak).",
+    "description": "Le rôle « {{name}} » sera retiré de son realm (Keycloak). Les utilisateurs qui le portent le perdront."
+  },
+  "toast": {
+    "created": "Rôle « {{name}} » créé.",
+    "updated": "Rôle « {{name}} » mis à jour.",
+    "permsUpdated": "Permissions de « {{name}} » mises à jour.",
+    "deleted": "Rôle « {{name}} » supprimé."
+  },
+  "errors": {
+    "load": "Chargement impossible.",
+    "invalidName": "Nom invalide (lettres, chiffres, . _ : - ; 2 car. min).",
+    "create": "Création impossible.",
+    "nameConflict": "Un rôle porte déjà ce nom.",
+    "update": "Mise à jour impossible.",
+    "delete": "Suppression impossible."
+  }
+}
