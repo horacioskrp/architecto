@@ -25,9 +25,28 @@
     "loadError": "Échec du chargement",
     "unauthorized": "Accès non autorisé"
   },
+  "apiErrors": {
+    "401": "Session expirée ou non autorisée.",
+    "403": "Accès refusé (rôle manager requis).",
+    "409": "Existe déjà.",
+    "404": "Introuvable.",
+    "503": "Annuaire d'identité indisponible.",
+    "502": "Erreur de l'annuaire d'identité.",
+    "generic": "Erreur ({{status}}).",
+    "invalidAuthResponse": "Réponse d'authentification invalide.",
+    "loginRefused": "Connexion refusée : {{error}}"
+  },
   "language": {
     "label": "Langue",
     "change": "Changer de langue"
+  },
+  "accountAction": {
+    "password": "Mot de passe",
+    "totp": "Double authentification",
+    "generic": "Action",
+    "updated": "{{label}} mis à jour.",
+    "cancelled": "{{label}} : action annulée.",
+    "failed": "{{label}} : l'action a échoué."
   },
   "theme": {
     "toLight": "Passer en clair",

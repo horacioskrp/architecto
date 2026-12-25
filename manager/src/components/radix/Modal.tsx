@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { MdClose } from "react-icons/md";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 /** Boîte de dialogue centrée (modal) — style shadcn. */
 export function Modal({
@@ -18,6 +19,7 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const { t } = useTranslation("common");
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -32,7 +34,7 @@ export function Modal({
             </div>
             <Dialog.Close
               className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-              aria-label="Fermer"
+              aria-label={t("actions.close")}
             >
               <MdClose className="size-5" />
             </Dialog.Close>

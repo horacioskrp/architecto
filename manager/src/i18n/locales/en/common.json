@@ -19,6 +19,17 @@
     "all": "All",
     "none": "None"
   },
+  "apiErrors": {
+    "401": "Session expired or unauthorized.",
+    "403": "Access denied (manager role required).",
+    "409": "Already exists.",
+    "404": "Not found.",
+    "503": "Identity directory unavailable.",
+    "502": "Identity directory error.",
+    "generic": "Error ({{status}}).",
+    "invalidAuthResponse": "Invalid authentication response.",
+    "loginRefused": "Login refused: {{error}}"
+  },
   "state": {
     "empty": "No items",
     "error": "An error occurred",
@@ -28,6 +39,14 @@
   "language": {
     "label": "Language",
     "change": "Change language"
+  },
+  "accountAction": {
+    "password": "Password",
+    "totp": "Two-factor authentication",
+    "generic": "Action",
+    "updated": "{{label}} updated.",
+    "cancelled": "{{label}}: action cancelled.",
+    "failed": "{{label}}: the action failed."
   },
   "theme": {
     "toLight": "Switch to light",
