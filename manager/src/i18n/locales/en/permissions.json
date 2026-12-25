@@ -1,1 +1,26 @@
-{}
+{
+  "title": "Permissions",
+  "subtitle": "Catalog of the app's permissions (resource:action), read-only. Each defines an access enforced by the code; assignment is managed through roles.",
+  "columns": {
+    "permission": "Permission",
+    "resource": "Resource",
+    "roles": "Roles"
+  },
+  "table": {
+    "searchPlaceholder": "Filter permissions…",
+    "empty": "No permissions."
+  },
+  "actions": {
+    "show": "View"
+  },
+  "drawer": {
+    "label": "Label",
+    "resource": "Resource",
+    "action": "Action",
+    "rolesCarrying": "Roles carrying this permission ({{count}})",
+    "noRole": "No role carries this permission.",
+    "sourceCustom": "custom",
+    "sourceBuiltin": "built-in"
+  },
+  "loadError": "Failed to load."
+}

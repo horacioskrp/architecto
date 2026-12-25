@@ -1,1 +1,32 @@
-{}
+{
+  "title": "My profile",
+  "subtitle": "Your account information, roles and security.",
+  "realm": {
+    "dev": "dev (auth disabled)"
+  },
+  "info": {
+    "title": "Information",
+    "username": "Username",
+    "name": "Name",
+    "email": "Email",
+    "realm": "Realm"
+  },
+  "roles": {
+    "title": "Roles & permissions",
+    "rolesLabel": "Roles",
+    "permissionsLabel": "Effective permissions ({{count}})",
+    "noPermission": "No permissions loaded."
+  },
+  "security": {
+    "title": "Security",
+    "intro": "Credential management is handled by Keycloak. You will be redirected for the operation, then brought back here.",
+    "password": "Password",
+    "passwordDesc": "Change your sign-in password.",
+    "changePassword": "Change",
+    "twoFactor": "Two-factor authentication (2FA)",
+    "twoFactorDesc": "Set up an authenticator app (TOTP).",
+    "configure": "Set up",
+    "disabled": "Password and 2FA management is only available when authentication is enabled (outside development mode).",
+    "startError": "Could not start the action."
+  }
+}

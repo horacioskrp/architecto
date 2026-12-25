@@ -1,1 +1,32 @@
-{}
+{
+  "title": "Mon profil",
+  "subtitle": "Vos informations de compte, rôles et sécurité.",
+  "realm": {
+    "dev": "dev (auth désactivée)"
+  },
+  "info": {
+    "title": "Informations",
+    "username": "Identifiant",
+    "name": "Nom",
+    "email": "Email",
+    "realm": "Realm"
+  },
+  "roles": {
+    "title": "Rôles & permissions",
+    "rolesLabel": "Rôles",
+    "permissionsLabel": "Permissions effectives ({{count}})",
+    "noPermission": "Aucune permission chargée."
+  },
+  "security": {
+    "title": "Sécurité",
+    "intro": "La gestion des identifiants est assurée par Keycloak. Vous serez redirigé le temps de l'opération, puis ramené ici.",
+    "password": "Mot de passe",
+    "passwordDesc": "Modifier votre mot de passe de connexion.",
+    "changePassword": "Changer",
+    "twoFactor": "Double authentification (2FA)",
+    "twoFactorDesc": "Configurer une application d'authentification (TOTP).",
+    "configure": "Configurer",
+    "disabled": "La gestion du mot de passe et de la 2FA n'est disponible qu'avec l'authentification activée (hors mode développement).",
+    "startError": "Impossible de démarrer l'action."
+  }
+}

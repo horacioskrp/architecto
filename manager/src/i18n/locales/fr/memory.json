@@ -1,1 +1,29 @@
-{}
+{
+  "title": "Mémoire",
+  "subtitle": "Projets mémorisés par le copilote et leurs décisions d'architecture (ADR), cloisonnés par organisation.",
+  "columns": {
+    "project": "Projet",
+    "decisions": "Décisions"
+  },
+  "table": {
+    "title": "Projets",
+    "searchPlaceholder": "Filtrer les projets…",
+    "empty": "Aucun projet mémorisé pour le moment."
+  },
+  "actions": {
+    "viewDecisions": "Voir les décisions"
+  },
+  "drawer": {
+    "title": "Décisions",
+    "subtitle_one": "{{count}} décision d'architecture",
+    "subtitle_other": "{{count}} décisions d'architecture",
+    "empty": "Aucune décision enregistrée pour ce projet."
+  },
+  "decision": {
+    "context": "Contexte",
+    "decision": "Décision",
+    "consequences": "Conséquences"
+  },
+  "loadError": "Chargement impossible.",
+  "decisionsError": "Chargement des décisions impossible."
+}

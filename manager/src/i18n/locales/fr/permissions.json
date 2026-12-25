@@ -1,1 +1,26 @@
-{}
+{
+  "title": "Permissions",
+  "subtitle": "Catalogue des permissions de l'app (ressource:action), en lecture seule. Chacune définit un accès appliqué par le code ; l'attribution se gère via les rôles.",
+  "columns": {
+    "permission": "Permission",
+    "resource": "Ressource",
+    "roles": "Rôles"
+  },
+  "table": {
+    "searchPlaceholder": "Filtrer les permissions…",
+    "empty": "Aucune permission."
+  },
+  "actions": {
+    "show": "Afficher"
+  },
+  "drawer": {
+    "label": "Libellé",
+    "resource": "Ressource",
+    "action": "Action",
+    "rolesCarrying": "Rôles portant cette permission ({{count}})",
+    "noRole": "Aucun rôle ne porte cette permission.",
+    "sourceCustom": "personnalisé",
+    "sourceBuiltin": "intégré"
+  },
+  "loadError": "Chargement impossible."
+}

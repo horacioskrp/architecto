@@ -1,1 +1,29 @@
-{}
+{
+  "title": "Memory",
+  "subtitle": "Projects remembered by the copilot and their architecture decisions (ADRs), scoped per organization.",
+  "columns": {
+    "project": "Project",
+    "decisions": "Decisions"
+  },
+  "table": {
+    "title": "Projects",
+    "searchPlaceholder": "Filter projects…",
+    "empty": "No remembered projects yet."
+  },
+  "actions": {
+    "viewDecisions": "View decisions"
+  },
+  "drawer": {
+    "title": "Decisions",
+    "subtitle_one": "{{count}} architecture decision",
+    "subtitle_other": "{{count}} architecture decisions",
+    "empty": "No decisions recorded for this project."
+  },
+  "decision": {
+    "context": "Context",
+    "decision": "Decision",
+    "consequences": "Consequences"
+  },
+  "loadError": "Failed to load.",
+  "decisionsError": "Failed to load decisions."
+}
