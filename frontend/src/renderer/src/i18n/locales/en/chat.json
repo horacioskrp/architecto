@@ -1,0 +1,87 @@
+{
+  "defaultTitle": "New conversation",
+  "interrupted": "(interrupted: {{reason}})",
+  "thinking": "Architecto is thinking…",
+  "emptyTitle": "How can I help you design?",
+  "emptyBody": "Describe your architecture needs — diagrams, ADRs, database choices, dependency reviews. Link a project so I remember your decisions.",
+  "starters": [
+    "Design a microservices architecture for a marketplace",
+    "Write an ADR to choose between PostgreSQL and MongoDB",
+    "Propose a database schema for a booking system",
+    "Analyze the trade-offs of a hexagonal architecture"
+  ],
+  "noPermission": "You don't have permission to use the chat. Contact an administrator to get access.",
+  "notAttached": "Not attached: {{notice}}",
+  "placeholder": "Describe your architecture needs…",
+  "messageAria": "Message",
+  "attachAria": "Attach files",
+  "attachTitle": "Attach text/code files",
+  "stop": "Stop",
+  "send": "Send",
+  "hintSend": "to send",
+  "hintNewline": "new line",
+  "actions": {
+    "copyMessage": "Copy message",
+    "exportAria": "Export the response as Markdown",
+    "exportTitle": "Export as .md…",
+    "exported": "Exported",
+    "export": "Export",
+    "regenerateAria": "Regenerate the response",
+    "regenerate": "Regenerate"
+  },
+  "tool": {
+    "wants": "The agent wants to",
+    "verb": {
+      "write": "write",
+      "edit": "edit",
+      "delete": "delete"
+    },
+    "moreLines_one": "{{count}} more line",
+    "moreLines_other": "{{count}} more lines",
+    "approve": "Allow",
+    "always": "Always allow",
+    "alwaysTitle": "Allow all writes in this project (current session)",
+    "refuse": "Refuse"
+  },
+  "activity": {
+    "read": "Reading {{path}}",
+    "list": "Listing {{path}}",
+    "awaitingApproval": "Awaiting approval…",
+    "write": "Writing {{path}}",
+    "delete": "Deleting {{path}}"
+  },
+  "toolLabels": {
+    "search_knowledge_base": "Searching the knowledge base",
+    "generate_diagram": "Generating a diagram",
+    "generate_adr": "Writing an ADR",
+    "generate_architecture": "Designing the architecture",
+    "design_database": "Designing the database",
+    "security_checklist": "Checking security (OWASP)",
+    "analyze_dependencies": "Analyzing dependencies",
+    "save_decision": "Saving a decision",
+    "recall_decisions": "Recalling decisions",
+    "fallback": "Tool: {{name}}"
+  },
+  "project": {
+    "title": "Linked project — scopes the decision memory",
+    "placeholder": "project",
+    "aria": "Project",
+    "new": "New project:",
+    "empty": "No projects. Type a name to create one."
+  },
+  "attachment": {
+    "remove": "Remove {{name}}",
+    "reason": {
+      "duplicate": "already attached",
+      "tooLarge": "too large (max {{max}})",
+      "totalLimit": "total limit reached",
+      "readError": "unreadable",
+      "binary": "non-text file"
+    }
+  },
+  "bytes": {
+    "b": "B",
+    "kb": "KB",
+    "mb": "MB"
+  }
+}

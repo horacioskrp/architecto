@@ -1,5 +1,6 @@
 import { type ChangeEvent, type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { ArrowUp, Paperclip, Square } from "lucide-react";
 
 import { AttachmentChip } from "@/components/chat/AttachmentChip";
@@ -21,6 +22,7 @@ const KBD =
   "inline-flex min-w-[1.4rem] items-center justify-center rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px] leading-none text-foreground shadow-sm";
 
 export const Composer = observer(function Composer() {
+  const { t } = useTranslation("chat");
   const { chat, permissions } = useStores();
   const canChat = permissions.can("chat:use");
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -54,8 +56,7 @@ export const Composer = observer(function Composer() {
           role="note"
           className="rounded-[1.4rem] border border-border bg-muted/40 p-4 text-center text-sm text-muted-foreground"
         >
-          Vous n'avez pas la permission d'utiliser le chat. Contactez un
-          administrateur pour obtenir l'accès.
+          {t("noPermission")}
         </div>
       </div>
     );
@@ -77,7 +78,7 @@ export const Composer = observer(function Composer() {
         )}
         {chat.attachmentNotice && (
           <p role="alert" className="px-2 text-[11px] text-destructive">
-            Non joint : {chat.attachmentNotice}
+            {t("notAttached", { notice: chat.attachmentNotice })}
           </p>
         )}
 
@@ -87,8 +88,8 @@ export const Composer = observer(function Composer() {
           onChange={(e) => chat.setInput(e.target.value)}
           onKeyDown={onKeyDown}
           rows={1}
-          placeholder="Décris ton besoin d'architecture…"
-          aria-label="Message"
+          placeholder={t("placeholder")}
+          aria-label={t("messageAria")}
           className="max-h-[200px] px-2 py-1.5 leading-6 scrollbar-thin"
         />
 
@@ -107,8 +108,8 @@ export const Composer = observer(function Composer() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              aria-label="Joindre des fichiers"
-              title="Joindre des fichiers texte/code"
+              aria-label={t("attachAria")}
+              title={t("attachTitle")}
               className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <Paperclip className="size-4" />
@@ -120,7 +121,7 @@ export const Composer = observer(function Composer() {
             <button
               type="button"
               onClick={() => chat.stop()}
-              aria-label="Arrêter"
+              aria-label={t("stop")}
               className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
             >
               <Square className="size-3.5 fill-current" />
@@ -130,7 +131,7 @@ export const Composer = observer(function Composer() {
               type="button"
               onClick={() => void chat.send()}
               disabled={!chat.canSend}
-              aria-label="Envoyer"
+              aria-label={t("send")}
               className={cn(
                 "flex size-8 shrink-0 items-center justify-center rounded-full transition-colors",
                 chat.canSend
@@ -145,12 +146,12 @@ export const Composer = observer(function Composer() {
       </div>
       <p className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-muted-foreground/70">
         <kbd className={KBD}>⏎</kbd>
-        <span>envoyer</span>
+        <span>{t("hintSend")}</span>
         <span className="opacity-40">·</span>
         <kbd className={KBD}>⇧</kbd>
         <span className="opacity-60">+</span>
         <kbd className={KBD}>⏎</kbd>
-        <span>saut de ligne</span>
+        <span>{t("hintNewline")}</span>
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { makeAutoObservable, runInAction } from "mobx";
 
+import i18n from "@/i18n";
 import { type UserUsage, fetchMyUsage } from "@/api/client";
 
 /**
@@ -28,7 +29,7 @@ export class UsageStore {
       });
     } catch {
       runInAction(() => {
-        this.error = "Impossible de charger votre consommation.";
+        this.error = i18n.t("settings:usage.loadError");
       });
     } finally {
       runInAction(() => {

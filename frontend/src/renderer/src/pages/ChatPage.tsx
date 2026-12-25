@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 
 import { AttachmentChip } from "@/components/chat/AttachmentChip";
 import { Composer } from "@/components/chat/Composer";
@@ -12,17 +13,12 @@ import type { Attachment } from "@/lib/attachments";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 
-const STARTERS = [
-  "Conçois une architecture microservices pour une marketplace",
-  "Rédige un ADR pour choisir entre PostgreSQL et MongoDB",
-  "Propose un schéma de base de données pour un système de réservation",
-  "Analyse les compromis d'une architecture hexagonale",
-];
-
 export const ChatPage = observer(function ChatPage() {
+  const { t } = useTranslation("chat");
   const { chat, permissions } = useStores();
   const canChat = permissions.can("chat:use");
   const endRef = useRef<HTMLDivElement>(null);
+  const starters = t("starters", { returnObjects: true }) as string[];
 
   const count = chat.messages.length;
   useEffect(() => {
@@ -33,8 +29,7 @@ export const ChatPage = observer(function ChatPage() {
   const last = chat.messages[count - 1];
   // Ligne de statut : activité d'outil, ou attente avant le premier token.
   const status = chat.loading
-    ? chat.activity ||
-      (!last || last.content.length === 0 ? "Architecto réfléchit…" : "")
+    ? chat.activity || (!last || last.content.length === 0 ? t("thinking") : "")
     : "";
 
   return (
@@ -44,16 +39,14 @@ export const ChatPage = observer(function ChatPage() {
           <div className="mx-auto flex h-full max-w-3xl flex-col items-center justify-center px-4 text-center">
             <LogoMark className="mb-5 size-11 rounded-2xl" />
             <h1 className="font-serif text-[2rem] font-medium leading-tight tracking-tight text-foreground">
-              Comment puis-je t'aider à concevoir ?
+              {t("emptyTitle")}
             </h1>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-              Décris ton besoin d'architecture, diagrammes, ADR, choix de base
-              de données, revue de dépendances. Associe un projet pour que je
-              me souvienne de tes décisions.
+              {t("emptyBody")}
             </p>
             {canChat && (
               <div className="mt-7 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
-                {STARTERS.map((prompt) => (
+                {starters.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"

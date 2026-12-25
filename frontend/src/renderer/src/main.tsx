@@ -6,6 +6,7 @@ import { AuthGate } from "@/components/auth/AuthGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { router } from "@/router";
 import { StoreProvider } from "@/stores/context";
+import "@/i18n";
 import "@/index.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

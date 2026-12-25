@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { Check, Copy, Loader2 } from "lucide-react";
 
 import type { Decision } from "@/api/client";
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 
 export const DecisionsPanel = observer(function DecisionsPanel() {
+  const { t } = useTranslation("settings");
   const { decisions } = useStores();
 
   useEffect(() => {
@@ -50,8 +52,7 @@ export const DecisionsPanel = observer(function DecisionsPanel() {
         </div>
       ) : decisions.loaded && decisions.projects.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
-          Aucune décision mémorisée pour l'instant. L'agent en enregistre au fil des
-          conversations (associe un projet dans le composer).
+          {t("decisions.empty")}
         </p>
       ) : (
         <div className="flex flex-col gap-3">
@@ -69,6 +70,7 @@ export const DecisionsPanel = observer(function DecisionsPanel() {
 });
 
 function DecisionCard({ decision }: { decision: Decision }) {
+  const { t } = useTranslation("settings");
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -94,17 +96,17 @@ function DecisionCard({ decision }: { decision: Decision }) {
           type="button"
           onClick={() => void copy()}
           className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          title="Copier en ADR Markdown"
+          title={t("decisions.copyAdrTitle")}
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? "Copié" : "Copier en ADR"}
+          {copied ? t("actions.copied", { ns: "common" }) : t("decisions.copyAdr")}
         </button>
       </header>
 
       <dl className="mt-3 space-y-2 text-sm">
-        <Field label="Contexte" value={decision.context} />
-        <Field label="Décision" value={decision.decision} />
-        <Field label="Conséquences" value={decision.consequences} />
+        <Field label={t("decisions.context")} value={decision.context} />
+        <Field label={t("decisions.decision")} value={decision.decision} />
+        <Field label={t("decisions.consequences")} value={decision.consequences} />
       </dl>
     </article>
   );

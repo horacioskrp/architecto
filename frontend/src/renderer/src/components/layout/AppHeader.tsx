@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { useTranslation } from "react-i18next";
 import { PanelLeft } from "lucide-react";
 
 import { Wordmark } from "@/components/layout/Brand";
@@ -13,6 +14,7 @@ const isMac = typeof navigator !== "undefined" && navigator.userAgent.includes("
  * La droite est laissée libre pour les boutons système (Window Controls Overlay).
  */
 export const AppHeader = observer(function AppHeader() {
+  const { t } = useTranslation("layout");
   const { ui } = useStores();
 
   return (
@@ -25,8 +27,8 @@ export const AppHeader = observer(function AppHeader() {
         type="button"
         onClick={() => ui.toggleSidebar()}
         className="rounded-md p-1.5 text-muted-foreground transition-colors [-webkit-app-region:no-drag] hover:bg-accent hover:text-foreground"
-        title={ui.sidebarOpen ? "Masquer la barre latérale" : "Afficher la barre latérale"}
-        aria-label="Basculer la barre latérale"
+        title={ui.sidebarOpen ? t("sidebar.hide") : t("sidebar.show")}
+        aria-label={t("sidebar.toggle")}
       >
         <PanelLeft className="size-4" />
       </button>

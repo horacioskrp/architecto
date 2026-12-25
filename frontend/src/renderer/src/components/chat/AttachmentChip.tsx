@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { FileText, X } from "lucide-react";
 
 import { type Attachment, formatBytes } from "@/lib/attachments";
@@ -10,6 +11,7 @@ interface Props {
 
 /** Puce de pièce jointe : icône + nom + taille, croix de retrait optionnelle. */
 export function AttachmentChip({ attachment, onRemove }: Props): JSX.Element {
+  const { t } = useTranslation("chat");
   return (
     <span
       className={cn(
@@ -27,7 +29,7 @@ export function AttachmentChip({ attachment, onRemove }: Props): JSX.Element {
         <button
           type="button"
           onClick={() => onRemove(attachment.name)}
-          aria-label={`Retirer ${attachment.name}`}
+          aria-label={t("attachment.remove", { name: attachment.name })}
           className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <X className="size-3" />

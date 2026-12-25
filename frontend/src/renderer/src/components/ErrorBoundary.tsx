@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { useRouteError } from "react-router-dom";
 
@@ -58,14 +59,14 @@ export function RouteErrorFallback() {
 }
 
 function FullScreenFallback({ error, reset }: { error: Error; reset: () => void }) {
+  const { t } = useTranslation("errors");
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background p-6 text-center">
       <AlertTriangle className="size-10 text-destructive" />
       <div>
-        <h1 className="text-lg font-semibold">Une erreur inattendue est survenue</h1>
+        <h1 className="text-lg font-semibold">{t("boundary.title")}</h1>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
-          L'interface a rencontré un problème. Tes conversations restent
-          enregistrées.
+          {t("boundary.description")}
         </p>
       </div>
       <pre className="max-w-lg overflow-x-auto rounded-lg border border-border bg-muted px-3 py-2 text-left text-xs text-muted-foreground">
@@ -78,14 +79,14 @@ function FullScreenFallback({ error, reset }: { error: Error; reset: () => void 
           className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <RotateCcw className="size-4" />
-          Réessayer
+          {t("retry", { ns: "common" })}
         </button>
         <button
           type="button"
           onClick={() => window.location.reload()}
           className="rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent"
         >
-          Recharger l'app
+          {t("boundary.reload")}
         </button>
       </div>
     </div>
@@ -94,17 +95,18 @@ function FullScreenFallback({ error, reset }: { error: Error; reset: () => void 
 
 /** Repli compact, pour isoler une petite zone (ex. un message qui plante). */
 export function InlineErrorFallback({ reset }: { error: Error; reset: () => void }) {
+  const { t } = useTranslation("errors");
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
       <span className="flex items-center gap-2">
         <AlertTriangle className="size-4 shrink-0" />
-        Ce contenu n'a pas pu s'afficher.
+        {t("inline")}
       </span>
       <button
         type="button"
         onClick={reset}
         className="shrink-0 rounded p-1 transition hover:bg-destructive/10"
-        aria-label="Réessayer"
+        aria-label={t("retry", { ns: "common" })}
       >
         <RotateCcw className="size-4" />
       </button>

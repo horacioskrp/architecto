@@ -7,7 +7,7 @@ const NOW = new Date("2026-06-15T12:00:00").getTime();
 const at = (iso: string) => ({ id: iso, updatedAt: new Date(iso).getTime() });
 
 describe("groupConversationsByDate", () => {
-  it("répartit dans Aujourd'hui / Hier / 7 derniers jours / Plus ancien", () => {
+  it("répartit dans today / yesterday / week / older", () => {
     const convs = [
       at("2026-06-15T09:00:00"), // aujourd'hui
       at("2026-06-14T23:00:00"), // hier
@@ -15,18 +15,13 @@ describe("groupConversationsByDate", () => {
       at("2026-05-01T10:00:00"), // plus ancien
     ];
     const groups = groupConversationsByDate(convs, NOW);
-    expect(groups.map((g) => g.label)).toEqual([
-      "Aujourd'hui",
-      "Hier",
-      "7 derniers jours",
-      "Plus ancien",
-    ]);
+    expect(groups.map((g) => g.key)).toEqual(["today", "yesterday", "week", "older"]);
   });
 
   it("n'inclut que les tranches non vides", () => {
     const groups = groupConversationsByDate([at("2026-06-15T08:00:00")], NOW);
     expect(groups).toHaveLength(1);
-    expect(groups[0].label).toBe("Aujourd'hui");
+    expect(groups[0].key).toBe("today");
   });
 
   it("trie par updatedAt décroissant à l'intérieur d'une tranche", () => {
@@ -36,11 +31,11 @@ describe("groupConversationsByDate", () => {
     expect(groups[0].items.map((c) => c.id)).toEqual([b.id, a.id]);
   });
 
-  it("updatedAt manquant → Plus ancien", () => {
+  it("updatedAt manquant → older", () => {
     const groups = groupConversationsByDate<{ id: string; updatedAt?: number }>(
       [{ id: "x" }],
       NOW,
     );
-    expect(groups[0].label).toBe("Plus ancien");
+    expect(groups[0].key).toBe("older");
   });
 });

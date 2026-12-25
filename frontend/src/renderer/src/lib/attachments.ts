@@ -4,6 +4,9 @@
 // de contrat/OpenAPI). Le message affiché reste propre — les fichiers sont
 // présentés sous forme de puces.
 
+import i18n from "@/i18n";
+import { localeTag } from "@/i18n";
+
 export interface Attachment {
   name: string;
   size: number; // octets
@@ -69,11 +72,15 @@ export function fenceLang(name: string): string {
   return FENCE_LANG[ext] ?? "";
 }
 
-/** Taille lisible en français (o / Ko / Mo). */
+/** Taille lisible, localisée (o/Ko/Mo en fr, B/KB/MB en en). */
 export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} o`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1).replace(".", ",")} Ko`;
-  return `${(n / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+  if (n < 1024) return `${n} ${i18n.t("chat:bytes.b")}`;
+  const nf = new Intl.NumberFormat(localeTag(i18n.language), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  if (n < 1024 * 1024) return `${nf.format(n / 1024)} ${i18n.t("chat:bytes.kb")}`;
+  return `${nf.format(n / (1024 * 1024))} ${i18n.t("chat:bytes.mb")}`;
 }
 
 // Barrière de code assez longue pour englober tout contenu (évite qu'un ``` dans
@@ -133,26 +140,29 @@ export async function readAttachments(
   for (const file of files) {
     const name = file.name;
     if (taken.has(name)) {
-      rejected.push({ name, reason: "déjà joint" });
+      rejected.push({ name, reason: i18n.t("chat:attachment.reason.duplicate") });
       continue;
     }
     if (file.size > MAX_FILE_BYTES) {
-      rejected.push({ name, reason: `trop volumineux (max ${formatBytes(MAX_FILE_BYTES)})` });
+      rejected.push({
+        name,
+        reason: i18n.t("chat:attachment.reason.tooLarge", { max: formatBytes(MAX_FILE_BYTES) }),
+      });
       continue;
     }
     if (total + file.size > MAX_TOTAL_BYTES) {
-      rejected.push({ name, reason: "limite cumulée atteinte" });
+      rejected.push({ name, reason: i18n.t("chat:attachment.reason.totalLimit") });
       continue;
     }
     let content: string;
     try {
       content = await file.text();
     } catch {
-      rejected.push({ name, reason: "lecture impossible" });
+      rejected.push({ name, reason: i18n.t("chat:attachment.reason.readError") });
       continue;
     }
     if (looksBinary(content)) {
-      rejected.push({ name, reason: "fichier non textuel" });
+      rejected.push({ name, reason: i18n.t("chat:attachment.reason.binary") });
       continue;
     }
     const attachment: Attachment = { name, size: file.size, content };
