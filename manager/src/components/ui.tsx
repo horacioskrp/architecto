@@ -140,17 +140,26 @@ export function Card({ title, actions, children }: { title?: string; actions?: R
   );
 }
 
-export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?: "slate" | "teal" | "red" }) {
-  const styles = {
-    slate: "border-transparent bg-secondary text-secondary-foreground",
-    teal: "border-transparent bg-success/15 text-success",
-    red: "border-transparent bg-destructive/15 text-destructive",
-  }[tone];
+export type BadgeTone = "slate" | "teal" | "red" | "blue" | "amber" | "violet";
+
+/**
+ * Lozenge de statut façon Jira : pastille compacte en MAJUSCULES, fond teinté
+ * sémantique. Lisible en thème clair comme sombre.
+ */
+export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?: BadgeTone }) {
+  const styles: Record<BadgeTone, string> = {
+    slate: "bg-secondary text-secondary-foreground",
+    teal: "bg-success/15 text-success",
+    red: "bg-destructive/15 text-destructive",
+    blue: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+    amber: "bg-amber-500/20 text-amber-700 dark:text-amber-300",
+    violet: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
+  };
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium transition-colors",
-        styles,
+        "inline-flex items-center rounded-[3px] px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none tracking-wide",
+        styles[tone],
       )}
     >
       {children}

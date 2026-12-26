@@ -26,6 +26,7 @@ export function DataTable<T>({
   headerAction,
   actions,
   actionsHeader,
+  onRowClick,
   emptyLabel,
   error,
 }: {
@@ -40,6 +41,8 @@ export function DataTable<T>({
   headerAction?: ReactNode;
   actions?: (row: T) => ReactNode;
   actionsHeader?: string;
+  /** Rend la ligne entière cliquable (ouvre le détail), façon Jira. */
+  onRowClick?: (row: T) => void;
   emptyLabel: string;
   error?: string | null;
 }) {
@@ -99,7 +102,7 @@ export function DataTable<T>({
                 <th
                   key={c.key}
                   className={cn(
-                    "h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium text-muted-foreground",
+                    "h-9 whitespace-nowrap px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-wide text-muted-foreground",
                     c.align === "right" && "text-right",
                   )}
                 >
@@ -107,7 +110,7 @@ export function DataTable<T>({
                 </th>
               ))}
               {actions && (
-                <th className="h-10 whitespace-nowrap px-4 text-right align-middle text-xs font-medium text-muted-foreground">
+                <th className="h-9 whitespace-nowrap px-4 text-right align-middle text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {actionsHeader ?? t("table.actions")}
                 </th>
               )}
@@ -127,19 +130,50 @@ export function DataTable<T>({
                 </td>
               </tr>
             ) : (
-              slice.map((row) => (
-                <tr key={getRowId(row)} className="border-b transition-colors last:border-0 hover:bg-muted/50">
-                  {columns.map((c) => (
-                    <td
-                      key={c.key}
-                      className={cn("px-4 py-3 align-middle", c.align === "right" && "text-right", c.className)}
-                    >
-                      {c.render(row)}
-                    </td>
-                  ))}
-                  {actions && <td className="px-4 py-2 text-right align-middle">{actions(row)}</td>}
-                </tr>
-              ))
+              slice.map((row) => {
+                const clickable = Boolean(onRowClick);
+                return (
+                  <tr
+                    key={getRowId(row)}
+                    className={cn(
+                      "border-b transition-colors last:border-0 hover:bg-muted/50",
+                      clickable &&
+                        "cursor-pointer outline-none focus-visible:bg-muted/50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                    )}
+                    {...(clickable
+                      ? {
+                          role: "button",
+                          tabIndex: 0,
+                          onClick: () => onRowClick?.(row),
+                          onKeyDown: (e: React.KeyboardEvent) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onRowClick?.(row);
+                            }
+                          },
+                        }
+                      : {})}
+                  >
+                    {columns.map((c) => (
+                      <td
+                        key={c.key}
+                        className={cn("px-4 py-2.5 align-middle", c.align === "right" && "text-right", c.className)}
+                      >
+                        {c.render(row)}
+                      </td>
+                    ))}
+                    {actions && (
+                      <td
+                        className="px-4 py-1.5 text-right align-middle"
+                        onClick={(e) => e.stopPropagation()}
+                        role="presentation"
+                      >
+                        {actions(row)}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

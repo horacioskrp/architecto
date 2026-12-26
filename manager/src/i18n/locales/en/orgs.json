@@ -7,6 +7,12 @@
     "manager": "Manager",
     "auditor": "Auditor"
   },
+  "roleDescriptions": {
+    "member": "Access to the team's projects and knowledge base.",
+    "projectOwner": "Creates and drives the team's projects.",
+    "manager": "Manages the team's members, roles and settings.",
+    "auditor": "Read-only access, for monitoring and auditing."
+  },
   "columns": {
     "name": "Name",
     "status": "Status",
@@ -52,12 +58,16 @@
     "detach": "Detach",
     "detachUser": "Detach {{name}}",
     "roleOf": "Role of {{name}}",
-    "attachHeading": "Attach a user",
-    "attachUserAria": "User to attach",
-    "attachPlaceholder": "Choose a user…",
+    "attachHeading": "Add members",
+    "searchUser": "Search a user…",
+    "noMatch": "No matching user.",
+    "allAttached": "Every directory user is already attached.",
     "subPlaceholder": "Keycloak sub (uuid)…",
     "roleAria": "Role",
     "attach": "Attach",
+    "attachDefault": "Add",
+    "attachCount_one": "Add {{count}} member",
+    "attachCount_other": "Add {{count}} members",
     "attaching": "Adding…"
   },
   "delete": {
@@ -70,7 +80,9 @@
     "enabled": "Team “{{name}}” re-enabled.",
     "disabled": "Team “{{name}}” disabled.",
     "deleted": "Team “{{name}}” deleted.",
-    "attached": "User attached.",
+    "attachedCount_one": "{{count}} member added.",
+    "attachedCount_other": "{{count}} members added.",
+    "attachedPartial": "{{ok}} added, {{failed}} failed.",
     "roleUpdated": "Role updated.",
     "detached": "User detached."
   },

@@ -7,6 +7,12 @@
     "manager": "Manager",
     "auditor": "Auditeur"
   },
+  "roleDescriptions": {
+    "member": "Accès aux projets de la team et à la base de connaissances.",
+    "projectOwner": "Crée et pilote les projets de la team.",
+    "manager": "Gère les membres, les rôles et les paramètres de la team.",
+    "auditor": "Accès en lecture seule, pour le suivi et l'audit."
+  },
   "columns": {
     "name": "Nom",
     "status": "Statut",
@@ -52,12 +58,16 @@
     "detach": "Détacher",
     "detachUser": "Détacher {{name}}",
     "roleOf": "Rôle de {{name}}",
-    "attachHeading": "Rattacher un utilisateur",
-    "attachUserAria": "Utilisateur à rattacher",
-    "attachPlaceholder": "Choisir un utilisateur…",
+    "attachHeading": "Ajouter des membres",
+    "searchUser": "Rechercher un utilisateur…",
+    "noMatch": "Aucun utilisateur ne correspond.",
+    "allAttached": "Tous les utilisateurs de l'annuaire sont déjà rattachés.",
     "subPlaceholder": "sub Keycloak (uuid)…",
     "roleAria": "Rôle",
     "attach": "Rattacher",
+    "attachDefault": "Ajouter",
+    "attachCount_one": "Ajouter {{count}} membre",
+    "attachCount_other": "Ajouter {{count}} membres",
     "attaching": "Ajout…"
   },
   "delete": {
@@ -70,7 +80,9 @@
     "enabled": "Team « {{name}} » réactivée.",
     "disabled": "Team « {{name}} » désactivée.",
     "deleted": "Team « {{name}} » supprimée.",
-    "attached": "Utilisateur rattaché.",
+    "attachedCount_one": "{{count}} membre ajouté.",
+    "attachedCount_other": "{{count}} membres ajoutés.",
+    "attachedPartial": "{{ok}} ajouté(s), {{failed}} en échec.",
     "roleUpdated": "Rôle mis à jour.",
     "detached": "Utilisateur détaché."
   },

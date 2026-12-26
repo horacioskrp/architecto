@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   MdAdd,
+  MdCheck,
   MdClose,
   MdDeleteOutline,
   MdEdit,
   MdMoreVert,
   MdPersonAddAlt,
+  MdSearch,
   MdToggleOff,
   MdToggleOn,
   MdTune,
@@ -38,6 +40,7 @@ import { Drawer } from "@/components/radix/Drawer";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
 import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import { slugify } from "@/lib/slug";
 
 // Valeurs de rôles proposées (le backend accepte toute chaîne ; libellés traduits).
@@ -48,6 +51,20 @@ const ROLE_LABEL_KEYS: Record<string, string> = {
   manager: "roleOptions.manager",
   auditor: "roleOptions.auditor",
 };
+const ROLE_DESC_KEYS: Record<string, string> = {
+  member: "roleDescriptions.member",
+  "project-owner": "roleDescriptions.projectOwner",
+  manager: "roleDescriptions.manager",
+  auditor: "roleDescriptions.auditor",
+};
+
+/** Initiales (1–2 lettres) pour la pastille d'avatar d'un utilisateur. */
+function initials(label: string): string {
+  const parts = label.trim().split(/[\s._-]+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
 export function OrgsPage() {
   const { t } = useTranslation("orgs");
@@ -83,10 +100,12 @@ export function OrgsPage() {
 
   // Tiroir de gestion des membres
   const [managed, setManaged] = useState<Org | null>(null);
-  const [attachSub, setAttachSub] = useState("");
+  const [attachSub, setAttachSub] = useState(""); // repli manuel (annuaire indisponible)
   const [attachRole, setAttachRole] = useState("member");
   const [attaching, setAttaching] = useState(false);
   const [manageError, setManageError] = useState<string | null>(null);
+  const [userQuery, setUserQuery] = useState(""); // recherche dans l'annuaire
+  const [selectedSubs, setSelectedSubs] = useState<Set<string>>(new Set()); // ajout multiple
 
   // Suppression
   const [toDelete, setToDelete] = useState<Org | null>(null);
@@ -217,11 +236,32 @@ export function OrgsPage() {
     setAttachSub("");
     setAttachRole("member");
     setManageError(null);
+    setUserQuery("");
+    setSelectedSubs(new Set());
   }, []);
 
   const members = managed ? (membersByOrg[managed.slug] ?? []) : [];
-  const memberSubs = new Set(members.map((g) => g.subject_sub));
-  const attachableUsers = directoryUsers.filter((u) => !memberSubs.has(u.id));
+  const memberSubs = useMemo(() => new Set(members.map((g) => g.subject_sub)), [members]);
+  const attachableUsers = useMemo(
+    () => directoryUsers.filter((u) => !memberSubs.has(u.id)),
+    [directoryUsers, memberSubs],
+  );
+  const filteredAttachable = useMemo(() => {
+    const q = userQuery.trim().toLowerCase();
+    if (!q) return attachableUsers;
+    return attachableUsers.filter(
+      (u) => u.username.toLowerCase().includes(q) || (u.email?.toLowerCase().includes(q) ?? false),
+    );
+  }, [attachableUsers, userQuery]);
+
+  function toggleSub(sub: string): void {
+    setSelectedSubs((cur) => {
+      const next = new Set(cur);
+      if (next.has(sub)) next.delete(sub);
+      else next.add(sub);
+      return next;
+    });
+  }
 
   async function reloadManagedMembers(): Promise<void> {
     if (!managed) return;
@@ -229,14 +269,15 @@ export function OrgsPage() {
     setMembersByOrg((cur) => ({ ...cur, [managed.slug]: grants }));
   }
 
-  async function attach(e: React.FormEvent): Promise<void> {
+  // Repli manuel (sub Keycloak saisi à la main) quand l'annuaire est indisponible.
+  async function attachManual(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     if (!managed || !attachSub.trim()) return;
     setAttaching(true);
     setManageError(null);
     try {
       await grantAccess(managed.slug, attachSub.trim(), attachRole);
-      notify(t("toast.attached"));
+      notify(t("toast.attachedCount", { count: 1 }));
       setAttachSub("");
       await reloadManagedMembers();
     } catch (err) {
@@ -245,6 +286,32 @@ export function OrgsPage() {
       notify(msg, "error");
     } finally {
       setAttaching(false);
+    }
+  }
+
+  // Ajout multiple : rattache tous les utilisateurs sélectionnés avec le même rôle.
+  async function attachSelected(): Promise<void> {
+    if (!managed || selectedSubs.size === 0) return;
+    setAttaching(true);
+    setManageError(null);
+    const subs = [...selectedSubs];
+    const results = await Promise.allSettled(
+      subs.map((sub) => grantAccess(managed.slug, sub, attachRole)),
+    );
+    const ok = results.filter((r) => r.status === "fulfilled").length;
+    const failed = results.length - ok;
+    await reloadManagedMembers();
+    setSelectedSubs(new Set());
+    setUserQuery("");
+    setAttaching(false);
+    if (failed === 0) {
+      notify(t("toast.attachedCount", { count: ok }));
+    } else if (ok === 0) {
+      const msg = t("errors.attach");
+      setManageError(msg);
+      notify(msg, "error");
+    } else {
+      notify(t("toast.attachedPartial", { ok, failed }), "error");
     }
   }
 
@@ -337,6 +404,7 @@ export function OrgsPage() {
         searchText={(o) => `${o.slug} ${o.name} ${o.description ?? ""}`}
         emptyLabel={t("table.empty")}
         error={loadError}
+        onRowClick={openManage}
         actions={(o) => (
           <div className="flex items-center justify-end gap-1">
             <IconButton label={t("actions.manage")} variant="secondary" icon={<MdTune />} onClick={() => openManage(o)} />
@@ -471,89 +539,172 @@ export function OrgsPage() {
         description={managed ? managed.slug : undefined}
       >
         {managed && (
-          <div className="space-y-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t("manage.membersHeading", { count: members.length })}
-            </h3>
-
-            {members.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("manage.noMember")}</p>
-            ) : (
-              <ul className="divide-y divide-border/70 rounded border border-border">
-                {members.map((g) => {
-                  const u = usersById.get(g.subject_sub);
-                  const roleOptions = ROLE_OPTIONS.some((r) => r.value === g.role)
-                    ? ROLE_OPTIONS
-                    : [...ROLE_OPTIONS, { value: g.role, label: g.role }];
-                  return (
-                    <li key={g.id} className="flex items-center gap-2 px-3 py-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-foreground">
-                          {u?.username ?? g.subject_sub}
-                        </div>
-                        {u?.email && <div className="truncate text-xs text-muted-foreground">{u.email}</div>}
-                      </div>
-                      <Select
-                        ariaLabel={t("manage.roleOf", { name: u?.username ?? g.subject_sub })}
-                        value={g.role}
-                        onValueChange={(role) => void changeRole(g, role)}
-                        options={roleOptions}
-                        className="min-w-0 w-40 shrink-0"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void detach(g)}
-                        title={t("manage.detach")}
-                        aria-label={t("manage.detachUser", { name: u?.username ?? g.subject_sub })}
-                        className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <MdClose className="size-4" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {/* Rattacher */}
-            <form onSubmit={attach} className="space-y-2 rounded border border-border bg-muted p-3">
+          <div className="space-y-5">
+            {/* Ajouter des membres (carte en haut) */}
+            <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-3">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <MdPersonAddAlt className="size-4" />
                 {t("manage.attachHeading")}
               </p>
-              {attachableUsers.length > 0 ? (
-                <Select
-                  ariaLabel={t("manage.attachUserAria")}
-                  value={attachSub}
-                  onValueChange={setAttachSub}
-                  placeholder={t("manage.attachPlaceholder")}
-                  options={attachableUsers.map((u) => ({
-                    value: u.id,
-                    label: u.email ? `${u.username} (${u.email})` : u.username,
-                  }))}
-                  className="w-full min-w-0"
-                />
+
+              {directoryUsers.length > 0 ? (
+                attachableUsers.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">{t("manage.allAttached")}</p>
+                ) : (
+                  <>
+                    {/* Recherche dans l'annuaire */}
+                    <div className="relative">
+                      <MdSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={userQuery}
+                        onChange={(e) => setUserQuery(e.target.value)}
+                        placeholder={t("manage.searchUser")}
+                        className="pl-8"
+                      />
+                    </div>
+
+                    {/* Liste d'utilisateurs rattachables (cases à cocher) */}
+                    <ul className="scroll-thin max-h-48 divide-y divide-border/60 overflow-y-auto rounded-md border border-border bg-background">
+                      {filteredAttachable.length === 0 ? (
+                        <li className="px-3 py-3 text-xs text-muted-foreground">{t("manage.noMatch")}</li>
+                      ) : (
+                        filteredAttachable.map((u) => {
+                          const checked = selectedSubs.has(u.id);
+                          return (
+                            <li key={u.id}>
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={checked}
+                                onClick={() => toggleSub(u.id)}
+                                className="flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent"
+                              >
+                                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground">
+                                  {initials(u.username)}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-sm text-foreground">{u.username}</span>
+                                  {u.email && (
+                                    <span className="block truncate text-xs text-muted-foreground">{u.email}</span>
+                                  )}
+                                </span>
+                                <span
+                                  className={cn(
+                                    "grid size-5 shrink-0 place-items-center rounded border transition-colors",
+                                    checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
+                                  )}
+                                >
+                                  {checked && <MdCheck className="size-3.5" />}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })
+                      )}
+                    </ul>
+
+                    {/* Rôle appliqué + bouton d'ajout */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Select
+                          ariaLabel={t("manage.roleAria")}
+                          value={attachRole}
+                          onValueChange={setAttachRole}
+                          options={ROLE_OPTIONS}
+                          className="min-w-0 w-44"
+                        />
+                        <Button
+                          type="button"
+                          onClick={() => void attachSelected()}
+                          disabled={attaching || selectedSubs.size === 0}
+                          className="ml-auto"
+                        >
+                          {attaching
+                            ? t("manage.attaching")
+                            : selectedSubs.size === 0
+                              ? t("manage.attachDefault")
+                              : t("manage.attachCount", { count: selectedSubs.size })}
+                        </Button>
+                      </div>
+                      {ROLE_DESC_KEYS[attachRole] && (
+                        <p className="text-xs text-muted-foreground">{t(ROLE_DESC_KEYS[attachRole])}</p>
+                      )}
+                    </div>
+                  </>
+                )
               ) : (
-                <Input
-                  value={attachSub}
-                  onChange={(e) => setAttachSub(e.target.value)}
-                  placeholder={t("manage.subPlaceholder")}
-                />
+                /* Repli : annuaire indisponible → saisie manuelle du sub */
+                <form onSubmit={attachManual} className="space-y-2">
+                  <Input
+                    value={attachSub}
+                    onChange={(e) => setAttachSub(e.target.value)}
+                    placeholder={t("manage.subPlaceholder")}
+                  />
+                  <div className="flex items-center gap-2">
+                    <Select
+                      ariaLabel={t("manage.roleAria")}
+                      value={attachRole}
+                      onValueChange={setAttachRole}
+                      options={ROLE_OPTIONS}
+                      className="min-w-0 w-44"
+                    />
+                    <Button type="submit" disabled={attaching || !attachSub.trim()} className="ml-auto">
+                      {attaching ? t("manage.attaching") : t("manage.attach")}
+                    </Button>
+                  </div>
+                </form>
               )}
-              <div className="flex items-center gap-2">
-                <Select
-                  ariaLabel={t("manage.roleAria")}
-                  value={attachRole}
-                  onValueChange={setAttachRole}
-                  options={ROLE_OPTIONS}
-                  className="min-w-0 w-44"
-                />
-                <Button type="submit" disabled={attaching || !attachSub.trim()} className="ml-auto">
-                  {attaching ? t("manage.attaching") : t("manage.attach")}
-                </Button>
-              </div>
-            </form>
-            <ErrorText message={manageError} />
+              <ErrorText message={manageError} />
+            </div>
+
+            {/* Membres rattachés */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t("manage.membersHeading", { count: members.length })}
+              </h3>
+
+              {members.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("manage.noMember")}</p>
+              ) : (
+                <ul className="divide-y divide-border/70 rounded border border-border">
+                  {members.map((g) => {
+                    const u = usersById.get(g.subject_sub);
+                    const roleOptions = ROLE_OPTIONS.some((r) => r.value === g.role)
+                      ? ROLE_OPTIONS
+                      : [...ROLE_OPTIONS, { value: g.role, label: g.role }];
+                    return (
+                      <li key={g.id} className="flex items-center gap-2 px-3 py-2">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground">
+                          {initials(u?.username ?? g.subject_sub)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-medium text-foreground">
+                            {u?.username ?? g.subject_sub}
+                          </div>
+                          {u?.email && <div className="truncate text-xs text-muted-foreground">{u.email}</div>}
+                        </div>
+                        <Select
+                          ariaLabel={t("manage.roleOf", { name: u?.username ?? g.subject_sub })}
+                          value={g.role}
+                          onValueChange={(role) => void changeRole(g, role)}
+                          options={roleOptions}
+                          className="min-w-0 w-36 shrink-0"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void detach(g)}
+                          title={t("manage.detach")}
+                          aria-label={t("manage.detachUser", { name: u?.username ?? g.subject_sub })}
+                          className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <MdClose className="size-4" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
         )}
       </Drawer>
