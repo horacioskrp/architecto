@@ -22,7 +22,13 @@ from architecto.features.management import (
     build_default_service,
     get_management_service,
 )
-from architecto.features.usage import SqlUsageRepository, UsageService, get_usage_service
+from architecto.features.management.adapters import SqlAuditStore
+from architecto.features.usage import (
+    SqlQuotaRepository,
+    SqlUsageRepository,
+    UsageService,
+    get_usage_service,
+)
 
 
 @asynccontextmanager
@@ -103,8 +109,13 @@ def create_app() -> FastAPI:
     # Service de gestion (orgs/grants/audit) adossé aux stores SQL.
     app.dependency_overrides[get_management_service] = build_default_service
 
-    # Service d'usage (agrégation par utilisateur) adossé au même repository SQL.
-    app.dependency_overrides[get_usage_service] = lambda: UsageService(usage_repository)
+    # Service d'usage (agrégation par utilisateur + quotas) adossé aux stores SQL.
+    # Le repository de quota et le journal d'audit sont injectés pour la gestion
+    # des plafonds mensuels (lecture + écriture journalisée) depuis la console.
+    quota_repository = SqlQuotaRepository()
+    app.dependency_overrides[get_usage_service] = lambda: UsageService(
+        usage_repository, quota_repository, SqlAuditStore()
+    )
 
     # Résolveur d'appartenance (teams d'un sujet via les grants) : compose les
     # scopes de lecture RAG multi-team côté chat, sans couplage chat → management.

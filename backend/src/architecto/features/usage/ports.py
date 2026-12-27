@@ -63,3 +63,46 @@ class UsageRepository(UsageRecorder, Protocol):
         ...
 
     def clear(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class QuotaRecord:
+    """Plafond mensuel de tokens d'un sujet (utilisateur ou team).
+
+    `subject_type` ∈ {`user`, `team`}, `subject_id` = `user_sub` ou `org_id`.
+    """
+
+    subject_type: str
+    subject_id: str
+    limit_tokens: int
+
+
+class QuotaRepository(Protocol):
+    """Persistance des plafonds de tokens (illimité = absence de ligne)."""
+
+    def get_all(self) -> list[QuotaRecord]:
+        """Tous les quotas définis (tous types confondus)."""
+        ...
+
+    def upsert(self, subject_type: str, subject_id: str, limit_tokens: int, actor_sub: str) -> None:
+        """Fixe (crée ou met à jour) le plafond d'un sujet."""
+        ...
+
+    def delete(self, subject_type: str, subject_id: str) -> None:
+        """Supprime le plafond d'un sujet (= repasse en illimité). No-op si absent."""
+        ...
+
+    def clear(self) -> None: ...
+
+
+class AuditSink(Protocol):
+    """Port d'écriture d'audit minimal (sous-ensemble de `AuditStore`).
+
+    Permet à `UsageService` de journaliser un changement de quota sans dépendre de
+    la feature `management` : l'implémentation concrète (SQL) est injectée au
+    composition root.
+    """
+
+    def record(
+        self, *, actor_sub: str, action: str, target: str, realm: str, detail: str
+    ) -> None: ...

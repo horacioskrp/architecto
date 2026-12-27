@@ -6,8 +6,8 @@ from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 
 from architecto.core.config import settings
-from architecto.features.usage.models import TokenUsage
-from architecto.features.usage.ports import UsageEvent, UsageRecord
+from architecto.features.usage.models import TokenUsage, UsageQuota
+from architecto.features.usage.ports import QuotaRecord, UsageEvent, UsageRecord
 
 
 class SqlUsageRepository:
@@ -83,4 +83,64 @@ class SqlUsageRepository:
     def clear(self) -> None:
         with Session(self._engine) as session:
             session.execute(delete(TokenUsage))
+            session.commit()
+
+
+class SqlQuotaRepository:
+    """Store SQL des plafonds de tokens (`usage_quota`).
+
+    Upsert portable (select → update/insert) pour rester agnostique du dialecte.
+    Convention : illimité = absence de ligne.
+    """
+
+    def __init__(self) -> None:
+        self._engine = create_engine(settings.db.url, future=True)
+
+    def get_all(self) -> list[QuotaRecord]:
+        with Session(self._engine) as session:
+            rows = session.scalars(select(UsageQuota)).all()
+            return [
+                QuotaRecord(
+                    subject_type=r.subject_type,
+                    subject_id=r.subject_id,
+                    limit_tokens=r.limit_tokens,
+                )
+                for r in rows
+            ]
+
+    def upsert(self, subject_type: str, subject_id: str, limit_tokens: int, actor_sub: str) -> None:
+        with Session(self._engine) as session:
+            row = session.scalar(
+                select(UsageQuota).where(
+                    UsageQuota.subject_type == subject_type,
+                    UsageQuota.subject_id == subject_id,
+                )
+            )
+            if row is None:
+                session.add(
+                    UsageQuota(
+                        subject_type=subject_type,
+                        subject_id=subject_id,
+                        limit_tokens=limit_tokens,
+                        updated_by=actor_sub,
+                    )
+                )
+            else:
+                row.limit_tokens = limit_tokens
+                row.updated_by = actor_sub
+            session.commit()
+
+    def delete(self, subject_type: str, subject_id: str) -> None:
+        with Session(self._engine) as session:
+            session.execute(
+                delete(UsageQuota).where(
+                    UsageQuota.subject_type == subject_type,
+                    UsageQuota.subject_id == subject_id,
+                )
+            )
+            session.commit()
+
+    def clear(self) -> None:
+        with Session(self._engine) as session:
+            session.execute(delete(UsageQuota))
             session.commit()
