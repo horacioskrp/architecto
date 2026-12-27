@@ -14,12 +14,15 @@ import type {
   KnowledgeSource,
   KnowledgeSourceDetail,
   Me,
+  MembersUsage,
   MemoryProject,
   Org,
   PlatformUsage,
+  QuotaSubjectType,
   Role,
   RoleMembers,
   RolesCatalog,
+  TeamsUsage,
   UsagePeriod,
   User,
   UserUsage,
@@ -137,6 +140,28 @@ export function getUserUsage(userId: string): Promise<UserUsage> {
 // Consommation de tokens de la plateforme sur une période (+ top consommateurs).
 export function getPlatformUsage(period: UsagePeriod): Promise<PlatformUsage> {
   return request<PlatformUsage>(`/usage?period=${period}`);
+}
+
+// Consommation du mois courant par membre (+ quota mensuel).
+export function getMembersUsage(): Promise<MembersUsage> {
+  return request<MembersUsage>("/usage/members");
+}
+
+// Consommation du mois courant par team (+ quota mensuel).
+export function getTeamsUsage(): Promise<TeamsUsage> {
+  return request<TeamsUsage>("/usage/teams");
+}
+
+// Fixe (nombre) ou retire (null = illimité) le plafond mensuel d'un sujet.
+export function setQuota(
+  subjectType: QuotaSubjectType,
+  subjectId: string,
+  limitTokens: number | null,
+): Promise<void> {
+  return request<void>(
+    "/usage/quota",
+    jsonBody({ subject_type: subjectType, subject_id: subjectId, limit_tokens: limitTokens }, "PUT"),
+  );
 }
 
 // --- Rôles & permissions ----------------------------------------------------

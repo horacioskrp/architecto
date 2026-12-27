@@ -1,0 +1,52 @@
+{
+  "title": "Usage & quotas",
+  "subtitle": "Consommation de tokens du mois en cours et plafonds par membre et par team.",
+  "period": "Période : mois en cours",
+  "loadError": "Impossible de charger la consommation.",
+  "tabs": {
+    "members": "Membres",
+    "teams": "Teams"
+  },
+  "kpis": {
+    "totalTokens": "Tokens ce mois",
+    "calls": "Appels",
+    "members": "Membres actifs",
+    "teams": "Teams actives"
+  },
+  "charts": {
+    "top": "Top consommateurs",
+    "byModel": "Par modèle",
+    "modelCalls": "{{tokens}} tok · {{count}} appels"
+  },
+  "empty": "Aucune consommation enregistrée ce mois.",
+  "table": {
+    "member": "Membre",
+    "team": "Team",
+    "tokens": "Tokens ce mois",
+    "calls": "Appels",
+    "quota": "Conso / quota",
+    "searchMember": "Rechercher un membre…",
+    "searchTeam": "Rechercher une team…",
+    "membersEmpty": "Aucun membre à afficher.",
+    "teamsEmpty": "Aucune team à afficher.",
+    "unknownMember": "Membre inconnu",
+    "unknownTeam": "Team inconnue"
+  },
+  "quota": {
+    "unlimited": "Illimité",
+    "manage": "Gérer le quota",
+    "editMember": "Quota mensuel — {{name}}",
+    "editTeam": "Quota mensuel — {{name}}",
+    "limitSwitch": "Limiter l'usage mensuel",
+    "limitHint": "Désactivé : usage illimité. Activé : plafond de tokens par mois (remis à zéro le 1er).",
+    "limitField": "Plafond (tokens / mois)",
+    "limitPlaceholder": "ex. 1000000",
+    "currentUsage": "Consommé ce mois : {{used}} tokens",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "savedSet": "Quota enregistré.",
+    "savedCleared": "Quota retiré — usage illimité.",
+    "saveError": "Échec de l'enregistrement du quota.",
+    "invalid": "Saisis un plafond valide (entier positif)."
+  }
+}

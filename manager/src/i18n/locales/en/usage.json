@@ -1,0 +1,52 @@
+{
+  "title": "Usage & quotas",
+  "subtitle": "This month's token consumption and caps per member and per team.",
+  "period": "Period: current month",
+  "loadError": "Could not load consumption.",
+  "tabs": {
+    "members": "Members",
+    "teams": "Teams"
+  },
+  "kpis": {
+    "totalTokens": "Tokens this month",
+    "calls": "Calls",
+    "members": "Active members",
+    "teams": "Active teams"
+  },
+  "charts": {
+    "top": "Top consumers",
+    "byModel": "By model",
+    "modelCalls": "{{tokens}} tok · {{count}} calls"
+  },
+  "empty": "No consumption recorded this month.",
+  "table": {
+    "member": "Member",
+    "team": "Team",
+    "tokens": "Tokens this month",
+    "calls": "Calls",
+    "quota": "Usage / quota",
+    "searchMember": "Search a member…",
+    "searchTeam": "Search a team…",
+    "membersEmpty": "No member to display.",
+    "teamsEmpty": "No team to display.",
+    "unknownMember": "Unknown member",
+    "unknownTeam": "Unknown team"
+  },
+  "quota": {
+    "unlimited": "Unlimited",
+    "manage": "Manage quota",
+    "editMember": "Monthly quota — {{name}}",
+    "editTeam": "Monthly quota — {{name}}",
+    "limitSwitch": "Cap monthly usage",
+    "limitHint": "Off: unlimited usage. On: a monthly token cap (resets on the 1st).",
+    "limitField": "Cap (tokens / month)",
+    "limitPlaceholder": "e.g. 1000000",
+    "currentUsage": "Consumed this month: {{used}} tokens",
+    "save": "Save",
+    "cancel": "Cancel",
+    "savedSet": "Quota saved.",
+    "savedCleared": "Quota removed — unlimited usage.",
+    "saveError": "Failed to save the quota.",
+    "invalid": "Enter a valid cap (positive integer)."
+  }
+}

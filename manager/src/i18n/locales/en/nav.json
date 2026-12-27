@@ -6,6 +6,7 @@
   },
   "items": {
     "dashboard": "Dashboard",
+    "usage": "Usage & quotas",
     "orgs": "Teams",
     "users": "Users",
     "roles": "Roles",
