@@ -133,6 +133,30 @@ export interface PlatformUsage {
   top_users: UserUsageTotal[];
 }
 
+// Usage mensuel + quota d'un sujet (membre ou team). `limit_tokens=null` = illimité.
+// `subject_id` = `user_sub` (membre) ou `org_id` (team, rapproché d'une Org par slug).
+
+export type QuotaSubjectType = "user" | "team";
+
+export interface SubjectUsage {
+  subject_id: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  calls: number;
+  limit_tokens: number | null;
+}
+
+export interface MembersUsage {
+  period: "month";
+  members: SubjectUsage[];
+}
+
+export interface TeamsUsage {
+  period: "month";
+  teams: SubjectUsage[];
+}
+
 // Realms connus (doit matcher le backend).
 export const MANAGER_REALM = "architecto-manager";
 export const CORP_REALM = "architecto-corp";

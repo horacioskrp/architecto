@@ -18,9 +18,9 @@ from architecto.agent import chat_agent as chat_agent_module
 from architecto.agent.chat_agent import GraphChatAgent
 from architecto.agent.usage import UsageCollector
 from architecto.features.identity.ports import get_token_verifier
-from architecto.features.usage.ports import UsageEvent, UsageRecord
+from architecto.features.usage.ports import QuotaRecord, UsageEvent, UsageRecord
 from architecto.features.usage.router import router as usage_router
-from architecto.features.usage.service import UsageService, get_usage_service
+from architecto.features.usage.service import UsageService, _month_start, get_usage_service
 
 # --- Faux repository en mémoire ---------------------------------------------
 
@@ -51,6 +51,36 @@ class FakeUsageRepository:
 class _BoomRepository(FakeUsageRepository):
     def record(self, event: UsageEvent) -> None:
         raise RuntimeError("DB indisponible")
+
+
+class FakeQuotaRepository:
+    def __init__(self) -> None:
+        self.rows: dict[tuple[str, str], int] = {}
+
+    def get_all(self) -> list[QuotaRecord]:
+        return [
+            QuotaRecord(subject_type=t, subject_id=i, limit_tokens=v)
+            for (t, i), v in self.rows.items()
+        ]
+
+    def upsert(self, subject_type: str, subject_id: str, limit_tokens: int, actor_sub: str) -> None:
+        self.rows[(subject_type, subject_id)] = limit_tokens
+
+    def delete(self, subject_type: str, subject_id: str) -> None:
+        self.rows.pop((subject_type, subject_id), None)
+
+    def clear(self) -> None:
+        self.rows.clear()
+
+
+class FakeAudit:
+    def __init__(self) -> None:
+        self.events: list[dict] = []
+
+    def record(self, *, actor_sub: str, action: str, target: str, realm: str, detail: str) -> None:
+        self.events.append(
+            {"actor_sub": actor_sub, "action": action, "target": target, "realm": realm, "detail": detail}
+        )
 
 
 def _record(**kw) -> UsageRecord:
@@ -357,3 +387,136 @@ async def test_graph_chat_agent_sans_recorder_ne_fait_rien(monkeypatch) -> None:
     monkeypatch.setattr(chat_agent_module, "run_agent", fake_run_agent)
     agent = GraphChatAgent(recorder=None)
     assert await agent.run("m", "t", "p", "org-x", [], "u1") == "ok"
+
+
+# --- Usage mensuel par membre / par team + quotas ---------------------------
+
+
+def _this_month(**kw) -> UsageRecord:
+    """Ligne horodatée dans le mois courant (après le 1er à 00:00 UTC)."""
+    kw.setdefault("created_at", _month_start() + timedelta(hours=1))
+    return _record(**kw)
+
+
+def test_members_usage_mensuel_avec_quota_et_tri() -> None:
+    repo = FakeUsageRepository()
+    repo.seed(
+        _this_month(user_sub="alice", total_tokens=100),
+        _this_month(user_sub="alice", total_tokens=50),
+        _this_month(user_sub="bob", total_tokens=40),
+        # Mois précédent -> exclu de la fenêtre mensuelle.
+        _record(user_sub="carol", total_tokens=999, created_at=_month_start() - timedelta(days=1)),
+    )
+    quotas = FakeQuotaRepository()
+    quotas.upsert("user", "alice", 1000, "admin")
+    service = UsageService(repo, quotas, FakeAudit())
+
+    members = service.members_usage()
+    assert [m.subject_id for m in members] == ["alice", "bob"]
+    assert members[0].total_tokens == 150
+    assert members[0].limit_tokens == 1000
+    assert members[1].limit_tokens is None  # bob : illimité
+
+
+def test_teams_usage_group_par_org() -> None:
+    repo = FakeUsageRepository()
+    repo.seed(
+        _this_month(user_sub="a", org_id="team-blue", total_tokens=80),
+        _this_month(user_sub="b", org_id="team-blue", total_tokens=20),
+        _this_month(user_sub="c", org_id="team-red", total_tokens=30),
+    )
+    quotas = FakeQuotaRepository()
+    quotas.upsert("team", "team-red", 500, "admin")
+    teams = UsageService(repo, quotas, FakeAudit()).teams_usage()
+
+    assert [t.subject_id for t in teams] == ["team-blue", "team-red"]
+    assert teams[0].total_tokens == 100
+    assert teams[0].limit_tokens is None
+    assert teams[1].limit_tokens == 500
+
+
+def test_quota_sans_usage_apparait_a_zero() -> None:
+    quotas = FakeQuotaRepository()
+    quotas.upsert("user", "inactif", 200, "admin")
+    members = UsageService(FakeUsageRepository(), quotas, FakeAudit()).members_usage()
+    assert len(members) == 1
+    assert members[0].subject_id == "inactif"
+    assert members[0].total_tokens == 0
+    assert members[0].limit_tokens == 200
+
+
+def test_set_quota_upsert_puis_illimite_journalise() -> None:
+    quotas = FakeQuotaRepository()
+    audit = FakeAudit()
+    service = UsageService(FakeUsageRepository(), quotas, audit)
+
+    service.set_quota("user", "u1", 1500, "admin")
+    assert quotas.rows[("user", "u1")] == 1500
+    assert audit.events[-1]["action"] == "usage.quota.set"
+    assert audit.events[-1]["target"] == "user:u1"
+
+    service.set_quota("user", "u1", None, "admin")  # repasse en illimité
+    assert ("user", "u1") not in quotas.rows
+    assert "illimité" in audit.events[-1]["detail"]
+
+
+def test_set_quota_type_invalide_rejete() -> None:
+    service = UsageService(FakeUsageRepository(), FakeQuotaRepository(), FakeAudit())
+    with pytest.raises(ValueError):
+        service.set_quota("banana", "x", 10, "admin")
+
+
+def _client_q(repo: FakeUsageRepository, quotas: FakeQuotaRepository) -> TestClient:
+    app = FastAPI()
+    app.include_router(usage_router)
+    app.dependency_overrides[get_token_verifier] = _NoopVerifier
+    app.dependency_overrides[get_usage_service] = lambda: UsageService(repo, quotas, FakeAudit())
+    return TestClient(app)
+
+
+def test_endpoint_members_usage() -> None:
+    repo = FakeUsageRepository()
+    repo.seed(_this_month(user_sub="alice", total_tokens=120))
+    quotas = FakeQuotaRepository()
+    quotas.upsert("user", "alice", 1000, "admin")
+    res = _client_q(repo, quotas).get("/management/usage/members")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["period"] == "month"
+    assert body["members"][0] == {
+        "subject_id": "alice",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 120,
+        "calls": 1,
+        "limit_tokens": 1000,
+    }
+
+
+def test_endpoint_teams_usage() -> None:
+    repo = FakeUsageRepository()
+    repo.seed(_this_month(user_sub="a", org_id="team-x", total_tokens=70))
+    res = _client_q(repo, FakeQuotaRepository()).get("/management/usage/teams")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["teams"][0]["subject_id"] == "team-x"
+    assert body["teams"][0]["limit_tokens"] is None
+
+
+def test_endpoint_set_quota_et_retrait() -> None:
+    quotas = FakeQuotaRepository()
+    client = _client_q(FakeUsageRepository(), quotas)
+
+    res = client.put("/management/usage/quota", json={"subject_type": "team", "subject_id": "team-x", "limit_tokens": 5000})
+    assert res.status_code == 204
+    assert quotas.rows[("team", "team-x")] == 5000
+
+    res = client.put("/management/usage/quota", json={"subject_type": "team", "subject_id": "team-x", "limit_tokens": None})
+    assert res.status_code == 204
+    assert ("team", "team-x") not in quotas.rows
+
+
+def test_endpoint_set_quota_type_invalide_422() -> None:
+    client = _client_q(FakeUsageRepository(), FakeQuotaRepository())
+    res = client.put("/management/usage/quota", json={"subject_type": "banana", "subject_id": "x", "limit_tokens": 10})
+    assert res.status_code == 422

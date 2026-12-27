@@ -15,6 +15,7 @@ import {
   MdOutlineMenuBook,
   MdOutlinePeople,
   MdOutlineSpaceDashboard,
+  MdOutlineSpeed,
   MdOutlineVpnKey,
   MdSearch,
 } from "react-icons/md";
@@ -43,6 +44,7 @@ const SECTIONS: { labelKey: string; items: NavItem[] }[] = [
     labelKey: "sections.pilotage",
     items: [
       { to: "/dashboard", labelKey: "items.dashboard", icon: MdOutlineSpaceDashboard, perm: "dashboard:view" },
+      { to: "/usage", labelKey: "items.usage", icon: MdOutlineSpeed, perm: "usage:view" },
     ],
   },
   {
