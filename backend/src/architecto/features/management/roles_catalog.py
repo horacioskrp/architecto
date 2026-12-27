@@ -112,6 +112,15 @@ MANAGER_RESOURCES: tuple[Resource, ...] = (
         MANAGER_REALM,
         (_p("audit", "view", "Consulter le journal d'audit"),),
     ),
+    Resource(
+        "usage",
+        "Usage & quotas",
+        MANAGER_REALM,
+        (
+            _p("usage", "view", "Consulter la consommation et les quotas"),
+            _p("usage", "manage", "Définir / retirer les quotas (membre, team)"),
+        ),
+    ),
 )
 
 CORP_RESOURCES: tuple[Resource, ...] = (
@@ -256,11 +265,11 @@ _MANAGER_ROLES: list[RoleView] = [
     RoleView(
         realm=MANAGER_REALM,
         name="user-manager",
-        description="Gestion des teams, utilisateurs, connaissances et rôles (sans l'audit).",
+        description="Gestion des teams, utilisateurs, connaissances, rôles et quotas (sans l'audit).",
         permissions=[
             _k(k)
             for k in _MANAGER_ALL
-            if k.split(":", 1)[0] in {"dashboard", "teams", "users", "roles", "knowledge"}
+            if k.split(":", 1)[0] in {"dashboard", "teams", "users", "roles", "knowledge", "usage"}
         ],
     ),
     RoleView(

@@ -626,6 +626,25 @@
         "title": "MeOut",
         "type": "object"
       },
+      "MembersUsageOut": {
+        "description": "Consommation mensuelle par membre (triée desc).",
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectUsageOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "period": {
+            "default": "month",
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "title": "MembersUsageOut",
+        "type": "object"
+      },
       "OrgEditIn": {
         "description": "Édition d'une team : nom, description et/ou état actif (partiel).",
         "properties": {
@@ -873,6 +892,42 @@
           "projects"
         ],
         "title": "ProjectsList",
+        "type": "object"
+      },
+      "QuotaIn": {
+        "description": "Écriture d'un plafond mensuel. `limit_tokens=null` = illimité (retrait).",
+        "properties": {
+          "limit_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Tokens"
+          },
+          "subject_id": {
+            "minLength": 1,
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "enum": [
+              "user",
+              "team"
+            ],
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_type",
+          "subject_id"
+        ],
+        "title": "QuotaIn",
         "type": "object"
       },
       "RealmRolesOut": {
@@ -1324,6 +1379,70 @@
           "sources"
         ],
         "title": "SourcesList",
+        "type": "object"
+      },
+      "SubjectUsageOut": {
+        "description": "Consommation mensuelle d'un sujet (membre ou team) + son plafond.\n\n`limit_tokens=null` = illimité. `subject_id` = `user_sub` (membre) ou `org_id`\n(team).",
+        "properties": {
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "default": 0,
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "limit_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Tokens"
+          },
+          "prompt_tokens": {
+            "default": 0,
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "total_tokens": {
+            "default": 0,
+            "title": "Total Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subject_id"
+        ],
+        "title": "SubjectUsageOut",
+        "type": "object"
+      },
+      "TeamsUsageOut": {
+        "description": "Consommation mensuelle par team (triée desc).",
+        "properties": {
+          "period": {
+            "default": "month",
+            "title": "Period",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectUsageOut"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "title": "TeamsUsageOut",
         "type": "object"
       },
       "UsageBucketOut": {
@@ -2782,6 +2901,85 @@
           }
         },
         "summary": "Platform Usage",
+        "tags": [
+          "usage"
+        ]
+      }
+    },
+    "/api/v1/management/usage/members": {
+      "get": {
+        "description": "Consommation du **mois courant** par membre (`user_sub`) + plafond mensuel.\n\nTriée par total décroissant. `limit_tokens=null` signifie illimité.",
+        "operationId": "members_usage_api_v1_management_usage_members_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Members Usage",
+        "tags": [
+          "usage"
+        ]
+      }
+    },
+    "/api/v1/management/usage/quota": {
+      "put": {
+        "description": "Fixe (ou retire) le plafond mensuel d'un sujet (membre ou team).\n\n`limit_tokens=null` repasse le sujet en **illimité** (suppression). Un entier\n≥ 0 pose le plafond. Action journalisée dans l'audit.",
+        "operationId": "set_quota_api_v1_management_usage_quota_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Quota",
+        "tags": [
+          "usage"
+        ]
+      }
+    },
+    "/api/v1/management/usage/teams": {
+      "get": {
+        "description": "Consommation du **mois courant** par team (`org_id`) + plafond mensuel.\n\nTriée par total décroissant. `limit_tokens=null` signifie illimité.",
+        "operationId": "teams_usage_api_v1_management_usage_teams_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Teams Usage",
         "tags": [
           "usage"
         ]

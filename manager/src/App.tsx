@@ -16,6 +16,7 @@ import { OrgsPage } from "@/pages/OrgsPage";
 import { PermissionsPage } from "@/pages/PermissionsPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { RolesPage } from "@/pages/RolesPage";
+import { UsagePage } from "@/pages/UsagePage";
 import { UsersPage } from "@/pages/UsersPage";
 
 export function App() {
@@ -57,6 +58,7 @@ export function App() {
         <Route path="/" element={<Layout />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="usage" element={<UsagePage />} />
           <Route path="orgs" element={<OrgsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="roles" element={<RolesPage />} />

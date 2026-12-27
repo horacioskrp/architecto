@@ -13,6 +13,7 @@ import enOrgs from "./locales/en/orgs.json";
 import enPermissions from "./locales/en/permissions.json";
 import enProfile from "./locales/en/profile.json";
 import enRoles from "./locales/en/roles.json";
+import enUsage from "./locales/en/usage.json";
 import enUsers from "./locales/en/users.json";
 import frAudit from "./locales/fr/audit.json";
 import frCommon from "./locales/fr/common.json";
@@ -25,6 +26,7 @@ import frOrgs from "./locales/fr/orgs.json";
 import frPermissions from "./locales/fr/permissions.json";
 import frProfile from "./locales/fr/profile.json";
 import frRoles from "./locales/fr/roles.json";
+import frUsage from "./locales/fr/usage.json";
 import frUsers from "./locales/fr/users.json";
 
 /** Langues supportées par la console Manager (français par défaut). */
@@ -55,6 +57,7 @@ export const I18N_NAMESPACES = [
   "nav",
   "login",
   "dashboard",
+  "usage",
   "orgs",
   "users",
   "roles",
@@ -71,6 +74,7 @@ const resources = {
     nav: frNav,
     login: frLogin,
     dashboard: frDashboard,
+    usage: frUsage,
     orgs: frOrgs,
     users: frUsers,
     roles: frRoles,
@@ -85,6 +89,7 @@ const resources = {
     nav: enNav,
     login: enLogin,
     dashboard: enDashboard,
+    usage: enUsage,
     orgs: enOrgs,
     users: enUsers,
     roles: enRoles,
