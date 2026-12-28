@@ -21,6 +21,71 @@ export function fmtBucket(key: string, granularity: "hour" | "day", locale: stri
 
 export type Segment = { label: string; value: number; color: string };
 
+/** Entier en notation compacte selon la locale (ex. 18.2K, 1.3M). */
+export function fmtCompact(n: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+}
+
+// Segment d'une barre de répartition : une catégorie (clé) et sa valeur.
+export type ShareSegment = { key: string; label: string; value: number; color: string };
+
+/**
+ * Barre de répartition : largeur totale ∝ `total/max` (magnitude du sujet),
+ * elle-même segmentée par catégorie (code couleur). Le reste jusqu'à `max` =
+ * piste atténuée. Générique : ici ventilée entrée / sortie (prompt / complétion).
+ */
+export function ShareBar({
+  segments,
+  max,
+  format,
+}: {
+  segments: ShareSegment[];
+  max: number;
+  format: (n: number) => string;
+}) {
+  const total = segments.reduce((a, s) => a + s.value, 0);
+  const fillPct = max > 0 && total > 0 ? Math.max(1.5, (total / max) * 100) : 0;
+  return (
+    <div className="flex h-2.5 w-full min-w-[8rem] overflow-hidden rounded-full bg-muted/60">
+      <div className="flex h-full" style={{ width: `${fillPct}%` }}>
+        {segments.map((s) => (
+          <span
+            key={s.key}
+            className="h-full"
+            style={{
+              width: `${total > 0 ? (s.value / total) * 100 : 0}%`,
+              backgroundColor: s.color,
+            }}
+            title={`${s.label} · ${format(s.value)}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Légende : pastille colorée + libellé de catégorie + total. */
+export function ShareLegend({
+  items,
+  format,
+}: {
+  items: ShareSegment[];
+  format: (n: number) => string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      {items.map((it) => (
+        <span key={it.key} className="flex items-center gap-2 text-sm">
+          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: it.color }} />
+          <span className="font-medium text-foreground">{it.label}</span>
+          <span className="tabular-nums text-muted-foreground">{format(it.value)}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** Anneau de proportions (donut) avec valeur + libellé au centre. */
 export function Donut({
   segments,

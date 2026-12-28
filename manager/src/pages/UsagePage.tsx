@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MdOutlineBolt, MdOutlineBusiness, MdOutlinePeople, MdOutlineTune } from "react-icons/md";
+import { Link } from "react-router-dom";
+import { MdChevronRight, MdOutlineHome, MdOutlineTune } from "react-icons/md";
 
 import {
   ApiError,
@@ -12,14 +13,25 @@ import {
 } from "@/api/client";
 import type { Org, QuotaSubjectType, SubjectUsage, User } from "@/api/types";
 import { usePermissions } from "@/auth/permissions";
-import { Bar, QuotaGauge, StatTile, fmtInt } from "@/components/charts";
+import {
+  QuotaGauge,
+  ShareBar,
+  ShareLegend,
+  type ShareSegment,
+  fmtCompact,
+  fmtInt,
+} from "@/components/charts";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Modal } from "@/components/radix/Modal";
 import { Switch } from "@/components/radix/Switch";
 import { useToast } from "@/components/radix/Toast";
-import { Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
+import { Button, ErrorText, Field, IconButton, Input } from "@/components/ui";
 import { localeTag } from "@/i18n";
 import { cn } from "@/lib/cn";
+
+// Code couleur de la ventilation entrée / sortie (lisible clair + sombre).
+const DIR_INPUT = "#3b82f6"; // bleu — tokens d'entrée (prompt)
+const DIR_OUTPUT = "#8b5cf6"; // violet — tokens de sortie (complétion)
 
 // Ligne de tableau : un sujet (membre ou team) + sa conso du mois + son quota.
 type Row = {
@@ -27,6 +39,8 @@ type Row = {
   name: string;
   secondary: string | null; // email (membre) ou slug (team)
   total: number;
+  prompt: number; // tokens d'entrée
+  completion: number; // tokens de sortie
   calls: number;
   limit: number | null;
 };
@@ -38,7 +52,7 @@ function initials(label: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/** Avatar à initiales (rappel du style des listes). */
+/** Avatar à initiales. */
 function Avatar({ label }: { label: string }) {
   return (
     <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground">
@@ -47,7 +61,7 @@ function Avatar({ label }: { label: string }) {
   );
 }
 
-/** Onglets « pilule » (même style que le Dashboard). */
+/** Onglets « pilule » (segmented control, style de la maquette). */
 function Tabs({
   tabs,
   active,
@@ -65,7 +79,7 @@ function Tabs({
           type="button"
           onClick={() => onChange(tb.id)}
           className={cn(
-            "rounded px-3 py-1.5 text-sm font-medium transition-colors",
+            "rounded px-3.5 py-1.5 text-sm font-medium transition-colors",
             active === tb.id ? "bg-brand text-brand-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -199,12 +213,9 @@ export function UsagePage() {
   const [editing, setEditing] = useState<{ type: QuotaSubjectType; row: Row } | null>(null);
 
   const loadUsage = async () => {
-    const [m, tm] = await Promise.all([
-      getMembersUsage().then((d) => d.members),
-      getTeamsUsage().then((d) => d.teams),
-    ]);
-    setMembers(m);
-    setTeams(tm);
+    const [m, tm] = await Promise.all([getMembersUsage(), getTeamsUsage()]);
+    setMembers(m.members);
+    setTeams(tm.teams);
   };
 
   useEffect(() => {
@@ -212,15 +223,15 @@ export function UsagePage() {
     setLoading(true);
     setError(null);
     Promise.all([
-      getMembersUsage().then((d) => d.members),
-      getTeamsUsage().then((d) => d.teams),
+      getMembersUsage(),
+      getTeamsUsage(),
       listUsers().catch(() => [] as User[]),
       listOrgs().catch(() => [] as Org[]),
     ])
       .then(([m, tm, u, o]) => {
         if (!active) return;
-        setMembers(m);
-        setTeams(tm);
+        setMembers(m.members);
+        setTeams(tm.teams);
         setUsers(u);
         setOrgs(o);
       })
@@ -242,6 +253,8 @@ export function UsagePage() {
         name: u.username,
         secondary: u.email,
         total: usage?.total_tokens ?? 0,
+        prompt: usage?.prompt_tokens ?? 0,
+        completion: usage?.completion_tokens ?? 0,
         calls: usage?.calls ?? 0,
         limit: usage?.limit_tokens ?? null,
       };
@@ -254,6 +267,8 @@ export function UsagePage() {
         name: m.subject_id,
         secondary: t("table.unknownMember"),
         total: m.total_tokens,
+        prompt: m.prompt_tokens,
+        completion: m.completion_tokens,
         calls: m.calls,
         limit: m.limit_tokens,
       });
@@ -270,6 +285,8 @@ export function UsagePage() {
         name: o.name,
         secondary: o.slug,
         total: usage?.total_tokens ?? 0,
+        prompt: usage?.prompt_tokens ?? 0,
+        completion: usage?.completion_tokens ?? 0,
         calls: usage?.calls ?? 0,
         limit: usage?.limit_tokens ?? null,
       };
@@ -282,6 +299,8 @@ export function UsagePage() {
         name: tm.subject_id,
         secondary: t("table.unknownTeam"),
         total: tm.total_tokens,
+        prompt: tm.prompt_tokens,
+        completion: tm.completion_tokens,
         calls: tm.calls,
         limit: tm.limit_tokens,
       });
@@ -289,21 +308,25 @@ export function UsagePage() {
     return rows.sort((a, b) => b.total - a.total);
   }, [teams, orgs, t]);
 
-  // KPIs : conso globale du mois (somme des membres), sujets actifs.
-  const kpis = useMemo(() => {
-    const totalTokens = members.reduce((a, m) => a + m.total_tokens, 0);
-    const calls = members.reduce((a, m) => a + m.calls, 0);
-    return {
-      totalTokens,
-      calls,
-      activeMembers: members.filter((m) => m.total_tokens > 0).length,
-      activeTeams: teams.filter((tm) => tm.total_tokens > 0).length,
-    };
-  }, [members, teams]);
-
   const rows = tab === "members" ? memberRows : teamRows;
-  const topRows = useMemo(() => rows.filter((r) => r.total > 0).slice(0, 8), [rows]);
-  const maxTotal = Math.max(1, ...topRows.map((r) => r.total));
+  const maxTotal = useMemo(() => Math.max(1, ...rows.map((r) => r.total)), [rows]);
+
+  // Ventilation d'un sujet (ou globale) en entrée / sortie, pour barre + légende.
+  const segmentsOf = useMemo(
+    () =>
+      (prompt: number, completion: number): ShareSegment[] => [
+        { key: "input", label: t("legend.input"), value: prompt, color: DIR_INPUT },
+        { key: "output", label: t("legend.output"), value: completion, color: DIR_OUTPUT },
+      ],
+    [t],
+  );
+
+  // Légende globale : totaux entrée / sortie cumulés sur la portée affichée.
+  const legend = useMemo(() => {
+    const input = rows.reduce((a, r) => a + r.prompt, 0);
+    const output = rows.reduce((a, r) => a + r.completion, 0);
+    return { segments: segmentsOf(input, output), total: input + output };
+  }, [rows, segmentsOf]);
 
   const openEdit = (row: Row) =>
     setEditing({ type: tab === "members" ? "user" : "team", row });
@@ -323,16 +346,23 @@ export function UsagePage() {
       ),
     },
     {
-      key: "tokens",
-      header: t("table.tokens"),
+      key: "credits",
+      header: `${t("table.credits")} ↓`,
       align: "right",
-      render: (r) => <span className="tabular-nums">{fmtInt(r.total, locale)}</span>,
+      className: "w-32",
+      render: (r) => (
+        <span className="tabular-nums font-medium" title={fmtInt(r.total, locale)}>
+          {fmtCompact(r.total, locale)}
+        </span>
+      ),
     },
     {
-      key: "calls",
-      header: t("table.calls"),
-      align: "right",
-      render: (r) => <span className="tabular-nums text-muted-foreground">{fmtInt(r.calls, locale)}</span>,
+      key: "share",
+      header: t("table.share"),
+      className: "w-[34%] min-w-[12rem]",
+      render: (r) => (
+        <ShareBar segments={segmentsOf(r.prompt, r.completion)} max={maxTotal} format={(n) => fmtInt(n, locale)} />
+      ),
     },
     {
       key: "quota",
@@ -344,16 +374,25 @@ export function UsagePage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+    <div className="space-y-5">
+      {/* Fil d'Ariane */}
+      <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Link to="/dashboard" className="flex items-center gap-1 hover:text-foreground" aria-label={t("breadcrumb.home")}>
+          <MdOutlineHome className="size-4" />
+        </Link>
+        <MdChevronRight className="size-4 opacity-60" />
+        <span>{t("breadcrumb.usage")}</span>
+        <MdChevronRight className="size-4 opacity-60" />
+        <span className="text-foreground">{t(tab === "members" ? "breadcrumb.members" : "breadcrumb.teams")}</span>
+      </nav>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatTile label={t("kpis.totalTokens")} value={fmtInt(kpis.totalTokens, locale)} icon={MdOutlineBolt} />
-        <StatTile label={t("kpis.calls")} value={fmtInt(kpis.calls, locale)} icon={MdOutlineBolt} />
-        <StatTile label={t("kpis.members")} value={kpis.activeMembers} icon={MdOutlinePeople} />
-        <StatTile label={t("kpis.teams")} value={kpis.activeTeams} icon={MdOutlineBusiness} />
+      {/* Titre */}
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t("title")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
+      {/* Contrôle de portée + période */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
           tabs={[
@@ -363,7 +402,9 @@ export function UsagePage() {
           active={tab}
           onChange={(id) => setTab(id as "members" | "teams")}
         />
-        <span className="text-xs text-muted-foreground">{t("period")}</span>
+        <span className="rounded-md border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground">
+          {t("period")}
+        </span>
       </div>
 
       {loading ? (
@@ -374,23 +415,11 @@ export function UsagePage() {
         <ErrorText message={error} />
       ) : (
         <>
-          {topRows.length > 0 && (
-            <section className="rounded-lg border bg-card p-5">
-              <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("charts.top")}
-              </h3>
-              <div className="space-y-2">
-                {topRows.map((r) => (
-                  <Bar
-                    key={r.id}
-                    label={r.name}
-                    value={r.total}
-                    max={maxTotal}
-                    right={fmtInt(r.total, locale)}
-                  />
-                ))}
-              </div>
-            </section>
+          {/* Légende : ventilation entrée / sortie (prompt / complétion) */}
+          {legend.total > 0 ? (
+            <ShareLegend items={legend.segments} format={(n) => fmtCompact(n, locale)} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("legendEmpty")}</p>
           )}
 
           <DataTable
