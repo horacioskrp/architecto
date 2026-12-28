@@ -1,30 +1,29 @@
 {
-  "title": "Usage & quotas",
-  "subtitle": "This month's token consumption and caps per member and per team.",
-  "period": "Period: current month",
+  "title": "AI consumption",
+  "subtitle": "Token credits spent this month and caps per member and per team.",
+  "period": "Current month",
   "loadError": "Could not load consumption.",
+  "breadcrumb": {
+    "home": "Home",
+    "usage": "Usage",
+    "members": "Member analytics",
+    "teams": "Team analytics"
+  },
   "tabs": {
     "members": "Members",
     "teams": "Teams"
   },
-  "kpis": {
-    "totalTokens": "Tokens this month",
-    "calls": "Calls",
-    "members": "Active members",
-    "teams": "Active teams"
+  "legendEmpty": "No consumption recorded this month.",
+  "legend": {
+    "input": "Input (prompt)",
+    "output": "Output (completion)"
   },
-  "charts": {
-    "top": "Top consumers",
-    "byModel": "By model",
-    "modelCalls": "{{tokens}} tok · {{count}} calls"
-  },
-  "empty": "No consumption recorded this month.",
   "table": {
-    "member": "Member",
+    "member": "Consumer",
     "team": "Team",
-    "tokens": "Tokens this month",
-    "calls": "Calls",
-    "quota": "Usage / quota",
+    "credits": "Tokens spent",
+    "share": "Input / output",
+    "quota": "Monthly quota",
     "searchMember": "Search a member…",
     "searchTeam": "Search a team…",
     "membersEmpty": "No member to display.",
@@ -37,11 +36,11 @@
     "manage": "Manage quota",
     "editMember": "Monthly quota — {{name}}",
     "editTeam": "Monthly quota — {{name}}",
-    "limitSwitch": "Cap monthly usage",
-    "limitHint": "Off: unlimited usage. On: a monthly token cap (resets on the 1st).",
+    "limitSwitch": "Limit monthly usage",
+    "limitHint": "Off: unlimited usage. On: token cap per month (resets on the 1st).",
     "limitField": "Cap (tokens / month)",
     "limitPlaceholder": "e.g. 1000000",
-    "currentUsage": "Consumed this month: {{used}} tokens",
+    "currentUsage": "Spent this month: {{used}} tokens",
     "save": "Save",
     "cancel": "Cancel",
     "savedSet": "Quota saved.",
