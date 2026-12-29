@@ -9,6 +9,7 @@ import {
   MdMoreVert,
   MdPersonAddAlt,
   MdSearch,
+  MdShuffle,
   MdToggleOff,
   MdToggleOn,
   MdTune,
@@ -58,6 +59,74 @@ const ROLE_DESC_KEYS: Record<string, string> = {
   auditor: "roleDescriptions.auditor",
 };
 
+// Palette d'identité des teams (alignée sur le backend). Repli aléatoire côté UI.
+const TEAM_COLORS = [
+  "#6366f1",
+  "#06b6d4",
+  "#10b981",
+  "#f59e0b",
+  "#ec4899",
+  "#8b5cf6",
+  "#ef4444",
+  "#14b8a6",
+  "#3b82f6",
+  "#a855f7",
+] as const;
+
+/** Couleur aléatoire de la palette (valeur par défaut quand aucune n'est choisie). */
+function randomTeamColor(): string {
+  return TEAM_COLORS[Math.floor(Math.random() * TEAM_COLORS.length)];
+}
+
+/** Champ « Couleur » : nuancier cliquable + pastilles rapides + bouton aléatoire. */
+function ColorField({
+  id,
+  value,
+  onChange,
+  label,
+  randomLabel,
+}: {
+  id: string;
+  value: string;
+  onChange: (hex: string) => void;
+  label: string;
+  randomLabel: string;
+}) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="color"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
+          className="size-9 shrink-0 cursor-pointer rounded border border-border bg-background p-0.5"
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {TEAM_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onChange(c)}
+              aria-label={c}
+              className={cn(
+                "size-5 rounded-full border transition-transform hover:scale-110",
+                value.toLowerCase() === c.toLowerCase() ? "border-foreground" : "border-transparent",
+              )}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+        </div>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(randomTeamColor())}>
+          <MdShuffle className="size-4" />
+          {randomLabel}
+        </Button>
+      </div>
+    </Field>
+  );
+}
+
 /** Initiales (1–2 lettres) pour la pastille d'avatar d'un utilisateur. */
 function initials(label: string): string {
   const parts = label.trim().split(/[\s._-]+/).filter(Boolean);
@@ -87,6 +156,7 @@ export function OrgsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [color, setColor] = useState<string>(randomTeamColor());
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const slug = useMemo(() => slugify(name), [name]);
@@ -95,6 +165,7 @@ export function OrgsPage() {
   const [editing, setEditing] = useState<Org | null>(null);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  const [editColor, setEditColor] = useState<string>(randomTeamColor());
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -150,6 +221,7 @@ export function OrgsPage() {
   function openCreate(): void {
     setName("");
     setDescription("");
+    setColor(randomTeamColor()); // couleur aléatoire par défaut (modifiable)
     setCreateError(null);
     setCreateOpen(true);
   }
@@ -160,7 +232,7 @@ export function OrgsPage() {
     setCreating(true);
     setCreateError(null);
     try {
-      await createOrg(slug, name.trim(), description.trim() || null);
+      await createOrg(slug, name.trim(), description.trim() || null, color);
       notify(t("toast.created", { name: name.trim() }));
       setCreateOpen(false);
       await refresh();
@@ -179,6 +251,7 @@ export function OrgsPage() {
     setEditing(org);
     setEditName(org.name);
     setEditDesc(org.description ?? "");
+    setEditColor(org.color ?? randomTeamColor());
     setEditError(null);
   }
 
@@ -188,7 +261,11 @@ export function OrgsPage() {
     setSavingEdit(true);
     setEditError(null);
     try {
-      await updateOrg(editing.slug, { name: editName.trim(), description: editDesc.trim() || null });
+      await updateOrg(editing.slug, {
+        name: editName.trim(),
+        description: editDesc.trim() || null,
+        color: editColor,
+      });
       notify(t("toast.updated"));
       setEditing(null);
       await refresh();
@@ -342,9 +419,16 @@ export function OrgsPage() {
         key: "name",
         header: t("columns.name"),
         render: (o) => (
-          <div>
-            <div className="font-medium text-foreground">{o.name}</div>
-            <div className="font-mono text-[11px] text-muted-foreground">{o.slug}</div>
+          <div className="flex items-center gap-2.5">
+            <span
+              className="size-3 shrink-0 rounded-full ring-1 ring-border"
+              style={{ backgroundColor: o.color ?? "hsl(var(--muted-foreground))" }}
+              title={o.color ?? undefined}
+            />
+            <div className="min-w-0">
+              <div className="truncate font-medium text-foreground">{o.name}</div>
+              <div className="font-mono text-[11px] text-muted-foreground">{o.slug}</div>
+            </div>
           </div>
         ),
       },
@@ -486,6 +570,13 @@ export function OrgsPage() {
               className="w-full resize-y rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
+          <ColorField
+            id="org-color"
+            value={color}
+            onChange={setColor}
+            label={t("fields.color")}
+            randomLabel={t("actions.random")}
+          />
           <div className="rounded border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
             {t("create.slugGenerated")} <span className="font-mono text-foreground">{slug || "—"}</span>
           </div>
@@ -525,6 +616,13 @@ export function OrgsPage() {
               className="w-full resize-y rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
+          <ColorField
+            id="edit-color"
+            value={editColor}
+            onChange={setEditColor}
+            label={t("fields.color")}
+            randomLabel={t("actions.random")}
+          />
           <ErrorText message={editError} />
         </form>
       </Drawer>

@@ -57,6 +57,7 @@ type Row = {
   completion: number; // tokens de sortie
   calls: number;
   limit: number | null;
+  color?: string | null; // couleur d'identité (teams) pour le donut
 };
 
 function initials(label: string): string {
@@ -232,7 +233,8 @@ function TeamsOverview({ rows }: { rows: Row[] }) {
   const teamSegments: Segment[] = sorted.slice(0, TOP).map((r, i) => ({
     label: r.name,
     value: r.total,
-    color: TEAM_PALETTE[i % TEAM_PALETTE.length],
+    // Couleur d'identité de la team si définie, sinon repli sur la palette.
+    color: r.color ?? TEAM_PALETTE[i % TEAM_PALETTE.length],
   }));
   const rest = sorted.slice(TOP);
   if (rest.length > 0) {
@@ -376,6 +378,7 @@ export function UsagePage() {
         completion: usage?.completion_tokens ?? 0,
         calls: usage?.calls ?? 0,
         limit: usage?.limit_tokens ?? null,
+        color: o.color,
       };
     });
     const known = new Set(orgs.map((o) => o.slug));

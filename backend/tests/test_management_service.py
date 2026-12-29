@@ -30,9 +30,11 @@ class FakeOrgStore:
         self.items: list[OrgRecord] = []
         self._id = 0
 
-    def create(self, slug: str, name: str, description: str | None = None) -> OrgRecord:
+    def create(
+        self, slug: str, name: str, description: str | None = None, color: str | None = None
+    ) -> OrgRecord:
         self._id += 1
-        rec = OrgRecord(id=str(self._id), slug=slug, name=name, description=description)
+        rec = OrgRecord(id=str(self._id), slug=slug, name=name, description=description, color=color)
         self.items.append(rec)
         return rec
 
@@ -49,6 +51,7 @@ class FakeOrgStore:
         name: str | None = None,
         description: str | None = None,
         enabled: bool | None = None,
+        color: str | None = None,
     ) -> OrgRecord | None:
         org = self.get_by_slug(slug)
         if org is None:
@@ -59,6 +62,8 @@ class FakeOrgStore:
             org.description = description or None
         if enabled is not None:
             org.enabled = enabled
+        if color is not None:
+            org.color = color
         return org
 
     def delete(self, slug: str) -> bool:
@@ -228,6 +233,20 @@ def test_create_org_records_audit() -> None:
     assert [e.action for e in audit.events] == ["org.create"]
     assert audit.events[0].actor_sub == "admin-1"
     assert audit.events[0].target == "acme"
+
+
+def test_create_org_assigns_random_color_when_absent() -> None:
+    from architecto.features.management.service import TEAM_COLOR_PALETTE
+
+    svc, _ = _service()
+    org = svc.create_org(actor_sub="a", slug="acme", name="ACME")
+    assert org.color in TEAM_COLOR_PALETTE
+
+
+def test_create_org_keeps_explicit_color() -> None:
+    svc, _ = _service()
+    org = svc.create_org(actor_sub="a", slug="acme", name="ACME", color="#123abc")
+    assert org.color == "#123abc"
 
 
 def test_create_org_duplicate_rejected() -> None:

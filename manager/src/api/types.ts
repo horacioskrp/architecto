@@ -6,6 +6,7 @@ export interface Org {
   name: string;
   description?: string | null;
   enabled: boolean;
+  color: string | null; // couleur d'identité (hex #RRGGBB) ; null = non définie (ancienne team)
 }
 
 export interface Grant {
