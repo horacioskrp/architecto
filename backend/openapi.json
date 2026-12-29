@@ -646,8 +646,20 @@
         "type": "object"
       },
       "OrgEditIn": {
-        "description": "Édition d'une team : nom, description et/ou état actif (partiel).",
+        "description": "Édition d'une team : nom, description, état actif et/ou couleur (partiel).",
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
           "description": {
             "anyOf": [
               {
@@ -690,6 +702,18 @@
       },
       "OrgIn": {
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
           "description": {
             "anyOf": [
               {
@@ -724,6 +748,17 @@
       },
       "OrgOut": {
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
           "description": {
             "anyOf": [
               {

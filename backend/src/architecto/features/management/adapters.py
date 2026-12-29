@@ -10,36 +10,37 @@ from architecto.features.management.ports import AuditRecord, GrantRecord, OrgRe
 from architecto.features.management.service import ManagementService
 
 
+def _org_record(org: Organization) -> OrgRecord:
+    """Mappe une ligne ORM `Organization` vers le DTO de port `OrgRecord`."""
+    return OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled, org.color)
+
+
 class SqlOrgStore:
     """Store SQL des organisations (moteur SQLAlchemy synchrone)."""
 
     def __init__(self) -> None:
         self._engine = create_engine(settings.db.url, future=True)
 
-    def create(self, slug: str, name: str, description: str | None = None) -> OrgRecord:
+    def create(
+        self, slug: str, name: str, description: str | None = None, color: str | None = None
+    ) -> OrgRecord:
         with Session(self._engine) as session:
-            org = Organization(slug=slug, name=name, description=description)
+            org = Organization(slug=slug, name=name, description=description, color=color)
             session.add(org)
             session.commit()
-            return OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
+            return _org_record(org)
 
     def get_by_slug(self, slug: str) -> OrgRecord | None:
         with Session(self._engine) as session:
             org = session.scalar(select(Organization).where(Organization.slug == slug))
-            return (
-                None
-                if org is None
-                else OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
-            )
+            return None if org is None else _org_record(org)
 
     def list_all(self) -> list[OrgRecord]:
         with Session(self._engine) as session:
             rows = session.scalars(
                 select(Organization).order_by(Organization.created_at.desc())
             ).all()
-            return [
-                OrgRecord(str(o.id), o.slug, o.name, o.description, o.enabled) for o in rows
-            ]
+            return [_org_record(o) for o in rows]
 
     def update(
         self,
@@ -48,6 +49,7 @@ class SqlOrgStore:
         name: str | None = None,
         description: str | None = None,
         enabled: bool | None = None,
+        color: str | None = None,
     ) -> OrgRecord | None:
         with Session(self._engine) as session:
             org = session.scalar(select(Organization).where(Organization.slug == slug))
@@ -59,8 +61,10 @@ class SqlOrgStore:
                 org.description = description or None
             if enabled is not None:
                 org.enabled = enabled
+            if color is not None:
+                org.color = color
             session.commit()
-            return OrgRecord(str(org.id), org.slug, org.name, org.description, org.enabled)
+            return _org_record(org)
 
     def delete(self, slug: str) -> bool:
         with Session(self._engine) as session:

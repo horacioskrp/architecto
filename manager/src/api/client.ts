@@ -79,13 +79,21 @@ export async function listOrgs(): Promise<Org[]> {
   return data.organizations;
 }
 
-export function createOrg(slug: string, name: string, description?: string | null): Promise<Org> {
-  return request<Org>("/orgs", jsonBody({ slug, name, description: description || null }));
+export function createOrg(
+  slug: string,
+  name: string,
+  description?: string | null,
+  color?: string | null,
+): Promise<Org> {
+  return request<Org>(
+    "/orgs",
+    jsonBody({ slug, name, description: description || null, color: color || null }),
+  );
 }
 
 export function updateOrg(
   slug: string,
-  changes: { name?: string; description?: string | null; enabled?: boolean },
+  changes: { name?: string; description?: string | null; enabled?: boolean; color?: string | null },
 ): Promise<Org> {
   return request<Org>(`/orgs/${encodeURIComponent(slug)}`, jsonBody(changes, "PATCH"));
 }
