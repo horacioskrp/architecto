@@ -78,7 +78,10 @@ function randomTeamColor(): string {
   return TEAM_COLORS[Math.floor(Math.random() * TEAM_COLORS.length)];
 }
 
-/** Champ « Couleur » : nuancier cliquable + pastilles rapides + bouton aléatoire. */
+/**
+ * Champ « Couleur » (disposition verticale) : sélecteur pleine largeur en haut,
+ * couleurs proposées en dessous, bouton aléatoire pleine largeur en bas.
+ */
 function ColorField({
   id,
   value,
@@ -94,16 +97,18 @@ function ColorField({
 }) {
   return (
     <Field label={label} htmlFor={id}>
-      <div className="flex items-center gap-2">
+      <div className="space-y-3">
+        {/* Sélecteur pleine largeur (aperçu + ouverture du nuancier natif) */}
         <input
           id={id}
           type="color"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-label={label}
-          className="size-9 shrink-0 cursor-pointer rounded border border-border bg-background p-0.5"
+          className="h-10 w-full cursor-pointer rounded-md border border-border bg-background p-1"
         />
-        <div className="flex flex-wrap gap-1.5">
+        {/* Couleurs proposées */}
+        <div className="flex flex-wrap gap-2">
           {TEAM_COLORS.map((c) => (
             <button
               key={c}
@@ -111,14 +116,20 @@ function ColorField({
               onClick={() => onChange(c)}
               aria-label={c}
               className={cn(
-                "size-5 rounded-full border transition-transform hover:scale-110",
+                "size-7 rounded-full border-2 transition-transform hover:scale-110",
                 value.toLowerCase() === c.toLowerCase() ? "border-foreground" : "border-transparent",
               )}
               style={{ backgroundColor: c }}
             />
           ))}
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(randomTeamColor())}>
+        {/* Aléatoire : bouton pleine largeur en bas */}
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={() => onChange(randomTeamColor())}
+        >
           <MdShuffle className="size-4" />
           {randomLabel}
         </Button>
@@ -419,9 +430,9 @@ export function OrgsPage() {
         key: "name",
         header: t("columns.name"),
         render: (o) => (
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <span
-              className="size-3 shrink-0 rounded-full ring-1 ring-border"
+              className="size-9 shrink-0 rounded-full ring-1 ring-border"
               style={{ backgroundColor: o.color ?? "hsl(var(--muted-foreground))" }}
               title={o.color ?? undefined}
             />
