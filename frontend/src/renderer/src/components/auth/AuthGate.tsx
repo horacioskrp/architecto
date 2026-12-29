@@ -12,17 +12,21 @@ import { useStores } from "@/stores/context";
  */
 export const AuthGate = observer(function AuthGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common");
-  const { auth, permissions } = useStores();
+  const { auth, permissions, models } = useStores();
 
   useEffect(() => {
     void auth.init();
   }, [auth]);
 
   // Une fois l'auth résolue et l'app accessible (connecté ou auth désactivée),
-  // on charge les permissions effectives qui pilotent le masquage des features.
+  // on charge les permissions effectives qui pilotent le masquage des features,
+  // ainsi que les modèles activés (sélecteur du composer).
   useEffect(() => {
-    if (auth.ready && !auth.blocked) void permissions.load();
-  }, [auth.ready, auth.blocked, permissions]);
+    if (auth.ready && !auth.blocked) {
+      void permissions.load();
+      void models.load();
+    }
+  }, [auth.ready, auth.blocked, permissions, models]);
 
   if (!auth.ready) {
     return (

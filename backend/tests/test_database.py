@@ -54,14 +54,14 @@ class _FakeLLM:
 
 
 def test_design_database_signale_sql_valide(monkeypatch):
-    monkeypatch.setattr(tools, "get_chat_model", lambda: _FakeLLM(f"## SQL\n```sql\n{VALID_DDL}\n```"))
+    monkeypatch.setattr(tools, "get_chat_model_for", lambda config=None: _FakeLLM(f"## SQL\n```sql\n{VALID_DDL}\n```"))
     out = design_database.invoke({"description": "patients et consultations"})
     assert "✅" in out
     assert "syntaxiquement valide" in out
 
 
 def test_design_database_signale_sql_invalide(monkeypatch):
-    monkeypatch.setattr(tools, "get_chat_model", lambda: _FakeLLM("```sql\nCREATE TABLE (( nope\n```"))
+    monkeypatch.setattr(tools, "get_chat_model_for", lambda config=None: _FakeLLM("```sql\nCREATE TABLE (( nope\n```"))
     out = design_database.invoke({"description": "n'importe quoi"})
     assert "⚠️" in out
     assert "Erreur de syntaxe" in out

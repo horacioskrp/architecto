@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "AdminModelsOut": {
+        "description": "Catalogue complet pour la console : providers + clé du défaut effectif.",
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderGroupOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "title": "AdminModelsOut",
+        "type": "object"
+      },
       "AuditList": {
         "properties": {
           "events": {
@@ -107,6 +132,18 @@
             "title": "Message",
             "type": "string"
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Modèle choisi, au format 'provider:model_id'. Résolu serveur contre les modèles activés ; vide/invalide → modèle par défaut.",
+            "title": "Model"
+          },
           "project": {
             "default": "",
             "description": "Slug du projet (scope la mémoire long terme)",
@@ -168,6 +205,38 @@
         "title": "ChunkOut",
         "type": "object"
       },
+      "CustomModelIn": {
+        "description": "Ajout d'un modèle custom (ID libre) à un provider configuré.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "model_id": {
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model_id"
+        ],
+        "title": "CustomModelIn",
+        "type": "object"
+      },
       "DecisionOut": {
         "properties": {
           "consequences": {
@@ -220,6 +289,86 @@
           "decisions"
         ],
         "title": "DecisionsList",
+        "type": "object"
+      },
+      "DefaultModelIn": {
+        "description": "Désignation du modèle par défaut global.",
+        "properties": {
+          "model_id": {
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model_id"
+        ],
+        "title": "DefaultModelIn",
+        "type": "object"
+      },
+      "EnabledModelOut": {
+        "description": "Un modèle activé proposé à l'utilisateur (sélecteur de l'app).",
+        "properties": {
+          "free": {
+            "default": false,
+            "title": "Free",
+            "type": "boolean"
+          },
+          "is_default": {
+            "default": false,
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model_id",
+          "label"
+        ],
+        "title": "EnabledModelOut",
+        "type": "object"
+      },
+      "EnabledModelsOut": {
+        "description": "Modèles activés + clé du défaut effectif (`\"provider:model_id\"`).",
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/EnabledModelOut"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "title": "EnabledModelsOut",
         "type": "object"
       },
       "GrantIn": {
@@ -645,6 +794,76 @@
         "title": "MembersUsageOut",
         "type": "object"
       },
+      "ModelItemOut": {
+        "description": "Un modèle dans la vue d'administration (flags d'override).",
+        "properties": {
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "free": {
+            "title": "Free",
+            "type": "boolean"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model_id",
+          "label",
+          "enabled",
+          "is_default",
+          "custom",
+          "free"
+        ],
+        "title": "ModelItemOut",
+        "type": "object"
+      },
+      "ModelToggleIn": {
+        "description": "Activation / désactivation d'un modèle.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "model_id": {
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model_id",
+          "enabled"
+        ],
+        "title": "ModelToggleIn",
+        "type": "object"
+      },
       "OrgEditIn": {
         "description": "Édition d'une team : nom, description, état actif et/ou couleur (partiel).",
         "properties": {
@@ -929,6 +1148,37 @@
         "title": "ProjectsList",
         "type": "object"
       },
+      "ProviderGroupOut": {
+        "description": "Groupe de modèles d'un provider, avec son état de configuration (clé API).",
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelItemOut"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "label",
+          "configured"
+        ],
+        "title": "ProviderGroupOut",
+        "type": "object"
+      },
       "QuotaIn": {
         "description": "Écriture d'un plafond mensuel. `limit_tokens=null` = illimité (retrait).",
         "properties": {
@@ -1031,6 +1281,18 @@
       "ResumeRequest": {
         "description": "Reprise d'un tour interrompu : résultat d'une opération fichier exécutée par\nle client, renvoyé à l'agent pour continuer la boucle.",
         "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Modèle du tour, 'provider:model_id' (résolu serveur).",
+            "title": "Model"
+          },
           "project": {
             "default": "",
             "description": "Slug du projet (scope la mémoire long terme)",
@@ -2499,6 +2761,174 @@
         ]
       }
     },
+    "/api/v1/management/models": {
+      "get": {
+        "description": "Catalogue complet (par provider, configurés ou non) + modèle par défaut.\n\nLes providers sans clé API apparaissent `configured=false` (modèles non\nactivables). `default` est la clé `\"provider:model_id\"` du défaut effectif.",
+        "operationId": "list_models_api_v1_management_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminModelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Models",
+        "tags": [
+          "models"
+        ]
+      },
+      "post": {
+        "description": "Ajoute un modèle custom (ID libre) à un provider configuré (activé d'emblée).",
+        "operationId": "add_custom_model_api_v1_management_models_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Custom Model",
+        "tags": [
+          "models"
+        ]
+      },
+      "put": {
+        "description": "Active ou désactive un modèle (catalogue ou custom) pour les utilisateurs.",
+        "operationId": "set_model_enabled_api_v1_management_models_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelToggleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Model Enabled",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/management/models/default": {
+      "put": {
+        "description": "Désigne le modèle par défaut global (appliqué aux nouvelles conversations).",
+        "operationId": "set_default_model_api_v1_management_models_default_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/v1/management/models/{provider}/{model_id}": {
+      "delete": {
+        "description": "Retire un modèle custom (les modèles du catalogue se désactivent seulement).",
+        "operationId": "remove_custom_model_api_v1_management_models__provider___model_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Custom Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
     "/api/v1/management/orgs": {
       "get": {
         "description": "Liste les organisations (les plus récentes d'abord).",
@@ -3348,6 +3778,28 @@
         "summary": "List Projects",
         "tags": [
           "memory"
+        ]
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "description": "Modèles **activés** proposés à l'utilisateur + clé du modèle par défaut.\n\nAlimente le sélecteur de modèle du composer (app Electron). `default` =\n`\"provider:model_id\"` du défaut effectif.",
+        "operationId": "enabled_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnabledModelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Enabled Models",
+        "tags": [
+          "models"
         ]
       }
     }

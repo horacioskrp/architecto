@@ -121,6 +121,15 @@ MANAGER_RESOURCES: tuple[Resource, ...] = (
             _p("usage", "manage", "Définir / retirer les quotas (membre, team)"),
         ),
     ),
+    Resource(
+        "models",
+        "Modèles & configuration",
+        MANAGER_REALM,
+        (
+            _p("models", "view", "Consulter le catalogue de modèles LLM"),
+            _p("models", "manage", "Activer / désactiver les modèles et le défaut"),
+        ),
+    ),
 )
 
 CORP_RESOURCES: tuple[Resource, ...] = (
@@ -265,11 +274,12 @@ _MANAGER_ROLES: list[RoleView] = [
     RoleView(
         realm=MANAGER_REALM,
         name="user-manager",
-        description="Gestion des teams, utilisateurs, connaissances, rôles et quotas (sans l'audit).",
+        description="Gestion des teams, utilisateurs, connaissances, rôles, quotas et modèles (sans l'audit).",
         permissions=[
             _k(k)
             for k in _MANAGER_ALL
-            if k.split(":", 1)[0] in {"dashboard", "teams", "users", "roles", "knowledge", "usage"}
+            if k.split(":", 1)[0]
+            in {"dashboard", "teams", "users", "roles", "knowledge", "usage", "models"}
         ],
     ),
     RoleView(

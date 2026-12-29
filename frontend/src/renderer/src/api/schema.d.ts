@@ -333,6 +333,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/management/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description Catalogue complet (par provider, configurés ou non) + modèle par défaut.
+         *
+         *     Les providers sans clé API apparaissent `configured=false` (modèles non
+         *     activables). `default` est la clé `"provider:model_id"` du défaut effectif.
+         */
+        get: operations["list_models_api_v1_management_models_get"];
+        /**
+         * Set Model Enabled
+         * @description Active ou désactive un modèle (catalogue ou custom) pour les utilisateurs.
+         */
+        put: operations["set_model_enabled_api_v1_management_models_put"];
+        /**
+         * Add Custom Model
+         * @description Ajoute un modèle custom (ID libre) à un provider configuré (activé d'emblée).
+         */
+        post: operations["add_custom_model_api_v1_management_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/models/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Default Model
+         * @description Désigne le modèle par défaut global (appliqué aux nouvelles conversations).
+         */
+        put: operations["set_default_model_api_v1_management_models_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/models/{provider}/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Custom Model
+         * @description Retire un modèle custom (les modèles du catalogue se désactivent seulement).
+         */
+        delete: operations["remove_custom_model_api_v1_management_models__provider___model_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/management/orgs": {
         parameters: {
             query?: never;
@@ -491,6 +562,73 @@ export interface paths {
          *     le classement des plus gros consommateurs (`top_users`).
          */
         get: operations["platform_usage_api_v1_management_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/usage/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members Usage
+         * @description Consommation du **mois courant** par membre (`user_sub`) + plafond mensuel.
+         *
+         *     Triée par total décroissant. `limit_tokens=null` signifie illimité.
+         */
+        get: operations["members_usage_api_v1_management_usage_members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/usage/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Quota
+         * @description Fixe (ou retire) le plafond mensuel d'un sujet (membre ou team).
+         *
+         *     `limit_tokens=null` repasse le sujet en **illimité** (suppression). Un entier
+         *     ≥ 0 pose le plafond. Action journalisée dans l'audit.
+         */
+        put: operations["set_quota_api_v1_management_usage_quota_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/management/usage/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Teams Usage
+         * @description Consommation du **mois courant** par team (`org_id`) + plafond mensuel.
+         *
+         *     Triée par total décroissant. `limit_tokens=null` signifie illimité.
+         */
+        get: operations["teams_usage_api_v1_management_usage_teams_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -669,10 +807,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enabled Models
+         * @description Modèles **activés** proposés à l'utilisateur + clé du modèle par défaut.
+         *
+         *     Alimente le sélecteur de modèle du composer (app Electron). `default` =
+         *     `"provider:model_id"` du défaut effectif.
+         */
+        get: operations["enabled_models_api_v1_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdminModelsOut
+         * @description Catalogue complet pour la console : providers + clé du défaut effectif.
+         */
+        AdminModelsOut: {
+            /** Default */
+            default?: string | null;
+            /** Providers */
+            providers?: components["schemas"]["ProviderGroupOut"][];
+        };
         /** AuditList */
         AuditList: {
             /** Events */
@@ -718,6 +889,11 @@ export interface components {
              */
             message: string;
             /**
+             * Model
+             * @description Modèle choisi, au format 'provider:model_id'. Résolu serveur contre les modèles activés ; vide/invalide → modèle par défaut.
+             */
+            model?: string | null;
+            /**
              * Project
              * @description Slug du projet (scope la mémoire long terme)
              * @default
@@ -750,6 +926,18 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * CustomModelIn
+         * @description Ajout d'un modèle custom (ID libre) à un provider configuré.
+         */
+        CustomModelIn: {
+            /** Label */
+            label?: string | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider */
+            provider: string;
+        };
         /** DecisionOut */
         DecisionOut: {
             /** Consequences */
@@ -769,6 +957,48 @@ export interface components {
         DecisionsList: {
             /** Decisions */
             decisions: components["schemas"]["DecisionOut"][];
+        };
+        /**
+         * DefaultModelIn
+         * @description Désignation du modèle par défaut global.
+         */
+        DefaultModelIn: {
+            /** Model Id */
+            model_id: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
+         * EnabledModelOut
+         * @description Un modèle activé proposé à l'utilisateur (sélecteur de l'app).
+         */
+        EnabledModelOut: {
+            /**
+             * Free
+             * @default false
+             */
+            free: boolean;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            /** Label */
+            label: string;
+            /** Model Id */
+            model_id: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
+         * EnabledModelsOut
+         * @description Modèles activés + clé du défaut effectif (`"provider:model_id"`).
+         */
+        EnabledModelsOut: {
+            /** Default */
+            default?: string | null;
+            /** Models */
+            models?: components["schemas"]["EnabledModelOut"][];
         };
         /** GrantIn */
         GrantIn: {
@@ -926,10 +1156,57 @@ export interface components {
             sub: string;
         };
         /**
+         * MembersUsageOut
+         * @description Consommation mensuelle par membre (triée desc).
+         */
+        MembersUsageOut: {
+            /** Members */
+            members?: components["schemas"]["SubjectUsageOut"][];
+            /**
+             * Period
+             * @default month
+             */
+            period: string;
+        };
+        /**
+         * ModelItemOut
+         * @description Un modèle dans la vue d'administration (flags d'override).
+         */
+        ModelItemOut: {
+            /** Custom */
+            custom: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Free */
+            free: boolean;
+            /** Is Default */
+            is_default: boolean;
+            /** Label */
+            label: string;
+            /** Model Id */
+            model_id: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
+         * ModelToggleIn
+         * @description Activation / désactivation d'un modèle.
+         */
+        ModelToggleIn: {
+            /** Enabled */
+            enabled: boolean;
+            /** Model Id */
+            model_id: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
          * OrgEditIn
-         * @description Édition d'une team : nom, description et/ou état actif (partiel).
+         * @description Édition d'une team : nom, description, état actif et/ou couleur (partiel).
          */
         OrgEditIn: {
+            /** Color */
+            color?: string | null;
             /** Description */
             description?: string | null;
             /** Enabled */
@@ -939,6 +1216,8 @@ export interface components {
         };
         /** OrgIn */
         OrgIn: {
+            /** Color */
+            color?: string | null;
             /** Description */
             description?: string | null;
             /** Name */
@@ -948,6 +1227,8 @@ export interface components {
         };
         /** OrgOut */
         OrgOut: {
+            /** Color */
+            color?: string | null;
             /** Description */
             description?: string | null;
             /**
@@ -1027,6 +1308,35 @@ export interface components {
             /** Projects */
             projects: components["schemas"]["ProjectOut"][];
         };
+        /**
+         * ProviderGroupOut
+         * @description Groupe de modèles d'un provider, avec son état de configuration (clé API).
+         */
+        ProviderGroupOut: {
+            /** Configured */
+            configured: boolean;
+            /** Label */
+            label: string;
+            /** Models */
+            models?: components["schemas"]["ModelItemOut"][];
+            /** Provider */
+            provider: string;
+        };
+        /**
+         * QuotaIn
+         * @description Écriture d'un plafond mensuel. `limit_tokens=null` = illimité (retrait).
+         */
+        QuotaIn: {
+            /** Limit Tokens */
+            limit_tokens?: number | null;
+            /** Subject Id */
+            subject_id: string;
+            /**
+             * Subject Type
+             * @enum {string}
+             */
+            subject_type: "user" | "team";
+        };
         /** RealmRolesOut */
         RealmRolesOut: {
             /** Label */
@@ -1058,6 +1368,11 @@ export interface components {
          *     le client, renvoyé à l'agent pour continuer la boucle.
          */
         ResumeRequest: {
+            /**
+             * Model
+             * @description Modèle du tour, 'provider:model_id' (résolu serveur).
+             */
+            model?: string | null;
             /**
              * Project
              * @description Slug du projet (scope la mémoire long terme)
@@ -1207,6 +1522,52 @@ export interface components {
         SourcesList: {
             /** Sources */
             sources: components["schemas"]["SourceOut"][];
+        };
+        /**
+         * SubjectUsageOut
+         * @description Consommation mensuelle d'un sujet (membre ou team) + son plafond.
+         *
+         *     `limit_tokens=null` = illimité. `subject_id` = `user_sub` (membre) ou `org_id`
+         *     (team).
+         */
+        SubjectUsageOut: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Completion Tokens
+             * @default 0
+             */
+            completion_tokens: number;
+            /** Limit Tokens */
+            limit_tokens?: number | null;
+            /**
+             * Prompt Tokens
+             * @default 0
+             */
+            prompt_tokens: number;
+            /** Subject Id */
+            subject_id: string;
+            /**
+             * Total Tokens
+             * @default 0
+             */
+            total_tokens: number;
+        };
+        /**
+         * TeamsUsageOut
+         * @description Consommation mensuelle par team (triée desc).
+         */
+        TeamsUsageOut: {
+            /**
+             * Period
+             * @default month
+             */
+            period: string;
+            /** Teams */
+            teams?: components["schemas"]["SubjectUsageOut"][];
         };
         /**
          * UsageBucketOut
@@ -1872,6 +2233,149 @@ export interface operations {
             };
         };
     };
+    list_models_api_v1_management_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminModelsOut"];
+                };
+            };
+        };
+    };
+    set_model_enabled_api_v1_management_models_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelToggleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_custom_model_api_v1_management_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_default_model_api_v1_management_models_default_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_custom_model_api_v1_management_models__provider___model_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_orgs_api_v1_management_orgs_get: {
         parameters: {
             query?: never;
@@ -2201,6 +2705,77 @@ export interface operations {
             };
         };
     };
+    members_usage_api_v1_management_usage_members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembersUsageOut"];
+                };
+            };
+        };
+    };
+    set_quota_api_v1_management_usage_quota_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    teams_usage_api_v1_management_usage_teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamsUsageOut"];
+                };
+            };
+        };
+    };
     list_users_api_v1_management_users_get: {
         parameters: {
             query?: {
@@ -2449,6 +3024,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectsList"];
+                };
+            };
+        };
+    };
+    enabled_models_api_v1_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnabledModelsOut"];
                 };
             };
         };

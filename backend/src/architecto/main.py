@@ -23,6 +23,11 @@ from architecto.features.management import (
     get_management_service,
 )
 from architecto.features.management.adapters import SqlAuditStore
+from architecto.features.models import (
+    ModelCatalogService,
+    SqlModelConfigRepository,
+    get_model_service,
+)
 from architecto.features.usage import (
     SqlQuotaRepository,
     SqlUsageRepository,
@@ -115,6 +120,14 @@ def create_app() -> FastAPI:
     quota_repository = SqlQuotaRepository()
     app.dependency_overrides[get_usage_service] = lambda: UsageService(
         usage_repository, quota_repository, SqlAuditStore()
+    )
+
+    # Catalogue de modèles LLM (activation + défaut + customs) adossé au store SQL,
+    # avec journal d'audit. Consommé par la console (admin) et le sélecteur de
+    # modèle de l'app (lecture des modèles activés + résolution côté chat).
+    model_repository = SqlModelConfigRepository()
+    app.dependency_overrides[get_model_service] = lambda: ModelCatalogService(
+        model_repository, SqlAuditStore()
     )
 
     # Résolveur d'appartenance (teams d'un sujet via les grants) : compose les

@@ -69,6 +69,12 @@
     "new": "New project:",
     "empty": "No projects. Type a name to create one."
   },
+  "model": {
+    "title": "Model used for this conversation",
+    "aria": "Choose the model",
+    "default": "Default model",
+    "free": "free"
+  },
   "attachment": {
     "remove": "Remove {{name}}",
     "reason": {

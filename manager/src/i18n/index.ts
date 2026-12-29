@@ -8,6 +8,7 @@ import enDashboard from "./locales/en/dashboard.json";
 import enKnowledge from "./locales/en/knowledge.json";
 import enLogin from "./locales/en/login.json";
 import enMemory from "./locales/en/memory.json";
+import enModels from "./locales/en/models.json";
 import enNav from "./locales/en/nav.json";
 import enOrgs from "./locales/en/orgs.json";
 import enPermissions from "./locales/en/permissions.json";
@@ -21,6 +22,7 @@ import frDashboard from "./locales/fr/dashboard.json";
 import frKnowledge from "./locales/fr/knowledge.json";
 import frLogin from "./locales/fr/login.json";
 import frMemory from "./locales/fr/memory.json";
+import frModels from "./locales/fr/models.json";
 import frNav from "./locales/fr/nav.json";
 import frOrgs from "./locales/fr/orgs.json";
 import frPermissions from "./locales/fr/permissions.json";
@@ -66,6 +68,7 @@ export const I18N_NAMESPACES = [
   "memory",
   "audit",
   "profile",
+  "models",
 ] as const;
 
 const resources = {
@@ -83,6 +86,7 @@ const resources = {
     memory: frMemory,
     audit: frAudit,
     profile: frProfile,
+    models: frModels,
   },
   en: {
     common: enCommon,
@@ -98,6 +102,7 @@ const resources = {
     memory: enMemory,
     audit: enAudit,
     profile: enProfile,
+    models: enModels,
   },
 } as const;
 

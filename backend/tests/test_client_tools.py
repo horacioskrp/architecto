@@ -87,7 +87,7 @@ async def test_outil_fichier_interrompt_puis_reprend(monkeypatch):
             AIMessage(content="C'est fait."),
         ]
     )
-    monkeypatch.setattr(nodes, "get_chat_model", lambda: fake)
+    monkeypatch.setattr(nodes, "get_chat_model_for", lambda config=None: fake)
     graphmod.set_graph(graphmod.build_graph_with(MemorySaver()))
     try:
         # 1er tour : l'agent demande une écriture → le graphe s'interrompt.
