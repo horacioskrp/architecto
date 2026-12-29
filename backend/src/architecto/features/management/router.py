@@ -55,7 +55,12 @@ from architecto.features.management.service import (
 
 def _org_out(org: OrgRecord) -> OrgOut:
     return OrgOut(
-        id=org.id, slug=org.slug, name=org.name, description=org.description, enabled=org.enabled
+        id=org.id,
+        slug=org.slug,
+        name=org.name,
+        description=org.description,
+        enabled=org.enabled,
+        color=org.color,
     )
 
 
@@ -117,6 +122,7 @@ async def create_org(
             slug=payload.slug,
             name=payload.name,
             description=payload.description,
+            color=payload.color,
         )
     except OrganizationExistsError as exc:
         raise HTTPException(status_code=409, detail="Organisation déjà existante") from exc
@@ -138,6 +144,7 @@ async def update_org(
             name=payload.name,
             description=payload.description,
             enabled=payload.enabled,
+            color=payload.color,
         )
     except OrganizationNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Organisation inconnue") from exc

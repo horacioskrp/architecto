@@ -1,10 +1,15 @@
 from pydantic import BaseModel, Field
 
+# Couleur d'identité d'une team : hex `#RRGGBB` (court `#RGB` refusé, pour cohérence).
+HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
+
 
 class OrgIn(BaseModel):
     slug: str = Field(min_length=1, max_length=255)
     name: str = Field(min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=2000)
+    # Facultatif : si absent, le serveur choisit une couleur aléatoire.
+    color: str | None = Field(default=None, pattern=HEX_COLOR)
 
 
 class OrgOut(BaseModel):
@@ -13,6 +18,7 @@ class OrgOut(BaseModel):
     name: str
     description: str | None = None
     enabled: bool = True
+    color: str | None = None
 
 
 class OrgsList(BaseModel):
@@ -20,11 +26,12 @@ class OrgsList(BaseModel):
 
 
 class OrgEditIn(BaseModel):
-    """Édition d'une team : nom, description et/ou état actif (partiel)."""
+    """Édition d'une team : nom, description, état actif et/ou couleur (partiel)."""
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=2000)
     enabled: bool | None = None
+    color: str | None = Field(default=None, pattern=HEX_COLOR)
 
 
 class GrantIn(BaseModel):

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import secrets
+
 from architecto.features.identity import GLOBAL_SCOPE
 from architecto.features.management.keycloak_admin import UserDirectoryError
 from architecto.features.management.ports import (
@@ -23,6 +25,26 @@ from architecto.features.management.roles_catalog import (
     merge_live_roles,
     valid_permission_keys,
 )
+
+# Palette d'identité des teams (hex `#RRGGBB`, lisible clair + sombre). Sert de
+# repli aléatoire quand aucune couleur n'est fournie à la création.
+TEAM_COLOR_PALETTE: tuple[str, ...] = (
+    "#6366f1",  # indigo
+    "#06b6d4",  # cyan
+    "#10b981",  # émeraude
+    "#f59e0b",  # ambre
+    "#ec4899",  # rose
+    "#8b5cf6",  # violet
+    "#ef4444",  # rouge
+    "#14b8a6",  # teal
+    "#3b82f6",  # bleu
+    "#a855f7",  # pourpre
+)
+
+
+def random_team_color() -> str:
+    """Couleur aléatoire de la palette (quand l'utilisateur n'en choisit pas)."""
+    return secrets.choice(TEAM_COLOR_PALETTE)
 
 
 class OrganizationNotFoundError(Exception):
@@ -111,11 +133,19 @@ class ManagementService:
     # --- organisations ----------------------------------------------------------
 
     def create_org(
-        self, *, actor_sub: str, slug: str, name: str, description: str | None = None
+        self,
+        *,
+        actor_sub: str,
+        slug: str,
+        name: str,
+        description: str | None = None,
+        color: str | None = None,
     ) -> OrgRecord:
         if self._orgs.get_by_slug(slug) is not None:
             raise OrganizationExistsError(slug)
-        org = self._orgs.create(slug=slug, name=name, description=description)
+        # Aucune couleur choisie → repli aléatoire de la palette.
+        color = color or random_team_color()
+        org = self._orgs.create(slug=slug, name=name, description=description, color=color)
         self._audit.record(
             actor_sub=actor_sub,
             action="org.create",
@@ -136,11 +166,19 @@ class ManagementService:
         name: str | None = None,
         description: str | None = None,
         enabled: bool | None = None,
+        color: str | None = None,
     ) -> OrgRecord:
-        org = self._orgs.update(slug, name=name, description=description, enabled=enabled)
+        org = self._orgs.update(
+            slug, name=name, description=description, enabled=enabled, color=color
+        )
         if org is None:
             raise OrganizationNotFoundError(slug)
-        fields = (("name", name), ("description", description), ("enabled", enabled))
+        fields = (
+            ("name", name),
+            ("description", description),
+            ("enabled", enabled),
+            ("color", color),
+        )
         changed = ",".join(k for k, v in fields if v is not None)
         self._audit.record(
             actor_sub=actor_sub,

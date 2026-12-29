@@ -32,7 +32,8 @@
     "edit": "Éditer",
     "disable": "Désactiver",
     "enable": "Réactiver",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "random": "Aléatoire"
   },
   "create": {
     "button": "Créer",
@@ -46,7 +47,8 @@
   },
   "fields": {
     "name": "Nom",
-    "description": "Description"
+    "description": "Description",
+    "color": "Couleur"
   },
   "edit": {
     "title": "Éditer « {{name}} »"
