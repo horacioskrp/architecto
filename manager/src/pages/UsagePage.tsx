@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { MdChevronRight, MdOutlineHome, MdOutlineTune } from "react-icons/md";
+import {
+  MdChevronRight,
+  MdOutlineBolt,
+  MdOutlineDataUsage,
+  MdOutlineGroups,
+  MdOutlineHome,
+  MdOutlineTune,
+  MdOutlineWarningAmber,
+} from "react-icons/md";
 
 import {
   ApiError,
@@ -14,10 +22,13 @@ import {
 import type { Org, QuotaSubjectType, SubjectUsage, User } from "@/api/types";
 import { usePermissions } from "@/auth/permissions";
 import {
+  Donut,
   QuotaGauge,
+  type Segment,
   ShareBar,
   ShareLegend,
   type ShareSegment,
+  StatTile,
   fmtCompact,
   fmtInt,
 } from "@/components/charts";
@@ -32,6 +43,9 @@ import { cn } from "@/lib/cn";
 // Code couleur de la ventilation entrée / sortie (lisible clair + sombre).
 const DIR_INPUT = "#3b82f6"; // bleu — tokens d'entrée (prompt)
 const DIR_OUTPUT = "#8b5cf6"; // violet — tokens de sortie (complétion)
+
+// Palette catégorielle pour le donut de répartition par team (lisible clair + sombre).
+const TEAM_PALETTE = ["#6366f1", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#ef4444", "#14b8a6"];
 
 // Ligne de tableau : un sujet (membre ou team) + sa conso du mois + son quota.
 type Row = {
@@ -194,6 +208,79 @@ function QuotaDialog({
         <ErrorText message={error} />
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Bandeau de synthèse de l'onglet Teams (au-dessus du tableau) : KPIs du mois +
+ * donut de répartition de la conso par team + donut entrée / sortie.
+ */
+function TeamsOverview({ rows }: { rows: Row[] }) {
+  const { t, i18n } = useTranslation("usage");
+  const locale = localeTag(i18n.language);
+
+  const totalTokens = rows.reduce((a, r) => a + r.total, 0);
+  const totalCalls = rows.reduce((a, r) => a + r.calls, 0);
+  const totalInput = rows.reduce((a, r) => a + r.prompt, 0);
+  const totalOutput = rows.reduce((a, r) => a + r.completion, 0);
+  const activeTeams = rows.filter((r) => r.total > 0).length;
+  const overQuota = rows.filter((r) => r.limit !== null && r.total > r.limit).length;
+
+  // Donut : répartition de la conso par team (top 6 + « Autres »).
+  const sorted = rows.filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
+  const TOP = 6;
+  const teamSegments: Segment[] = sorted.slice(0, TOP).map((r, i) => ({
+    label: r.name,
+    value: r.total,
+    color: TEAM_PALETTE[i % TEAM_PALETTE.length],
+  }));
+  const rest = sorted.slice(TOP);
+  if (rest.length > 0) {
+    teamSegments.push({
+      label: t("charts.others"),
+      value: rest.reduce((a, r) => a + r.total, 0),
+      color: "hsl(var(--muted-foreground))",
+    });
+  }
+
+  const ioSegments: Segment[] = [
+    { label: t("legend.input"), value: totalInput, color: DIR_INPUT },
+    { label: t("legend.output"), value: totalOutput, color: DIR_OUTPUT },
+  ];
+
+  const DonutCard = ({ title, segments }: { title: string; segments: Segment[] }) => (
+    <div className="rounded-lg border bg-card p-4">
+      <h3 className="mb-3 text-sm font-medium text-foreground">{title}</h3>
+      <div className="flex items-center gap-4">
+        <Donut segments={segments} centerValue={fmtCompact(totalTokens, locale)} centerLabel={t("charts.tokens")} />
+        <ul className="min-w-0 flex-1 space-y-1.5">
+          {segments.map((s) => (
+            <li key={s.label} className="flex items-center gap-2 text-sm">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+              <span className="truncate text-foreground" title={s.label}>
+                {s.label}
+              </span>
+              <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{fmtCompact(s.value, locale)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label={t("charts.tokens")} value={fmtCompact(totalTokens, locale)} icon={MdOutlineDataUsage} />
+        <StatTile label={t("charts.calls")} value={fmtInt(totalCalls, locale)} icon={MdOutlineBolt} />
+        <StatTile label={t("charts.activeTeams")} value={`${activeTeams}/${rows.length}`} icon={MdOutlineGroups} />
+        <StatTile label={t("charts.overQuota")} value={overQuota} icon={MdOutlineWarningAmber} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <DonutCard title={t("charts.byTeam")} segments={teamSegments} />
+        <DonutCard title={t("charts.inputOutput")} segments={ioSegments} />
+      </div>
+    </div>
   );
 }
 
@@ -421,6 +508,9 @@ export function UsagePage() {
           ) : (
             <p className="text-sm text-muted-foreground">{t("legendEmpty")}</p>
           )}
+
+          {/* Bandeau de charts (onglet Teams uniquement), avant le tableau */}
+          {tab === "teams" && legend.total > 0 && <TeamsOverview rows={rows} />}
 
           <DataTable
             columns={columns}
