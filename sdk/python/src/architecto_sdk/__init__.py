@@ -10,6 +10,8 @@ from architecto_sdk.models import (
     ChatResponse,
     ChatStreamEvent,
     DecisionOut,
+    EnabledModel,
+    EnabledModels,
     HealthStatus,
     IngestResult,
     ProjectOut,

@@ -8,6 +8,7 @@ class ChatRequest(BaseModel):
     thread_id: str = "default"
     project: str = ""  # slug du projet (scope la mémoire long terme)
     workspace: str = ""  # nom du dossier de projet associé (active les outils fichier)
+    model: str | None = None  # "provider:model_id" ; None = modèle par défaut
 
 
 class ChatResponse(BaseModel):
@@ -81,3 +82,23 @@ class DecisionOut(BaseModel):
     context: str
     decision: str
     consequences: str
+
+
+# --- Modèles LLM activés (sélecteur) ---------------------------------------
+
+
+class EnabledModel(BaseModel):
+    """Un modèle activé, proposable à l'utilisateur."""
+
+    provider: str
+    model_id: str
+    label: str
+    is_default: bool = False
+    free: bool = False
+
+
+class EnabledModels(BaseModel):
+    """Modèles activés + clé du modèle par défaut (`provider:model_id`)."""
+
+    models: list[EnabledModel] = Field(default_factory=list)
+    default: str | None = None
