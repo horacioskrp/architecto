@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowUp, Paperclip, Square } from "lucide-react";
 
 import { AttachmentChip } from "@/components/chat/AttachmentChip";
+import { ModelPicker } from "@/components/chat/ModelPicker";
 import { ProjectPicker } from "@/components/chat/ProjectPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -115,6 +116,7 @@ export const Composer = observer(function Composer() {
               <Paperclip className="size-4" />
             </button>
             <ProjectPicker />
+            <ModelPicker />
           </div>
 
           {chat.loading ? (

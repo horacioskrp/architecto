@@ -65,6 +65,7 @@ export interface Conversation {
   id: string; // sert de thread_id backend
   title: string;
   project: string;
+  model?: string; // clé "provider:model_id" ; absent = modèle par défaut
   messages: Message[];
   updatedAt: number; // ms epoch, pour le regroupement par date de la sidebar
 }
@@ -142,6 +143,11 @@ export class ChatStore {
     return this.active?.project ?? "";
   }
 
+  /** Clé du modèle choisi pour la conversation active ("" = défaut). */
+  get model(): string {
+    return this.active?.model ?? "";
+  }
+
   get canSend(): boolean {
     return (
       (this.input.trim().length > 0 || this.pendingAttachments.length > 0) &&
@@ -178,6 +184,11 @@ export class ChatStore {
 
   setProject(slug: string): void {
     if (this.active) this.active.project = slug;
+  }
+
+  /** Choisit le modèle de la conversation active ("" rétablit le défaut). */
+  setModel(key: string): void {
+    if (this.active) this.active.model = key || undefined;
   }
 
   newConversation(): void {
@@ -300,7 +311,7 @@ export class ChatStore {
 
     const workspace = workspaceName(this.workspace?.rootFor(conv.project));
     try {
-      await streamChat(payload, conv.id, conv.project, workspace, handlers, signal);
+      await streamChat(payload, conv.id, conv.project, workspace, handlers, signal, conv.model ?? "");
       // Boucle d'outils : tant que l'agent demande une opération fichier, on
       // l'exécute (lecture auto / écriture approuvée) puis on reprend le tour.
       let hops = 0;
@@ -310,7 +321,7 @@ export class ChatStore {
         pendingReq = null;
         const result = await this.handleToolRequest(conv, req);
         if (result === null) break; // annulé (stop)
-        await resumeChat(result, conv.id, conv.project, handlers, signal);
+        await resumeChat(result, conv.id, conv.project, handlers, signal, conv.model ?? "");
       }
     } catch (error) {
       const aborted = error instanceof DOMException && error.name === "AbortError";

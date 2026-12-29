@@ -41,7 +41,7 @@ class _FakeLLM:
 def test_generate_diagram_normalise_la_sortie(monkeypatch):
     # le LLM renvoie du Mermaid entouré de fences parasites
     fake = _FakeLLM("```mermaid\nclassDiagram\n  Patient --> Consultation\n```")
-    monkeypatch.setattr(tools, "get_chat_model", lambda: fake)
+    monkeypatch.setattr(tools, "get_chat_model_for", lambda config=None: fake)
 
     out = generate_diagram.invoke({"description": "Patient et consultation", "diagram_type": "class"})
 
@@ -55,7 +55,7 @@ def test_generate_diagram_normalise_la_sortie(monkeypatch):
 
 def test_generate_diagram_passe_le_bon_type(monkeypatch):
     fake = _FakeLLM("sequenceDiagram\n  A->>B: ping")
-    monkeypatch.setattr(tools, "get_chat_model", lambda: fake)
+    monkeypatch.setattr(tools, "get_chat_model_for", lambda config=None: fake)
 
     generate_diagram.invoke({"description": "ping pong", "diagram_type": "sequence"})
 

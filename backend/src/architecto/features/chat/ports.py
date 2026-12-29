@@ -23,6 +23,7 @@ class ChatAgent(Protocol):
         knowledge_scopes: list[str],
         user_sub: str,
         workspace: str = "",
+        model: str = "",
     ) -> str: ...
 
     def stream(
@@ -34,6 +35,7 @@ class ChatAgent(Protocol):
         knowledge_scopes: list[str],
         user_sub: str,
         workspace: str = "",
+        model: str = "",
     ) -> AsyncIterator[dict]: ...
 
     def resume(
@@ -44,6 +46,7 @@ class ChatAgent(Protocol):
         org_id: str,
         knowledge_scopes: list[str],
         user_sub: str,
+        model: str = "",
     ) -> AsyncIterator[dict]:
         """Reprend un tour interrompu avec le résultat d'une opération fichier client."""
         ...

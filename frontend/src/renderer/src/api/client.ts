@@ -50,6 +50,15 @@ export type DecisionProject = Schemas["ProjectOut"];
 export type Decision = Schemas["DecisionOut"];
 export type Me = Schemas["Me"];
 export type UserUsage = Schemas["UserUsageOut"];
+export type EnabledModels = Schemas["EnabledModelsOut"];
+export type EnabledModel = Schemas["EnabledModelOut"];
+
+/** Modèles LLM activés + clé du modèle par défaut (sélecteur du composer). */
+export async function fetchModels(): Promise<EnabledModels> {
+  const res = await apiFetch(`${BASE}/models`, { headers: { ...(await authHeaders()) } });
+  if (!res.ok) throw new Error(`Erreur API : ${res.status}`);
+  return res.json() as Promise<EnabledModels>;
+}
 
 /** Identité corp courante : rôles + permissions effectives (gating de l'UI). */
 export async function fetchMe(): Promise<Me> {
@@ -161,11 +170,12 @@ export async function streamChat(
   workspace = "",
   handlers: StreamHandlers = { onDelta: () => {} },
   signal?: AbortSignal,
+  model = "",
 ): Promise<void> {
   const res = await apiFetch(`${BASE}/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    body: JSON.stringify({ message, thread_id: threadId, project, workspace }),
+    body: JSON.stringify({ message, thread_id: threadId, project, workspace, model: model || null }),
     signal,
   });
   await consumeSse(res, handlers);
@@ -181,11 +191,12 @@ export async function resumeChat(
   project = "",
   handlers: StreamHandlers = { onDelta: () => {} },
   signal?: AbortSignal,
+  model = "",
 ): Promise<void> {
   const res = await apiFetch(`${BASE}/chat/resume`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    body: JSON.stringify({ result, thread_id: threadId, project }),
+    body: JSON.stringify({ result, thread_id: threadId, project, model: model || null }),
     signal,
   });
   await consumeSse(res, handlers);

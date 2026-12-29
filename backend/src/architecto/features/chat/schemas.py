@@ -8,6 +8,13 @@ class ChatRequest(BaseModel):
     workspace: str = Field(
         "", description="Nom du dossier de projet associé (active les outils fichier)"
     )
+    model: str | None = Field(
+        default=None,
+        description=(
+            "Modèle choisi, au format 'provider:model_id'. Résolu serveur contre les "
+            "modèles activés ; vide/invalide → modèle par défaut."
+        ),
+    )
 
 
 class ChatResponse(BaseModel):
@@ -22,3 +29,6 @@ class ResumeRequest(BaseModel):
     thread_id: str = Field(..., description="Identifiant de conversation à reprendre")
     result: str = Field(..., description="Résultat (texte) de l'opération fichier du client")
     project: str = Field("", description="Slug du projet (scope la mémoire long terme)")
+    model: str | None = Field(
+        default=None, description="Modèle du tour, 'provider:model_id' (résolu serveur)."
+    )

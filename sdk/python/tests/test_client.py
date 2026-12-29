@@ -94,6 +94,7 @@ def test_chat_envoie_le_champ_project():
         "thread_id": "t7",
         "project": "erp",
         "workspace": "",
+        "model": None,
     }
 
 
