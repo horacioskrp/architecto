@@ -18,6 +18,15 @@
     "input": "Input (prompt)",
     "output": "Output (completion)"
   },
+  "charts": {
+    "byTeam": "Breakdown by team",
+    "inputOutput": "Input / output",
+    "tokens": "Tokens",
+    "calls": "Calls",
+    "activeTeams": "Active teams",
+    "overQuota": "Over cap",
+    "others": "Others"
+  },
   "table": {
     "member": "Consumer",
     "team": "Team",

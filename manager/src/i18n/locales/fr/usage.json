@@ -18,6 +18,15 @@
     "input": "Entrée (prompt)",
     "output": "Sortie (complétion)"
   },
+  "charts": {
+    "byTeam": "Répartition par team",
+    "inputOutput": "Entrée / sortie",
+    "tokens": "Tokens",
+    "calls": "Appels",
+    "activeTeams": "Teams actives",
+    "overQuota": "Au plafond",
+    "others": "Autres"
+  },
   "table": {
     "member": "Consommateur",
     "team": "Team",
