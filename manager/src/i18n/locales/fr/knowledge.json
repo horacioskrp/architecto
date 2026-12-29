@@ -34,8 +34,12 @@
     "rejected_other": "{{count}} rejetés"
   },
   "jobs": {
-    "title": "Ingestions récentes",
-    "active": "{{count}} en cours…"
+    "title": "Activité d'ingestion",
+    "active": "{{count}} en cours…",
+    "statInProgress": "En cours",
+    "statSucceeded": "Réussies",
+    "statFailed": "Échouées",
+    "statChunks": "Chunks créés"
   },
   "actions": {
     "ingest": "Ingérer",

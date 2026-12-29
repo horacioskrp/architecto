@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import {
   MdChevronLeft,
   MdChevronRight,
   MdDeleteOutline,
   MdEdit,
+  MdOutlineAutorenew,
+  MdOutlineCheckCircle,
+  MdOutlineErrorOutline,
+  MdOutlineLayers,
   MdUploadFile,
   MdVisibility,
 } from "react-icons/md";
@@ -30,20 +33,8 @@ import { Drawer } from "@/components/radix/Drawer";
 import { Modal } from "@/components/radix/Modal";
 import { Select } from "@/components/radix/Select";
 import { useToast } from "@/components/radix/Toast";
-import { Badge, Button, Card, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
-
-function jobStatusBadge(status: IngestionJob["status"], t: TFunction<"knowledge">) {
-  switch (status) {
-    case "pending":
-      return <Badge tone="slate">{t("jobStatus.pending")}</Badge>;
-    case "running":
-      return <Badge tone="teal">{t("jobStatus.running")}</Badge>;
-    case "succeeded":
-      return <Badge tone="teal">{t("jobStatus.succeeded")}</Badge>;
-    case "failed":
-      return <Badge tone="red">{t("jobStatus.failed")}</Badge>;
-  }
-}
+import { StatTile, fmtInt } from "@/components/charts";
+import { Badge, Button, ErrorText, Field, IconButton, Input, PageHeader } from "@/components/ui";
 
 const GLOBAL = "global"; // valeur d'API ; le backend la traduit en GLOBAL_SCOPE.
 const ALL = "__filter_all__"; // valeur du filtre « toutes les portées ».
@@ -175,6 +166,19 @@ export function KnowledgePage() {
     () => jobs.filter((j) => j.status === "pending" || j.status === "running").length,
     [jobs],
   );
+
+  // Agrégats pour les cartes de stats (activité d'ingestion en arrière-plan).
+  const jobStats = useMemo(() => {
+    let succeeded = 0;
+    let failed = 0;
+    let chunks = 0;
+    for (const j of jobs) {
+      if (j.status === "succeeded") succeeded += 1;
+      else if (j.status === "failed") failed += 1;
+      chunks += j.chunks;
+    }
+    return { succeeded, failed, chunks };
+  }, [jobs]);
 
   // Quand le dernier job actif se termine, on recharge la liste des sources.
   const prevActive = useRef(0);
@@ -390,41 +394,23 @@ export function KnowledgePage() {
       />
 
       {jobs.length > 0 && (
-        <Card
-          title={t("jobs.title")}
-          actions={
-            activeJobs > 0 ? (
-              <span className="text-xs text-muted-foreground">{t("jobs.active", { count: activeJobs })}</span>
-            ) : undefined
-          }
-        >
-          <ul className="divide-y divide-border">
-            {jobs.slice(0, 8).map((j) => (
-              <li key={j.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                {j.scope === GLOBAL_SCOPE ? (
-                  <Badge tone="teal">{t("company")}</Badge>
-                ) : (
-                  <Badge tone="slate">{orgName(j.scope)}</Badge>
-                )}
-                <span className="text-muted-foreground">{t("stats.files", { count: j.files })}</span>
-                {jobStatusBadge(j.status, t)}
-                {j.status === "succeeded" && (
-                  <span className="text-muted-foreground">
-                    {t("stats.processed", { count: j.processed })}, {t("stats.chunks", { count: j.chunks })}
-                    {j.skipped_unchanged ? `, ${t("stats.unchanged", { count: j.skipped_unchanged })}` : ""}
-                  </span>
-                )}
-                {j.status === "failed" && j.error && (
-                  <span className="text-destructive">{j.error}</span>
-                )}
-                {j.rejected.length > 0 && (
-                  <span className="text-destructive">{t("stats.rejected", { count: j.rejected.length })}</span>
-                )}
-                <span className="ml-auto text-xs text-muted-foreground">{fmtDate(j.created_at, locale)}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">{t("jobs.title")}</h2>
+            {activeJobs > 0 && (
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <MdOutlineAutorenew className="size-3.5 animate-spin text-brand" />
+                {t("jobs.active", { count: activeJobs })}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile label={t("jobs.statInProgress")} value={activeJobs} icon={MdOutlineAutorenew} />
+            <StatTile label={t("jobs.statSucceeded")} value={jobStats.succeeded} icon={MdOutlineCheckCircle} />
+            <StatTile label={t("jobs.statFailed")} value={jobStats.failed} icon={MdOutlineErrorOutline} />
+            <StatTile label={t("jobs.statChunks")} value={fmtInt(jobStats.chunks, locale)} icon={MdOutlineLayers} />
+          </div>
+        </section>
       )}
 
       <DataTable
