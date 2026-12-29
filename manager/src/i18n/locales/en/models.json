@@ -1,0 +1,48 @@
+{
+  "title": "Model configuration",
+  "subtitle": "Enable the models offered to users per provider and pick the default model. API keys are configured server-side (environment variables).",
+  "provider": {
+    "enabledCount_one": "{{count}} enabled",
+    "enabledCount_other": "{{count}} enabled",
+    "notConfigured": "Key not configured",
+    "notConfiguredHelp": "No API key configured for this provider. Set the {{env}} environment variable server-side to enable its models."
+  },
+  "badges": {
+    "default": "Default",
+    "free": "Free",
+    "custom": "Custom"
+  },
+  "actions": {
+    "add": "Add a model",
+    "makeDefault": "Set as default",
+    "remove": "Remove",
+    "enable": "Enable {{name}}",
+    "disable": "Disable {{name}}"
+  },
+  "toast": {
+    "enabled": "Model enabled: {{name}}.",
+    "disabled": "Model disabled: {{name}}.",
+    "default": "Default model: {{name}}.",
+    "added": "Model added: {{name}}.",
+    "removed": "Model removed: {{name}}."
+  },
+  "add": {
+    "title": "Add a custom model",
+    "subtitle": "Provider: {{provider}}",
+    "submit": "Add",
+    "submitting": "Adding…",
+    "idLabel": "Model identifier",
+    "idPlaceholder": "e.g. claude-opus-4-1",
+    "idHelp": "The exact API model identifier expected by the provider.",
+    "labelLabel": "Label (optional)",
+    "labelPlaceholder": "e.g. Claude Opus 4.1"
+  },
+  "remove": {
+    "title": "Remove this model?",
+    "description": "\"{{name}}\" will be removed from the catalog. Catalog models are disabled instead of removed."
+  },
+  "errors": {
+    "load": "Could not load.",
+    "action": "Action failed."
+  }
+}

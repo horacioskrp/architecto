@@ -39,7 +39,7 @@ class _FakeLLM:
 
 def test_generate_architecture_renvoie_le_contenu(monkeypatch):
     fake = _FakeLLM("## Style retenu\nMonolithe modulaire\n")
-    monkeypatch.setattr(tools, "get_chat_model", lambda: fake)
+    monkeypatch.setattr(tools, "get_chat_model_for", lambda config=None: fake)
 
     out = generate_architecture.invoke({"description": "ERP hospitalier", "style": "microservices"})
 

@@ -26,6 +26,7 @@ from architecto.features.memory.models import (  # noqa: F401
     ArchitectureDecision,
     Project,
 )
+from architecto.features.models.models import ModelConfig  # noqa: F401
 from architecto.features.usage.models import TokenUsage  # noqa: F401
 
 config = context.config

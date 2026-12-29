@@ -1,12 +1,13 @@
 from typing import Literal
 
 from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
 from architecto.agent.prompts import SYSTEM_PROMPT, TRIAGE_PROMPT
 from architecto.agent.state import AgentState
 from architecto.agent.tools import TOOLS
-from architecto.core.llm import get_chat_model
+from architecto.core.llm import get_chat_model_for
 
 
 class Triage(BaseModel):
@@ -21,9 +22,9 @@ class Triage(BaseModel):
     )
 
 
-def triage_node(state: AgentState) -> dict:
+def triage_node(state: AgentState, config: RunnableConfig) -> dict:
     """Évalue si des informations essentielles manquent (sortie structurée)."""
-    llm = get_chat_model().with_structured_output(Triage)
+    llm = get_chat_model_for(config).with_structured_output(Triage)
     decision = llm.invoke([SystemMessage(content=TRIAGE_PROMPT), *state["messages"]])
     return {
         "needs_clarification": bool(decision.needs_clarification),
@@ -51,9 +52,9 @@ def _workspace_note(workspace: str) -> str:
     return f"Dossier de projet associé : {ws}\n\n" if ws else ""
 
 
-def agent_node(state: AgentState) -> dict:
+def agent_node(state: AgentState, config: RunnableConfig) -> dict:
     """Nœud principal : le LLM (avec tools liés) répond ou demande un appel d'outil."""
-    llm = get_chat_model().bind_tools(TOOLS)
+    llm = get_chat_model_for(config).bind_tools(TOOLS)
     system = SystemMessage(
         content=SYSTEM_PROMPT.format(
             context=state.get("context", ""),

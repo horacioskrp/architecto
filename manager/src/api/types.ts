@@ -247,3 +247,27 @@ export interface Decision {
   decision: string;
   consequences: string;
 }
+
+// --- Modèles LLM (catalogue + configuration) --------------------------------
+
+export interface ModelItem {
+  provider: string;
+  model_id: string;
+  label: string;
+  enabled: boolean;
+  is_default: boolean;
+  custom: boolean;
+  free: boolean;
+}
+
+export interface ProviderGroup {
+  provider: string;
+  label: string;
+  configured: boolean;
+  models: ModelItem[];
+}
+
+export interface AdminModels {
+  providers: ProviderGroup[];
+  default: string | null;
+}

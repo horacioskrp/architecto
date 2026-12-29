@@ -42,8 +42,8 @@ def test_triage_node_mappe_la_decision(monkeypatch):
         def with_structured_output(self, _schema):
             return _FakeStructured()
 
-    monkeypatch.setattr(nodes, "get_chat_model", lambda: _FakeLLM())
+    monkeypatch.setattr(nodes, "get_chat_model_for", lambda config=None: _FakeLLM())
 
-    out = triage_node({"messages": []})
+    out = triage_node({"messages": []}, {})
     assert out["needs_clarification"] is True
     assert out["questions"] == ["Préciser le domaine ?"]

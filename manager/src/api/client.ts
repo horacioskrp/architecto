@@ -5,6 +5,7 @@ import { config } from "@/config";
 import i18n from "@/i18n";
 
 import type {
+  AdminModels,
   AuditEvent,
   Decision,
   Grant,
@@ -170,6 +171,44 @@ export function setQuota(
     "/usage/quota",
     jsonBody({ subject_type: subjectType, subject_id: subjectId, limit_tokens: limitTokens }, "PUT"),
   );
+}
+
+// --- Modèles LLM (catalogue + configuration) --------------------------------
+
+// Catalogue complet (par provider, configurés ou non) + modèle par défaut.
+export function getModels(): Promise<AdminModels> {
+  return request<AdminModels>("/models");
+}
+
+// Active ou désactive un modèle (catalogue ou custom).
+export function setModelEnabled(
+  provider: string,
+  modelId: string,
+  enabled: boolean,
+): Promise<void> {
+  return request<void>("/models", jsonBody({ provider, model_id: modelId, enabled }, "PUT"));
+}
+
+// Ajoute un modèle custom (ID libre) à un provider configuré.
+export function addCustomModel(
+  provider: string,
+  modelId: string,
+  label?: string | null,
+): Promise<void> {
+  return request<void>("/models", jsonBody({ provider, model_id: modelId, label: label || null }));
+}
+
+// Retire un modèle custom.
+export function removeCustomModel(provider: string, modelId: string): Promise<void> {
+  return request<void>(
+    `/models/${encodeURIComponent(provider)}/${encodeURIComponent(modelId)}`,
+    { method: "DELETE" },
+  );
+}
+
+// Désigne le modèle par défaut global.
+export function setDefaultModel(provider: string, modelId: string): Promise<void> {
+  return request<void>("/models/default", jsonBody({ provider, model_id: modelId }, "PUT"));
 }
 
 // --- Rôles & permissions ----------------------------------------------------

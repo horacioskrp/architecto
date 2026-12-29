@@ -66,6 +66,7 @@ def _configize(
     org_id: str,
     knowledge_scopes: list[str] | None = None,
     callbacks: list | None = None,
+    model: str = "",
 ) -> dict:
     config: dict = {
         "configurable": {
@@ -75,6 +76,9 @@ def _configize(
             # Scopes de lecture RAG (org + global + teams), composés serveur. None
             # hors chemin chat (CLI, tests) → l'outil retombe sur [org, global].
             "knowledge_scopes": knowledge_scopes,
+            # Modèle choisi pour ce tour ("provider:model_id", résolu serveur).
+            # Vide → les nœuds/outils retombent sur le modèle par défaut legacy.
+            "model": model or None,
         }
     }
     # Handlers LangChain (ex. collecteur d'usage de tokens) propagés à tous les
@@ -159,6 +163,7 @@ async def run_agent(
     knowledge_scopes: list[str] | None = None,
     callbacks: list | None = None,
     workspace: str = "",
+    model: str = "",
 ) -> str:
     """Exécute un tour de conversation et renvoie la réponse texte de l'agent.
 
@@ -172,7 +177,7 @@ async def run_agent(
     app = get_graph()
     result = await app.ainvoke(
         {"messages": [HumanMessage(content=message)], "context": "", "workspace": workspace},
-        config=_configize(thread_id, project, org_id, knowledge_scopes, callbacks),
+        config=_configize(thread_id, project, org_id, knowledge_scopes, callbacks, model),
     )
     return result["messages"][-1].content
 
@@ -185,6 +190,7 @@ async def stream_agent(
     knowledge_scopes: list[str] | None = None,
     callbacks: list | None = None,
     workspace: str = "",
+    model: str = "",
 ) -> AsyncIterator[dict]:
     """Diffuse la réponse de l'agent en flux d'évènements structurés.
 
@@ -195,7 +201,7 @@ async def stream_agent(
       fichier à exécuter par le client ; le tour s'arrête là (reprise via `resume_agent`).
     """
     app = get_graph()
-    config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks)
+    config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks, model)
     inputs = {"messages": [HumanMessage(content=message)], "context": "", "workspace": workspace}
     async for event in _run_stream(app, inputs, config):
         yield event
@@ -208,6 +214,7 @@ async def resume_agent(
     org_id: str = DEFAULT_ORG,
     knowledge_scopes: list[str] | None = None,
     callbacks: list | None = None,
+    model: str = "",
 ) -> AsyncIterator[dict]:
     """Reprend un tour interrompu avec le résultat de l'opération fichier du client.
 
@@ -219,6 +226,6 @@ async def resume_agent(
     from langgraph.types import Command
 
     app = get_graph()
-    config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks)
+    config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks, model)
     async for event in _run_stream(app, Command(resume=result), config):
         yield event

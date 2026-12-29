@@ -19,6 +19,7 @@ from architecto_sdk.models import (
     ChatResponse,
     ChatStreamEvent,
     DecisionOut,
+    EnabledModels,
     HealthStatus,
     IngestResult,
     ProjectOut,
@@ -71,8 +72,13 @@ class ArchitectoClient:
         thread_id: str = "default",
         project: str = "",
         workspace: str = "",
+        model: str | None = None,
     ) -> ChatResponse:
-        """Envoie un message à l'agent et renvoie sa réponse complète."""
+        """Envoie un message à l'agent et renvoie sa réponse complète.
+
+        `model` : clé `"provider:model_id"` d'un modèle activé (voir `list_models`) ;
+        `None` laisse le backend choisir le modèle par défaut.
+        """
         data = self._request(
             "POST",
             "/chat",
@@ -81,6 +87,7 @@ class ArchitectoClient:
                 "thread_id": thread_id,
                 "project": project,
                 "workspace": workspace,
+                "model": model,
             },
         )
         return ChatResponse.model_validate(data)
@@ -91,17 +98,19 @@ class ArchitectoClient:
         thread_id: str = "default",
         project: str = "",
         workspace: str = "",
+        model: str | None = None,
     ) -> Iterator[ChatStreamEvent]:
         """Diffuse la réponse de l'agent évènement par évènement (SSE).
 
         Produit des `ChatStreamEvent` : `delta` (tokens), `tool` (activité),
-        puis `done` ou `error`.
+        puis `done` ou `error`. `model` : voir `chat`.
         """
         body = {
             "message": message,
             "thread_id": thread_id,
             "project": project,
             "workspace": workspace,
+            "model": model,
         }
         try:
             with self._client.stream(
@@ -119,6 +128,13 @@ class ArchitectoClient:
     def health(self) -> HealthStatus:
         """Renvoie l'état de santé du service."""
         return HealthStatus.model_validate(self._request("GET", "/health"))
+
+    def list_models(self) -> EnabledModels:
+        """Liste les modèles activés et la clé du modèle par défaut.
+
+        À passer à `chat`/`stream_chat` via l'argument `model`.
+        """
+        return EnabledModels.model_validate(self._request("GET", "/models"))
 
     # --- Base de connaissances ---------------------------------------------
 
