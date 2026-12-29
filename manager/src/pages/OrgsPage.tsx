@@ -593,28 +593,31 @@ export function OrgsPage() {
           const extra = grants.length - shown.length;
           const allNames = grants.map((g) => userLabel(g.subject_sub)).join(", ");
           return (
-            <div className="flex items-center" title={allNames}>
-              {shown.map((g, i) => {
-                const label = userLabel(g.subject_sub);
-                return (
+            <div className="flex items-center gap-2" title={allNames}>
+              <div className="flex items-center">
+                {shown.map((g, i) => {
+                  const label = userLabel(g.subject_sub);
+                  return (
+                    <span
+                      key={g.id}
+                      title={label}
+                      className="grid size-7 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground ring-2 ring-background"
+                      style={{ marginLeft: i === 0 ? 0 : "-0.5rem", zIndex: shown.length - i }}
+                    >
+                      {initials(label)}
+                    </span>
+                  );
+                })}
+                {extra > 0 && (
                   <span
-                    key={g.id}
-                    title={label}
-                    className="grid size-7 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground ring-2 ring-background"
-                    style={{ marginLeft: i === 0 ? 0 : "-0.5rem", zIndex: shown.length - i }}
+                    className="grid size-7 place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-2 ring-background"
+                    style={{ marginLeft: "-0.5rem" }}
                   >
-                    {initials(label)}
+                    +{extra}
                   </span>
-                );
-              })}
-              {extra > 0 && (
-                <span
-                  className="grid size-7 place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-2 ring-background"
-                  style={{ marginLeft: "-0.5rem" }}
-                >
-                  +{extra}
-                </span>
-              )}
+                )}
+              </div>
+              <Badge tone="teal">{grants.length}</Badge>
             </div>
           );
         },
