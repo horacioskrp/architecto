@@ -1,0 +1,48 @@
+{
+  "title": "Configuration des modèles",
+  "subtitle": "Activez les modèles proposés aux utilisateurs par provider et choisissez le modèle par défaut. Les clés API se configurent côté serveur (variables d'environnement).",
+  "provider": {
+    "enabledCount_one": "{{count}} activé",
+    "enabledCount_other": "{{count}} activés",
+    "notConfigured": "Clé non configurée",
+    "notConfiguredHelp": "Aucune clé API configurée pour ce provider. Définissez la variable d'environnement {{env}} côté serveur pour activer ses modèles."
+  },
+  "badges": {
+    "default": "Défaut",
+    "free": "Gratuit",
+    "custom": "Custom"
+  },
+  "actions": {
+    "add": "Ajouter un modèle",
+    "makeDefault": "Définir par défaut",
+    "remove": "Retirer",
+    "enable": "Activer {{name}}",
+    "disable": "Désactiver {{name}}"
+  },
+  "toast": {
+    "enabled": "Modèle activé : {{name}}.",
+    "disabled": "Modèle désactivé : {{name}}.",
+    "default": "Modèle par défaut : {{name}}.",
+    "added": "Modèle ajouté : {{name}}.",
+    "removed": "Modèle retiré : {{name}}."
+  },
+  "add": {
+    "title": "Ajouter un modèle custom",
+    "subtitle": "Provider : {{provider}}",
+    "submit": "Ajouter",
+    "submitting": "Ajout…",
+    "idLabel": "Identifiant du modèle",
+    "idPlaceholder": "ex. claude-opus-4-1",
+    "idHelp": "L'identifiant d'API exact du modèle, tel qu'attendu par le provider.",
+    "labelLabel": "Libellé (optionnel)",
+    "labelPlaceholder": "ex. Claude Opus 4.1"
+  },
+  "remove": {
+    "title": "Retirer ce modèle ?",
+    "description": "« {{name}} » sera retiré du catalogue. Les modèles du catalogue se désactivent au lieu d'être retirés."
+  },
+  "errors": {
+    "load": "Chargement impossible.",
+    "action": "Action impossible."
+  }
+}

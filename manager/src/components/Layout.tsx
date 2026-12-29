@@ -16,6 +16,7 @@ import {
   MdOutlinePeople,
   MdOutlineSpaceDashboard,
   MdOutlineSpeed,
+  MdOutlineTune,
   MdOutlineVpnKey,
   MdSearch,
 } from "react-icons/md";
@@ -49,7 +50,10 @@ const SECTIONS: { labelKey: string; items: NavItem[] }[] = [
   },
   {
     labelKey: "sections.configurer",
-    items: [{ to: "/orgs", labelKey: "items.orgs", icon: MdOutlineBusiness, perm: "teams:view" }],
+    items: [
+      { to: "/orgs", labelKey: "items.orgs", icon: MdOutlineBusiness, perm: "teams:view" },
+      { to: "/models", labelKey: "items.models", icon: MdOutlineTune, perm: "models:view" },
+    ],
   },
   {
     labelKey: "sections.gerer",

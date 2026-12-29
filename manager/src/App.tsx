@@ -12,6 +12,7 @@ import { AuditPage } from "@/pages/AuditPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { KnowledgePage } from "@/pages/KnowledgePage";
 import { MemoryPage } from "@/pages/MemoryPage";
+import { ModelsPage } from "@/pages/ModelsPage";
 import { OrgsPage } from "@/pages/OrgsPage";
 import { PermissionsPage } from "@/pages/PermissionsPage";
 import { ProfilePage } from "@/pages/ProfilePage";
@@ -60,6 +61,7 @@ export function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="usage" element={<UsagePage />} />
           <Route path="orgs" element={<OrgsPage />} />
+          <Route path="models" element={<ModelsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="roles" element={<RolesPage />} />
           <Route path="permissions" element={<PermissionsPage />} />
