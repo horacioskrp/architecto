@@ -36,7 +36,7 @@ class _FakeLLM:
 
 def test_security_checklist_renvoie_le_contenu(monkeypatch):
     fake = _FakeLLM("## A01:2021 – Broken Access Control\n- [ ] Vérifier le RBAC\n")
-    monkeypatch.setattr(tools, "get_chat_model", lambda: fake)
+    monkeypatch.setattr(tools, "get_chat_model_for", lambda config=None: fake)
 
     out = security_checklist.invoke({"description": "API REST avec JWT"})
 

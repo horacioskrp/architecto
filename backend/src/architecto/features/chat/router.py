@@ -14,8 +14,15 @@ from architecto.features.identity import (
     knowledge_read_scopes,
     require_corp_user,
 )
+from architecto.features.models import ModelCatalogService, get_model_service
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_model(service: ModelCatalogService, requested: str | None) -> str:
+    """Résout le modèle demandé en clé concrète `"provider:model_id"` (défaut sinon)."""
+    provider, model_id = service.resolve(requested)
+    return f"{provider}:{model_id}"
 
 # Mur d'authentification : toutes les routes du chat exigent un utilisateur corp
 # (sans effet tant que AUTH_ENABLED=false — repli utilisateur de dev).
@@ -32,9 +39,11 @@ async def chat(
     agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
     user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
     resolver: MembershipResolver = Depends(get_membership_resolver),  # noqa: B008
+    models: ModelCatalogService = Depends(get_model_service),  # noqa: B008
 ) -> ChatResponse:
     """Point d'entrée de conversation avec l'agent Architecto (réponse complète)."""
     scopes = knowledge_read_scopes(user, resolver)
+    model = _resolve_model(models, payload.model)
     answer = await agent.run(
         payload.message,
         payload.thread_id,
@@ -43,6 +52,7 @@ async def chat(
         scopes,
         user.sub,
         payload.workspace,
+        model,
     )
     return ChatResponse(thread_id=payload.thread_id, answer=answer)
 
@@ -58,6 +68,7 @@ async def chat_stream(
     agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
     user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
     resolver: MembershipResolver = Depends(get_membership_resolver),  # noqa: B008
+    models: ModelCatalogService = Depends(get_model_service),  # noqa: B008
 ) -> StreamingResponse:
     """Diffuse la réponse de l'agent (Server-Sent Events).
 
@@ -67,6 +78,7 @@ async def chat_stream(
     """
 
     scopes = knowledge_read_scopes(user, resolver)
+    model = _resolve_model(models, payload.model)
 
     async def event_source() -> AsyncIterator[str]:
         try:
@@ -78,6 +90,7 @@ async def chat_stream(
                 scopes,
                 user.sub,
                 payload.workspace,
+                model,
             ):
                 yield _sse(event)
             yield _sse({"type": "done", "thread_id": payload.thread_id})
@@ -113,6 +126,7 @@ async def chat_resume(
     agent: ChatAgent = Depends(get_chat_agent),  # noqa: B008 — dépendance FastAPI
     user: CurrentUser = Depends(require_corp_user),  # noqa: B008 — dépendance FastAPI
     resolver: MembershipResolver = Depends(get_membership_resolver),  # noqa: B008
+    models: ModelCatalogService = Depends(get_model_service),  # noqa: B008
 ) -> StreamingResponse:
     """Reprend un tour interrompu avec le résultat d'une opération fichier du client.
 
@@ -121,6 +135,7 @@ async def chat_resume(
     """
 
     scopes = knowledge_read_scopes(user, resolver)
+    model = _resolve_model(models, payload.model)
 
     async def event_source() -> AsyncIterator[str]:
         try:
@@ -131,6 +146,7 @@ async def chat_resume(
                 user.org_scope,
                 scopes,
                 user.sub,
+                model,
             ):
                 yield _sse(event)
             yield _sse({"type": "done", "thread_id": payload.thread_id})

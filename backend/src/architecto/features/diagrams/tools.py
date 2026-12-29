@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 
-from architecto.core.llm import get_chat_model
+from architecto.core.llm import get_chat_model_for
 from architecto.features.diagrams.prompts import DIAGRAM_SYSTEM_PROMPT, DIAGRAM_TYPES
 
 
@@ -28,7 +29,9 @@ def resolve_type(diagram_type: str) -> str:
 
 
 @tool
-def generate_diagram(description: str, diagram_type: str = "class") -> str:
+def generate_diagram(
+    description: str, diagram_type: str = "class", config: RunnableConfig = None
+) -> str:
     """Génère un diagramme Mermaid à partir d'une description.
 
     `diagram_type` : class | sequence | component | flowchart | er | state.
@@ -37,7 +40,7 @@ def generate_diagram(description: str, diagram_type: str = "class") -> str:
     """
     mermaid_type = resolve_type(diagram_type)
     system = DIAGRAM_SYSTEM_PROMPT.format(mermaid_type=mermaid_type)
-    response = get_chat_model().invoke(
+    response = get_chat_model_for(config).invoke(
         [SystemMessage(content=system), HumanMessage(content=description)]
     )
     code = strip_code_fences(str(response.content))

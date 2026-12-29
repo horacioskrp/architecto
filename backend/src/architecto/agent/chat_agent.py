@@ -36,6 +36,7 @@ class GraphChatAgent(ChatAgent):
         knowledge_scopes: list[str],
         user_sub: str,
         workspace: str = "",
+        model: str = "",
     ) -> str:
         collector = UsageCollector()
         try:
@@ -47,6 +48,7 @@ class GraphChatAgent(ChatAgent):
                 knowledge_scopes,
                 callbacks=[collector],
                 workspace=workspace,
+                model=model,
             )
         finally:
             self._record(collector, user_sub, org_id, thread_id)
@@ -60,6 +62,7 @@ class GraphChatAgent(ChatAgent):
         knowledge_scopes: list[str],
         user_sub: str,
         workspace: str = "",
+        model: str = "",
     ) -> AsyncIterator[dict]:
         collector = UsageCollector()
         try:
@@ -71,6 +74,7 @@ class GraphChatAgent(ChatAgent):
                 knowledge_scopes,
                 callbacks=[collector],
                 workspace=workspace,
+                model=model,
             ):
                 yield event
         finally:
@@ -84,11 +88,18 @@ class GraphChatAgent(ChatAgent):
         org_id: str,
         knowledge_scopes: list[str],
         user_sub: str,
+        model: str = "",
     ) -> AsyncIterator[dict]:
         collector = UsageCollector()
         try:
             async for event in resume_agent(
-                result, thread_id, project, org_id, knowledge_scopes, callbacks=[collector]
+                result,
+                thread_id,
+                project,
+                org_id,
+                knowledge_scopes,
+                callbacks=[collector],
+                model=model,
             ):
                 yield event
         finally:
