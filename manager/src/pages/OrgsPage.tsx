@@ -588,14 +588,33 @@ export function OrgsPage() {
         render: (o) => {
           const grants = membersByOrg[o.slug] ?? [];
           if (grants.length === 0) return <span className="text-muted-foreground">—</span>;
-          const names = grants.slice(0, 3).map((g) => userLabel(g.subject_sub));
+          const MAX_AVATARS = 3;
+          const shown = grants.slice(0, MAX_AVATARS);
+          const extra = grants.length - shown.length;
+          const allNames = grants.map((g) => userLabel(g.subject_sub)).join(", ");
           return (
-            <div className="flex items-center gap-2">
-              <Badge tone="teal">{grants.length}</Badge>
-              <span className="truncate text-xs text-muted-foreground">
-                {names.join(", ")}
-                {grants.length > names.length ? ` +${grants.length - names.length}` : ""}
-              </span>
+            <div className="flex items-center" title={allNames}>
+              {shown.map((g, i) => {
+                const label = userLabel(g.subject_sub);
+                return (
+                  <span
+                    key={g.id}
+                    title={label}
+                    className="grid size-7 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground ring-2 ring-background"
+                    style={{ marginLeft: i === 0 ? 0 : "-0.5rem", zIndex: shown.length - i }}
+                  >
+                    {initials(label)}
+                  </span>
+                );
+              })}
+              {extra > 0 && (
+                <span
+                  className="grid size-7 place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-2 ring-background"
+                  style={{ marginLeft: "-0.5rem" }}
+                >
+                  +{extra}
+                </span>
+              )}
             </div>
           );
         },
