@@ -13,6 +13,7 @@ class OrgRecord:
     name: str
     description: str | None = None
     enabled: bool = True
+    color: str | None = None
 
 
 @dataclass
@@ -55,7 +56,9 @@ class AuditRecord:
 class OrgStore(Protocol):
     """Persistance des organisations (source de vérité SQL)."""
 
-    def create(self, slug: str, name: str, description: str | None = None) -> OrgRecord: ...
+    def create(
+        self, slug: str, name: str, description: str | None = None, color: str | None = None
+    ) -> OrgRecord: ...
 
     def get_by_slug(self, slug: str) -> OrgRecord | None: ...
 
@@ -68,8 +71,9 @@ class OrgStore(Protocol):
         name: str | None = None,
         description: str | None = None,
         enabled: bool | None = None,
+        color: str | None = None,
     ) -> OrgRecord | None:
-        """Met à jour nom/description/état (partiel). `None` si le slug n'existe pas."""
+        """Met à jour nom/description/état/couleur (partiel). `None` si le slug n'existe pas."""
         ...
 
     def delete(self, slug: str) -> bool:

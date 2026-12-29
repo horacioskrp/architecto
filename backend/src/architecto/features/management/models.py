@@ -15,6 +15,9 @@ class Organization(Base):
     slug: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Couleur d'identité de la team (hex `#RRGGBB`). Choisie à la création
+    # (sélecteur ou aléatoire). `NULL` pour les anciennes teams non migrées.
+    color: Mapped[str | None] = mapped_column(String(7), nullable=True)
     # Une team désactivée est un préalable à la suppression (flux désactiver → supprimer).
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="true", default=True)
     created_at: Mapped[datetime] = mapped_column(

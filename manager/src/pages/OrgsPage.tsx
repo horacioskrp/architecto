@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   MdAdd,
@@ -9,6 +9,7 @@ import {
   MdMoreVert,
   MdPersonAddAlt,
   MdSearch,
+  MdShuffle,
   MdToggleOff,
   MdToggleOn,
   MdTune,
@@ -58,6 +59,213 @@ const ROLE_DESC_KEYS: Record<string, string> = {
   auditor: "roleDescriptions.auditor",
 };
 
+// Palette d'identité des teams (alignée sur le backend). Repli aléatoire côté UI.
+const TEAM_COLORS = [
+  "#6366f1",
+  "#06b6d4",
+  "#10b981",
+  "#f59e0b",
+  "#ec4899",
+  "#8b5cf6",
+  "#ef4444",
+  "#14b8a6",
+  "#3b82f6",
+  "#a855f7",
+] as const;
+
+/** Couleur aléatoire de la palette (valeur par défaut quand aucune n'est choisie). */
+function randomTeamColor(): string {
+  return TEAM_COLORS[Math.floor(Math.random() * TEAM_COLORS.length)];
+}
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+/** HSV (h 0–360, s/v 0–1) → hex `#RRGGBB`. */
+function hsvToHex(h: number, s: number, v: number): string {
+  const c = v * s;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  const [r, g, b] =
+    hp < 1
+      ? [c, x, 0]
+      : hp < 2
+        ? [x, c, 0]
+        : hp < 3
+          ? [0, c, x]
+          : hp < 4
+            ? [0, x, c]
+            : hp < 5
+              ? [x, 0, c]
+              : [c, 0, x];
+  const m = v - c;
+  const to = (n: number) =>
+    Math.round((n + m) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+
+/** hex `#RRGGBB` → chaîne `rgb(r, g, b)` (vide si invalide). */
+function hexToRgbString(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return "";
+  const int = parseInt(m[1], 16);
+  return `rgb(${(int >> 16) & 255}, ${(int >> 8) & 255}, ${int & 255})`;
+}
+
+/** hex `#RRGGBB` → HSV, ou `null` si invalide. */
+function hexToHsv(hex: string): { h: number; s: number; v: number } | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const int = parseInt(m[1], 16);
+  const r = ((int >> 16) & 255) / 255;
+  const g = ((int >> 8) & 255) / 255;
+  const b = (int & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = (((g - b) / d) % 6 + 6) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h, s: max === 0 ? 0 : d / max, v: max };
+}
+
+/**
+ * Champ « Couleur » : sélecteur de dégradé inline (zone saturation/luminosité +
+ * curseur de teinte), toujours visible — pas de clic pour l'ouvrir. Puis les
+ * couleurs proposées, et un bouton aléatoire pleine largeur en bas.
+ */
+function ColorField({
+  id,
+  value,
+  onChange,
+  label,
+  randomLabel,
+}: {
+  id: string;
+  value: string;
+  onChange: (hex: string) => void;
+  label: string;
+  randomLabel: string;
+}) {
+  const [hsv, setHsv] = useState(() => hexToHsv(value) ?? { h: 0, s: 1, v: 1 });
+  const svRef = useRef<HTMLDivElement>(null);
+
+  // Resync depuis `value` quand il change de l'extérieur (palette, aléatoire, édition).
+  useEffect(() => {
+    if (hsvToHex(hsv.h, hsv.s, hsv.v).toLowerCase() !== value.toLowerCase()) {
+      setHsv(hexToHsv(value) ?? { h: 0, s: 1, v: 1 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const update = (next: { h: number; s: number; v: number }) => {
+    setHsv(next);
+    onChange(hsvToHex(next.h, next.s, next.v));
+  };
+
+  const pickSV = (clientX: number, clientY: number) => {
+    const el = svRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    update({
+      ...hsv,
+      s: clamp01((clientX - r.left) / r.width),
+      v: 1 - clamp01((clientY - r.top) / r.height),
+    });
+  };
+
+  return (
+    <Field label={label} htmlFor={id}>
+      <div className="space-y-3">
+        {/* Dégradé saturation (→) / luminosité (↑) pour la teinte courante */}
+        <div
+          ref={svRef}
+          role="slider"
+          aria-label={label}
+          aria-valuetext={value}
+          tabIndex={0}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            pickSV(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (e.buttons === 1) pickSV(e.clientX, e.clientY);
+          }}
+          className="relative h-32 w-full cursor-crosshair rounded-md border border-border"
+          style={{
+            backgroundColor: `hsl(${hsv.h}, 100%, 50%)`,
+            backgroundImage:
+              "linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, rgba(255,255,255,0))",
+          }}
+        >
+          <span
+            className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow ring-1 ring-black/40"
+            style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, backgroundColor: value }}
+          />
+        </div>
+        {/* Curseur de teinte (arc-en-ciel) */}
+        <input
+          id={id}
+          type="range"
+          min={0}
+          max={360}
+          step={1}
+          value={Math.round(hsv.h)}
+          onChange={(e) => update({ ...hsv, h: Number(e.target.value) })}
+          aria-label={`${label} — teinte`}
+          className="h-3 w-full cursor-pointer appearance-none rounded-full border border-border"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)",
+          }}
+        />
+        {/* Valeurs de la couleur sélectionnée (hex + RVB) */}
+        <div className="flex items-center gap-2.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5">
+          <span
+            className="size-6 shrink-0 rounded-full ring-1 ring-border"
+            style={{ backgroundColor: value }}
+          />
+          <span className="font-mono text-sm font-medium uppercase text-foreground">{value}</span>
+          <span className="ml-auto font-mono text-xs text-muted-foreground">
+            {hexToRgbString(value)}
+          </span>
+        </div>
+        {/* Couleurs proposées */}
+        <div className="flex flex-wrap gap-2">
+          {TEAM_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onChange(c)}
+              aria-label={c}
+              className={cn(
+                "size-7 rounded-full border-2 transition-transform hover:scale-110",
+                value.toLowerCase() === c.toLowerCase() ? "border-foreground" : "border-transparent",
+              )}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+        </div>
+        {/* Aléatoire : bouton pleine largeur en bas */}
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={() => onChange(randomTeamColor())}
+        >
+          <MdShuffle className="size-4" />
+          {randomLabel}
+        </Button>
+      </div>
+    </Field>
+  );
+}
+
 /** Initiales (1–2 lettres) pour la pastille d'avatar d'un utilisateur. */
 function initials(label: string): string {
   const parts = label.trim().split(/[\s._-]+/).filter(Boolean);
@@ -87,6 +295,7 @@ export function OrgsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [color, setColor] = useState<string>(randomTeamColor());
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const slug = useMemo(() => slugify(name), [name]);
@@ -95,6 +304,7 @@ export function OrgsPage() {
   const [editing, setEditing] = useState<Org | null>(null);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  const [editColor, setEditColor] = useState<string>(randomTeamColor());
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -150,6 +360,7 @@ export function OrgsPage() {
   function openCreate(): void {
     setName("");
     setDescription("");
+    setColor(randomTeamColor()); // couleur aléatoire par défaut (modifiable)
     setCreateError(null);
     setCreateOpen(true);
   }
@@ -160,7 +371,7 @@ export function OrgsPage() {
     setCreating(true);
     setCreateError(null);
     try {
-      await createOrg(slug, name.trim(), description.trim() || null);
+      await createOrg(slug, name.trim(), description.trim() || null, color);
       notify(t("toast.created", { name: name.trim() }));
       setCreateOpen(false);
       await refresh();
@@ -179,6 +390,7 @@ export function OrgsPage() {
     setEditing(org);
     setEditName(org.name);
     setEditDesc(org.description ?? "");
+    setEditColor(org.color ?? randomTeamColor());
     setEditError(null);
   }
 
@@ -188,7 +400,11 @@ export function OrgsPage() {
     setSavingEdit(true);
     setEditError(null);
     try {
-      await updateOrg(editing.slug, { name: editName.trim(), description: editDesc.trim() || null });
+      await updateOrg(editing.slug, {
+        name: editName.trim(),
+        description: editDesc.trim() || null,
+        color: editColor,
+      });
       notify(t("toast.updated"));
       setEditing(null);
       await refresh();
@@ -342,9 +558,16 @@ export function OrgsPage() {
         key: "name",
         header: t("columns.name"),
         render: (o) => (
-          <div>
-            <div className="font-medium text-foreground">{o.name}</div>
-            <div className="font-mono text-[11px] text-muted-foreground">{o.slug}</div>
+          <div className="flex items-center gap-3">
+            <span
+              className="size-9 shrink-0 rounded-full ring-1 ring-border"
+              style={{ backgroundColor: o.color ?? "hsl(var(--muted-foreground))" }}
+              title={o.color ?? undefined}
+            />
+            <div className="min-w-0">
+              <div className="truncate font-medium text-foreground">{o.name}</div>
+              <div className="font-mono text-[11px] text-muted-foreground">{o.slug}</div>
+            </div>
           </div>
         ),
       },
@@ -486,6 +709,13 @@ export function OrgsPage() {
               className="w-full resize-y rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
+          <ColorField
+            id="org-color"
+            value={color}
+            onChange={setColor}
+            label={t("fields.color")}
+            randomLabel={t("actions.random")}
+          />
           <div className="rounded border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
             {t("create.slugGenerated")} <span className="font-mono text-foreground">{slug || "—"}</span>
           </div>
@@ -525,6 +755,13 @@ export function OrgsPage() {
               className="w-full resize-y rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-ring focus:ring-1 focus:ring-ring"
             />
           </Field>
+          <ColorField
+            id="edit-color"
+            value={editColor}
+            onChange={setEditColor}
+            label={t("fields.color")}
+            randomLabel={t("actions.random")}
+          />
           <ErrorText message={editError} />
         </form>
       </Drawer>
