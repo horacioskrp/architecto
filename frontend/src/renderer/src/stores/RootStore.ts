@@ -3,6 +3,7 @@ import { AuthStore } from "@/stores/AuthStore";
 import { ChatStore } from "@/stores/ChatStore";
 import { DecisionsStore } from "@/stores/DecisionsStore";
 import { KnowledgeStore } from "@/stores/KnowledgeStore";
+import { ModelsStore } from "@/stores/ModelsStore";
 import { PermissionsStore } from "@/stores/PermissionsStore";
 import { ProjectsStore } from "@/stores/ProjectsStore";
 import { ThemeStore } from "@/stores/ThemeStore";
@@ -20,6 +21,7 @@ export class RootStore {
   permissions: PermissionsStore;
   usage: UsageStore;
   projects: ProjectsStore;
+  models: ModelsStore;
   workspace: WorkspaceStore;
 
   constructor() {
@@ -32,6 +34,7 @@ export class RootStore {
     this.permissions = new PermissionsStore();
     this.usage = new UsageStore();
     this.projects = new ProjectsStore();
+    this.models = new ModelsStore();
     this.workspace = new WorkspaceStore();
     // La boucle d'outils du chat exécute les opérations fichier via l'espace de travail.
     this.chat.setWorkspace(this.workspace);
@@ -41,6 +44,7 @@ export class RootStore {
     setUnauthorizedHandler(() => {
       this.auth.markExpired();
       this.permissions.reset();
+      this.models.reset();
     });
 
     // Actions poussées par le menu natif / deep-link (Electron). Absent hors
