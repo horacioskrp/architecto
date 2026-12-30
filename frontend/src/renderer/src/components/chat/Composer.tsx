@@ -4,10 +4,12 @@ import { useTranslation } from "react-i18next";
 import { ArrowUp, Plus, Square } from "lucide-react";
 
 import { AttachmentChip } from "@/components/chat/AttachmentChip";
+import { ImageThumbs } from "@/components/chat/ImageThumbs";
 import { ModelPicker } from "@/components/chat/ModelPicker";
 import { ModelUsageBadge } from "@/components/chat/ModelUsageBadge";
 import { ProjectPicker } from "@/components/chat/ProjectPicker";
 import { Textarea } from "@/components/ui/textarea";
+import { IMAGE_ACCEPT } from "@/lib/images";
 import { cn } from "@/lib/utils";
 import { useStores } from "@/stores/context";
 
@@ -25,10 +27,15 @@ const KBD =
 
 export const Composer = observer(function Composer() {
   const { t } = useTranslation("chat");
-  const { chat, permissions } = useStores();
+  const { chat, permissions, models } = useStores();
   const canChat = permissions.can("chat:use");
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Le modèle courant lit-il les images ? Conditionne l'acceptation d'images par
+  // le sélecteur de fichiers (évite de joindre une image à un modèle texte seul).
+  const canVision = models.supportsVision(chat.model);
+  const accept = canVision ? `${ACCEPT},${IMAGE_ACCEPT}` : ACCEPT;
 
   // Auto-agrandissement du textarea jusqu'à MAX_HEIGHT.
   useLayoutEffect(() => {
@@ -47,7 +54,11 @@ export const Composer = observer(function Composer() {
 
   function onPick(e: ChangeEvent<HTMLInputElement>) {
     const files = e.target.files ? [...e.target.files] : [];
-    if (files.length > 0) void chat.addFiles(files);
+    // Les images partent vers le flux vision ; le reste en pièces jointes texte.
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    const texts = files.filter((f) => !f.type.startsWith("image/"));
+    if (images.length > 0) void chat.addImages(images);
+    if (texts.length > 0) void chat.addFiles(texts);
     e.target.value = ""; // permet de re-sélectionner le même fichier
   }
 
@@ -78,6 +89,14 @@ export const Composer = observer(function Composer() {
             ))}
           </div>
         )}
+        {chat.pendingImages.length > 0 && (
+          <div className="px-1">
+            <ImageThumbs
+              images={chat.pendingImages}
+              onRemove={(name) => chat.removeImage(name)}
+            />
+          </div>
+        )}
         {chat.attachmentNotice && (
           <p role="alert" className="px-2 text-[11px] text-destructive">
             {t("notAttached", { notice: chat.attachmentNotice })}
@@ -100,7 +119,7 @@ export const Composer = observer(function Composer() {
             ref={fileRef}
             type="file"
             multiple
-            accept={ACCEPT}
+            accept={accept}
             onChange={onPick}
             className="hidden"
             aria-hidden="true"

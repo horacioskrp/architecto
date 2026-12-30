@@ -884,6 +884,11 @@ export interface components {
         /** ChatRequest */
         ChatRequest: {
             /**
+             * Images
+             * @description Images en entrée (data URLs base64 'data:image/...;base64,...'), envoyées au modèle vision. Au plus 6 images, chacune ≤ 4194304 caractères. Refusées si le modèle résolu n'est pas vision.
+             */
+            images?: string[] | null;
+            /**
              * Message
              * @description Message de l'utilisateur
              */
@@ -989,6 +994,11 @@ export interface components {
             model_id: string;
             /** Provider */
             provider: string;
+            /**
+             * Vision
+             * @default false
+             */
+            vision: boolean;
         };
         /**
          * EnabledModelsOut
@@ -1187,6 +1197,11 @@ export interface components {
             model_id: string;
             /** Provider */
             provider: string;
+            /**
+             * Vision
+             * @default false
+             */
+            vision: boolean;
         };
         /**
          * ModelToggleIn

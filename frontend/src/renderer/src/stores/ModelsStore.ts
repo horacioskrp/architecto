@@ -60,6 +60,15 @@ export class ModelsStore {
   }
 
   /**
+   * Le modèle **effectif** pour un choix donné accepte-t-il des images (vision) ?
+   * Résout d'abord le choix vers un modèle activé (ou le défaut), puis lit son flag.
+   */
+  supportsVision(chosen: string): boolean {
+    const key = this.resolve(chosen);
+    return Boolean(this.find(key)?.vision);
+  }
+
+  /**
    * Clé effective à envoyer pour une conversation : le choix s'il est toujours
    * activé, sinon le défaut, sinon "" (le backend tranche). Jamais un modèle
    * désactivé entre-temps.
