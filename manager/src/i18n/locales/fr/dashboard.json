@@ -5,7 +5,8 @@
     "teams": "Teams",
     "users": "Utilisateurs",
     "corpRoles": "Rôles corp",
-    "sources": "Sources"
+    "sources": "Sources",
+    "models": "Modèles actifs"
   },
   "usage": {
     "title": "Consommation de tokens",
@@ -29,8 +30,7 @@
   },
   "recent": {
     "title": "Activité récente",
-    "count_one": "{{count}} évènement",
-    "count_other": "{{count}} évènements",
+    "latest": "Derniers évènements",
     "timestamp": "Horodatage",
     "action": "Action",
     "target": "Cible",
@@ -50,13 +50,5 @@
     "activePct": "{{pct}}% actifs",
     "active": "Actifs",
     "disabled": "Désactivés"
-  },
-  "overview": {
-    "title": "Vue d'ensemble",
-    "aside": "Plateforme",
-    "indexedChunks": "Chunks indexés",
-    "auditEvents": "Évènements d'audit",
-    "corpRoles": "Rôles corp",
-    "activeTeams": "Teams actives"
   }
 }
