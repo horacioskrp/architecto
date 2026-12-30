@@ -1,9 +1,16 @@
-import { type ChangeEvent, type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import {
+  type ChangeEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Plus, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 
 import { AttachmentChip } from "@/components/chat/AttachmentChip";
+import { ComposerMenu } from "@/components/chat/ComposerMenu";
 import { ImageThumbs } from "@/components/chat/ImageThumbs";
 import { ModelPicker } from "@/components/chat/ModelPicker";
 import { ModelUsageBadge } from "@/components/chat/ModelUsageBadge";
@@ -36,6 +43,14 @@ export const Composer = observer(function Composer() {
   // le sélecteur de fichiers (évite de joindre une image à un modèle texte seul).
   const canVision = models.supportsVision(chat.model);
   const accept = canVision ? `${ACCEPT},${IMAGE_ACCEPT}` : ACCEPT;
+
+  // Raccourci clavier (Ctrl/⌘+U) : ouvre le sélecteur de fichiers via un évènement
+  // émis par useKeyboardShortcuts (découplage de la gestion globale des raccourcis).
+  useEffect(() => {
+    const onAttach = (): void => fileRef.current?.click();
+    window.addEventListener("architecto:attach", onAttach);
+    return () => window.removeEventListener("architecto:attach", onAttach);
+  }, []);
 
   // Auto-agrandissement du textarea jusqu'à MAX_HEIGHT.
   useLayoutEffect(() => {
@@ -125,15 +140,7 @@ export const Composer = observer(function Composer() {
             aria-hidden="true"
             tabIndex={-1}
           />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            aria-label={t("attachAria")}
-            title={t("attachTitle")}
-            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-accent"
-          >
-            <Plus className="size-4" />
-          </button>
+          <ComposerMenu onAttach={() => fileRef.current?.click()} />
 
           {chat.loading ? (
             <button

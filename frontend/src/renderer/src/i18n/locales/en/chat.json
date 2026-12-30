@@ -77,6 +77,21 @@
     "used": "{{tokens}} tokens",
     "usedTitle": "Tokens already used on this model"
   },
+  "menu": {
+    "aria": "Add context",
+    "attach": "Add a file or image",
+    "folder": "Add a folder",
+    "auth": "Permission mode",
+    "modeAsk": "Ask on every write",
+    "modeAskHint": "The agent asks before writing, editing or deleting.",
+    "modeAuto": "Allow automatically",
+    "modeAutoHint": "Writes inside the folder are applied without confirmation.",
+    "createProject": "Create a project",
+    "projectName": "Project name",
+    "createHint": "You'll pick a folder to associate next.",
+    "createHintNoFolder": "Associating a folder is available in the desktop app.",
+    "createConfirm": "Create and associate a folder"
+  },
   "image": {
     "remove": "Remove image {{name}}",
     "reason": {
