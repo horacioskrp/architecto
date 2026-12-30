@@ -27,7 +27,9 @@ export const ModelPicker = observer(function ModelPicker() {
 
   const chosen = chat.model; // "" = suit le défaut
   const effective = models.resolve(chosen);
-  const buttonLabel = chosen ? models.label(chosen) : t("model.default");
+  // Affiche toujours le nom + version du modèle réellement utilisé (y compris
+  // pour le défaut), avec repli sur le libellé générique si rien n'est résolu.
+  const buttonLabel = effective ? models.label(effective) : t("model.default");
 
   // Regroupe les modèles activés par provider (ordre d'arrivée conservé).
   const groups = useMemo(() => {

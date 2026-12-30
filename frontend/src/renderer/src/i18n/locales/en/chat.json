@@ -73,7 +73,9 @@
     "title": "Model used for this conversation",
     "aria": "Choose the model",
     "default": "Default model",
-    "free": "free"
+    "free": "free",
+    "used": "{{tokens}} tokens",
+    "usedTitle": "Tokens already used on this model"
   },
   "attachment": {
     "remove": "Remove {{name}}",
