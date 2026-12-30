@@ -73,11 +73,14 @@ class AsyncArchitectoClient:
         project: str = "",
         workspace: str = "",
         model: str | None = None,
+        images: list[str] | None = None,
     ) -> ChatResponse:
         """Envoie un message à l'agent et renvoie sa réponse complète.
 
         `model` : clé `"provider:model_id"` d'un modèle activé (voir `list_models`) ;
         `None` laisse le backend choisir le modèle par défaut.
+        `images` : data URLs base64 (`data:image/...;base64,...`) envoyées au
+        modèle ; requiert un modèle vision, sinon la requête est refusée (400).
         """
         data = await self._request(
             "POST",
@@ -88,6 +91,7 @@ class AsyncArchitectoClient:
                 "project": project,
                 "workspace": workspace,
                 "model": model,
+                "images": images,
             },
         )
         return ChatResponse.model_validate(data)
@@ -99,11 +103,13 @@ class AsyncArchitectoClient:
         project: str = "",
         workspace: str = "",
         model: str | None = None,
+        images: list[str] | None = None,
     ) -> AsyncIterator[ChatStreamEvent]:
         """Diffuse la réponse de l'agent évènement par évènement (SSE).
 
         Produit des `ChatStreamEvent` : `delta` (tokens), `tool` (activité),
-        puis `done` ou `error`. `model` : voir `chat`.
+        puis `done` ou `error`. `model` : voir `chat`. `images` : voir `chat`
+        (un modèle non-vision renvoie un évènement `error`).
         """
         body = {
             "message": message,
@@ -111,6 +117,7 @@ class AsyncArchitectoClient:
             "project": project,
             "workspace": workspace,
             "model": model,
+            "images": images,
         }
         try:
             async with self._client.stream(
