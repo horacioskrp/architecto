@@ -1,6 +1,8 @@
 // Helpers de visualisation partagés (Dashboard + Usage). Charts SVG/CSS maison,
 // sans dépendance externe, pilotés par les tokens de thème (HSL CSS vars).
 import type { ComponentType } from "react";
+import { MdArrowOutward } from "react-icons/md";
+import { Link } from "react-router-dom";
 
 import { cn } from "@/lib/cn";
 
@@ -134,25 +136,63 @@ export function Donut({
   );
 }
 
-/** Tuile de KPI (libellé + valeur + icône). */
+/**
+ * Tuile de KPI (libellé + valeur + icône). `loading` → squelette pulsé.
+ * `to` → la tuile devient un lien (affordance de survol + flèche).
+ * `hint` → sous-titre optionnel sous la valeur (ex. modèle par défaut).
+ */
 export function StatTile({
   label,
   value,
   icon: Icon,
+  loading = false,
+  to,
+  hint,
 }: {
   label: string;
   value: string | number;
   icon: ComponentType<{ className?: string }>;
+  loading?: boolean;
+  to?: string;
+  hint?: string;
 }) {
-  return (
-    <div className="rounded-lg border bg-card p-4">
+  const body = (
+    <>
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <Icon className="size-4 text-muted-foreground" />
+        {to ? (
+          <MdArrowOutward className="size-4 text-muted-foreground/60 transition-colors group-hover:text-brand" />
+        ) : (
+          <Icon className="size-4 text-muted-foreground" />
+        )}
       </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{value}</div>
-    </div>
+      {loading ? (
+        <div className="mt-2 h-8 w-12 animate-pulse rounded bg-muted" />
+      ) : (
+        <>
+          <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{value}</div>
+          {hint && <div className="mt-0.5 truncate text-xs text-muted-foreground" title={hint}>{hint}</div>}
+        </>
+      )}
+    </>
   );
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className={cn(
+          "group block rounded-lg border bg-card p-4 transition-colors",
+          "hover:border-brand/40 hover:bg-accent/40",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+        )}
+      >
+        {body}
+      </Link>
+    );
+  }
+
+  return <div className="rounded-lg border bg-card p-4">{body}</div>;
 }
 
 /** Mini-barre horizontale (proportion d'une valeur par rapport au max). */

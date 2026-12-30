@@ -6,10 +6,12 @@ import {
   MdOutlineBusiness,
   MdOutlineMenuBook,
   MdOutlinePeople,
+  MdOutlineTune,
 } from "react-icons/md";
 
 import {
   ApiError,
+  getModels,
   getPlatformUsage,
   listAudit,
   listKnowledgeSources,
@@ -19,6 +21,7 @@ import {
 } from "@/api/client";
 import { GLOBAL_SCOPE } from "@/api/types";
 import type {
+  AdminModels,
   AuditEvent,
   KnowledgeSource,
   Org,
@@ -56,6 +59,9 @@ function fmtDate(iso: string, locale: string): string {
 }
 
 const USAGE_PERIODS: UsagePeriod[] = ["day", "week", "month"];
+
+// On n'affiche que les évènements récents ; inutile de rapatrier tout le journal.
+const RECENT_LIMIT = 8;
 
 /** Section Consommation de tokens : KPI + série temporelle + top consommateurs + modèles. */
 function UsageStats({ users }: { users: User[] }) {
@@ -215,21 +221,29 @@ export function DashboardPage() {
   const [roles, setRoles] = useState<RolesCatalog | null>(null);
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
+  const [models, setModels] = useState<AdminModels | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     void (async () => {
-      const [o, u, r, s, a] = await Promise.all([
-        listOrgs().catch(() => []),
-        listUsers().catch(() => []),
-        listRoles().catch(() => null),
-        listKnowledgeSources().catch(() => []),
-        listAudit(200).catch(() => []),
-      ]);
-      setOrgs(o);
-      setUsers(u);
-      setRoles(r);
-      setSources(s);
-      setAudit(a);
+      try {
+        const [o, u, r, s, a, md] = await Promise.all([
+          listOrgs().catch(() => []),
+          listUsers().catch(() => []),
+          listRoles().catch(() => null),
+          listKnowledgeSources().catch(() => []),
+          listAudit(RECENT_LIMIT).catch(() => []),
+          getModels().catch(() => null),
+        ]);
+        setOrgs(o);
+        setUsers(u);
+        setRoles(r);
+        setSources(s);
+        setAudit(a);
+        setModels(md);
+      } finally {
+        setLoading(false);
+      }
     })();
   }, []);
 
@@ -242,6 +256,12 @@ export function DashboardPage() {
       .filter((x) => x.scope === GLOBAL_SCOPE)
       .reduce((acc, x) => acc + x.chunk_count, 0);
     const entrepriseSources = sources.filter((x) => x.scope === GLOBAL_SCOPE).length;
+
+    const allModels = models?.providers.flatMap((p) => p.models) ?? [];
+    const enabledModels = allModels.filter((x) => x.enabled).length;
+    const defaultModel = allModels.find((x) => x.is_default);
+    const defaultLabel = defaultModel?.label ?? null;
+
     return {
       teams: orgs.length,
       users: users.length,
@@ -254,12 +274,13 @@ export function DashboardPage() {
       totalChunks,
       entrepriseChunks,
       teamChunks: totalChunks - entrepriseChunks,
-      auditCount: audit.length,
+      enabledModels,
+      defaultModel: defaultLabel,
     };
-  }, [orgs, users, roles, sources, audit]);
+  }, [orgs, users, roles, sources, models]);
 
   const activePct = m.users ? Math.round((m.usersActive / m.users) * 100) : 0;
-  const recent = audit.slice(0, 7);
+  const recent = audit;
 
   return (
     <div className="space-y-6">
@@ -268,11 +289,19 @@ export function DashboardPage() {
       <div className="flex flex-col gap-6 xl:flex-row">
         {/* Colonne principale */}
         <div className="min-w-0 flex-1 space-y-6">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <StatTile label={t("stats.teams")} value={m.teams} icon={MdOutlineBusiness} />
-            <StatTile label={t("stats.users")} value={m.users} icon={MdOutlinePeople} />
-            <StatTile label={t("stats.corpRoles")} value={m.corpRoles} icon={MdOutlineAdminPanelSettings} />
-            <StatTile label={t("stats.sources")} value={m.sources} icon={MdOutlineMenuBook} />
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <StatTile label={t("stats.teams")} value={m.teams} icon={MdOutlineBusiness} loading={loading} to="/orgs" />
+            <StatTile label={t("stats.users")} value={m.users} icon={MdOutlinePeople} loading={loading} to="/users" />
+            <StatTile label={t("stats.corpRoles")} value={m.corpRoles} icon={MdOutlineAdminPanelSettings} loading={loading} to="/roles" />
+            <StatTile label={t("stats.sources")} value={m.sources} icon={MdOutlineMenuBook} loading={loading} to="/knowledge" />
+            <StatTile
+              label={t("stats.models")}
+              value={m.enabledModels}
+              icon={MdOutlineTune}
+              loading={loading}
+              to="/models"
+              hint={m.defaultModel ?? undefined}
+            />
           </div>
 
           <UsageStats users={users} />
@@ -280,7 +309,7 @@ export function DashboardPage() {
           <section className="rounded-lg border bg-card">
             <div className="flex items-center justify-between border-b px-5 py-3.5">
               <h2 className="text-sm font-semibold">{t("recent.title")}</h2>
-              <span className="text-xs text-muted-foreground">{t("recent.count", { count: m.auditCount })}</span>
+              <span className="text-xs text-muted-foreground">{t("recent.latest")}</span>
             </div>
             <div className="scroll-thin overflow-x-auto">
               <table className="w-full text-sm">
@@ -292,7 +321,13 @@ export function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {recent.length === 0 ? (
+                  {loading ? (
+                    <tr>
+                      <td colSpan={3} className="px-5 py-10 text-center text-sm text-muted-foreground">
+                        {t("actions.loading", { ns: "common" })}
+                      </td>
+                    </tr>
+                  ) : recent.length === 0 ? (
                     <tr>
                       <td colSpan={3} className="px-5 py-10 text-center text-sm text-muted-foreground">
                         {t("recent.empty")}
@@ -328,7 +363,7 @@ export function DashboardPage() {
                   { label: t("knowledge.enterprise"), value: m.entrepriseChunks, color: BRAND },
                   { label: t("knowledge.teams"), value: m.teamChunks, color: SLATE },
                 ]}
-                centerValue={String(m.totalChunks)}
+                centerValue={fmtInt(m.totalChunks, locale)}
                 centerLabel={t("knowledge.chunks")}
               />
               <div className="mt-4 grid w-full grid-cols-2 gap-3">
@@ -369,27 +404,6 @@ export function DashboardPage() {
                   {t("usersPanel.disabled")}
                 </span>
                 <span className="font-medium tabular-nums">{m.usersDisabled}</span>
-              </div>
-            </div>
-          </PanelSection>
-
-          <PanelSection title={t("overview.title")} aside={t("overview.aside")}>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-              <div>
-                <div className="text-lg font-semibold tabular-nums">{m.totalChunks}</div>
-                <div className="text-xs text-muted-foreground">{t("overview.indexedChunks")}</div>
-              </div>
-              <div>
-                <div className="text-lg font-semibold tabular-nums">{m.auditCount}</div>
-                <div className="text-xs text-muted-foreground">{t("overview.auditEvents")}</div>
-              </div>
-              <div>
-                <div className="text-lg font-semibold tabular-nums">{m.corpRoles}</div>
-                <div className="text-xs text-muted-foreground">{t("overview.corpRoles")}</div>
-              </div>
-              <div>
-                <div className="text-lg font-semibold tabular-nums">{m.teams}</div>
-                <div className="text-xs text-muted-foreground">{t("overview.activeTeams")}</div>
               </div>
             </div>
           </PanelSection>

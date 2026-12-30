@@ -5,7 +5,8 @@
     "teams": "Teams",
     "users": "Users",
     "corpRoles": "Corp roles",
-    "sources": "Sources"
+    "sources": "Sources",
+    "models": "Active models"
   },
   "usage": {
     "title": "Token usage",
@@ -29,8 +30,7 @@
   },
   "recent": {
     "title": "Recent activity",
-    "count_one": "{{count}} event",
-    "count_other": "{{count}} events",
+    "latest": "Latest events",
     "timestamp": "Timestamp",
     "action": "Action",
     "target": "Target",
@@ -50,13 +50,5 @@
     "activePct": "{{pct}}% active",
     "active": "Active",
     "disabled": "Disabled"
-  },
-  "overview": {
-    "title": "Overview",
-    "aside": "Platform",
-    "indexedChunks": "Indexed chunks",
-    "auditEvents": "Audit events",
-    "corpRoles": "Corp roles",
-    "activeTeams": "Active teams"
   }
 }
