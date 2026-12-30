@@ -2,7 +2,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 
 from architecto.features.chat.ports import ChatAgent, get_chat_agent
@@ -24,6 +24,22 @@ def _resolve_model(service: ModelCatalogService, requested: str | None) -> str:
     provider, model_id = service.resolve(requested)
     return f"{provider}:{model_id}"
 
+
+# Message renvoyé quand des images accompagnent un modèle non-vision (clair, sans
+# détail provider) — le garde-fou évite un appel voué à l'échec côté fournisseur.
+_NO_VISION_MSG = (
+    "Le modèle sélectionné ne peut pas lire les images. Choisissez un modèle "
+    "compatible vision pour envoyer une image."
+)
+
+
+def _vision_ok(service: ModelCatalogService, resolved: str, images: list[str] | None) -> bool:
+    """Vrai si aucune image, ou si le modèle résolu accepte les images (vision)."""
+    if not images:
+        return True
+    provider, _, model_id = resolved.partition(":")
+    return service.is_vision(provider, model_id)
+
 # Mur d'authentification : toutes les routes du chat exigent un utilisateur corp
 # (sans effet tant que AUTH_ENABLED=false — repli utilisateur de dev).
 router = APIRouter(
@@ -44,6 +60,8 @@ async def chat(
     """Point d'entrée de conversation avec l'agent Architecto (réponse complète)."""
     scopes = knowledge_read_scopes(user, resolver)
     model = _resolve_model(models, payload.model)
+    if not _vision_ok(models, model, payload.images):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_NO_VISION_MSG)
     answer = await agent.run(
         payload.message,
         payload.thread_id,
@@ -53,6 +71,7 @@ async def chat(
         user.sub,
         payload.workspace,
         model,
+        payload.images,
     )
     return ChatResponse(thread_id=payload.thread_id, answer=answer)
 
@@ -79,8 +98,13 @@ async def chat_stream(
 
     scopes = knowledge_read_scopes(user, resolver)
     model = _resolve_model(models, payload.model)
+    vision_ok = _vision_ok(models, model, payload.images)
 
     async def event_source() -> AsyncIterator[str]:
+        # Garde-fou vision : image + modèle non-vision → erreur claire sans appel provider.
+        if not vision_ok:
+            yield _sse({"type": "error", "message": _NO_VISION_MSG})
+            return
         try:
             async for event in agent.stream(
                 payload.message,
@@ -91,6 +115,7 @@ async def chat_stream(
                 user.sub,
                 payload.workspace,
                 model,
+                payload.images,
             ):
                 yield _sse(event)
             yield _sse({"type": "done", "thread_id": payload.thread_id})

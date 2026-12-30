@@ -47,6 +47,7 @@ class ModelItem:
     is_default: bool
     custom: bool
     free: bool
+    vision: bool = False
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class EnabledModel:
     label: str
     free: bool
     is_default: bool
+    vision: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,6 +131,7 @@ class ModelCatalogService:
                         is_default=bool(ov and ov.is_default),
                         custom=False,
                         free=cm.free,
+                        vision=cm.vision,
                     )
                 )
                 seen.add(cm.model_id)
@@ -146,6 +149,7 @@ class ModelCatalogService:
                         is_default=ov.is_default,
                         custom=True,
                         free=False,
+                        vision=False,
                     )
                 )
             groups.append(
@@ -183,6 +187,7 @@ class ModelCatalogService:
                     label=ov.label or (cm.label if cm else mid),
                     free=cm.free if cm else False,
                     is_default=_key(prov, mid) == default_key,
+                    vision=cm.vision if cm else False,
                 )
             )
             seen.add((prov, mid))
@@ -198,6 +203,7 @@ class ModelCatalogService:
                     label=cm.label if cm else default[1],
                     free=cm.free if cm else False,
                     is_default=True,
+                    vision=cm.vision if cm else False,
                 ),
             )
         return EnabledModels(models=models, default=default_key if models else None)
@@ -220,6 +226,15 @@ class ModelCatalogService:
     def _is_enabled(self, provider: str, model_id: str) -> bool:
         ov = self._overrides().get((provider, model_id))
         return bool(ov and ov.enabled)
+
+    def is_vision(self, provider: str, model_id: str) -> bool:
+        """Le modèle accepte-t-il des images en entrée (d'après le catalogue curé) ?
+
+        Les modèles custom (hors catalogue) sont considérés **non-vision** : garde-fou
+        prudent tant que l'UI admin ne permet pas de marquer un custom comme vision.
+        """
+        cm = catalog_model(provider, model_id)
+        return bool(cm and cm.vision)
 
     # --- Écriture ------------------------------------------------------------
 

@@ -11,6 +11,7 @@ class ModelItemOut(BaseModel):
     is_default: bool
     custom: bool
     free: bool
+    vision: bool = False
 
 
 class ProviderGroupOut(BaseModel):
@@ -37,6 +38,7 @@ class EnabledModelOut(BaseModel):
     label: str
     free: bool = False
     is_default: bool = False
+    vision: bool = False
 
 
 class EnabledModelsOut(BaseModel):

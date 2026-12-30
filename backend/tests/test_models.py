@@ -241,3 +241,21 @@ def test_get_chat_model_for_reads_config(monkeypatch: pytest.MonkeyPatch):
     # Config sans modèle → modèle par défaut legacy.
     assert resolve_mod.get_chat_model_for({"configurable": {}}) == "DEFAULT"
     assert resolve_mod.get_chat_model_for(None) == "DEFAULT"
+
+
+def test_vision_flag_propagates_to_enabled_models(all_configured):
+    """Le repère vision du catalogue remonte jusqu'au modèle activé (sélecteur app)."""
+    service, _ = _service()
+    service.set_enabled("anthropic", "claude-sonnet-5-6", True, "admin")
+    service.set_enabled("deepseek", "deepseek-chat", True, "admin")
+    by_key = {(m.provider, m.model_id): m for m in service.enabled_models().models}
+    assert by_key[("anthropic", "claude-sonnet-5-6")].vision is True
+    assert by_key[("deepseek", "deepseek-chat")].vision is False
+
+
+def test_is_vision(all_configured):
+    """`is_vision` reflète le catalogue ; un custom inconnu est non-vision (prudent)."""
+    service, _ = _service()
+    assert service.is_vision("anthropic", "claude-sonnet-5-6") is True
+    assert service.is_vision("deepseek", "deepseek-chat") is False
+    assert service.is_vision("anthropic", "claude-custom-x") is False

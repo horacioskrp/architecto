@@ -4,7 +4,7 @@ import json
 import pytest
 
 from architecto.features.chat.ports import get_chat_agent
-from architecto.features.chat.router import chat_stream
+from architecto.features.chat.router import _NO_VISION_MSG, chat_stream
 from architecto.features.chat.schemas import ChatRequest
 from architecto.features.identity import CurrentUser
 from architecto.main import app
@@ -95,3 +95,62 @@ async def test_stream_ne_fuit_pas_le_detail_de_l_erreur(caplog):
 
     # Le détail complet est bien tracé côté serveur.
     assert any(secret in rec.getMessage() or secret in str(rec.exc_info) for rec in caplog.records)
+
+
+class _VisionModelService:
+    """ModelCatalogService de test : vision pilotée par le constructeur."""
+
+    def __init__(self, vision: bool) -> None:
+        self._vision = vision
+
+    def resolve(self, requested: str | None) -> tuple[str, str]:
+        return ("anthropic", "claude-sonnet-5-6")
+
+    def is_vision(self, provider: str, model_id: str) -> bool:
+        return self._vision
+
+
+class _OkAgent:
+    """Faux ChatAgent dont le flux émet un delta ; trace s'il a été consommé."""
+
+    def __init__(self) -> None:
+        self.streamed = False
+
+    async def run(self, *_a, **_k) -> str:  # pragma: no cover — non utilisé ici
+        return "ok"
+
+    async def stream(self, *_a, **_k):
+        self.streamed = True
+        yield {"type": "delta", "text": "hi"}
+
+
+@pytest.mark.asyncio
+async def test_stream_refuse_image_sur_modele_non_vision():
+    """Garde-fou : image + modèle non-vision → erreur claire, agent jamais appelé."""
+    agent = _OkAgent()
+    response = await chat_stream(
+        ChatRequest(message="décris", images=["data:image/png;base64,AAAA"]),
+        agent=agent,
+        user=_USER,
+        resolver=_FakeResolver(),
+        models=_VisionModelService(vision=False),
+    )
+    events = await _collect_sse(response)
+    assert events == [{"type": "error", "message": _NO_VISION_MSG}]
+    assert agent.streamed is False
+
+
+@pytest.mark.asyncio
+async def test_stream_accepte_image_sur_modele_vision():
+    """Un modèle vision laisse passer les images jusqu'à l'agent."""
+    agent = _OkAgent()
+    response = await chat_stream(
+        ChatRequest(message="décris", images=["data:image/png;base64,AAAA"]),
+        agent=agent,
+        user=_USER,
+        resolver=_FakeResolver(),
+        models=_VisionModelService(vision=True),
+    )
+    events = await _collect_sse(response)
+    assert agent.streamed is True
+    assert {"type": "delta", "text": "hi"} in events

@@ -24,6 +24,7 @@ class ChatAgent(Protocol):
         user_sub: str,
         workspace: str = "",
         model: str = "",
+        images: list[str] | None = None,
     ) -> str: ...
 
     def stream(
@@ -36,6 +37,7 @@ class ChatAgent(Protocol):
         user_sub: str,
         workspace: str = "",
         model: str = "",
+        images: list[str] | None = None,
     ) -> AsyncIterator[dict]: ...
 
     def resume(
