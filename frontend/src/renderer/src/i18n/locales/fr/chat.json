@@ -77,6 +77,21 @@
     "used": "{{tokens}} tokens",
     "usedTitle": "Tokens déjà consommés sur ce modèle"
   },
+  "menu": {
+    "aria": "Ajouter du contexte",
+    "attach": "Ajouter un fichier ou une image",
+    "folder": "Ajouter un dossier",
+    "auth": "Mode d'autorisation",
+    "modeAsk": "Demander à chaque écriture",
+    "modeAskHint": "L'agent demande avant d'écrire, modifier ou supprimer.",
+    "modeAuto": "Autoriser automatiquement",
+    "modeAutoHint": "Les écritures dans le dossier sont appliquées sans confirmation.",
+    "createProject": "Créer un projet",
+    "projectName": "Nom du projet",
+    "createHint": "On choisira ensuite un dossier à associer.",
+    "createHintNoFolder": "Associer un dossier est possible depuis l'app de bureau.",
+    "createConfirm": "Créer et associer un dossier"
+  },
   "image": {
     "remove": "Retirer l'image {{name}}",
     "reason": {
