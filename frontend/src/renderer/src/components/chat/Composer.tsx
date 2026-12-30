@@ -1,10 +1,11 @@
 import { type ChangeEvent, type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Plus, Square } from "lucide-react";
 
 import { AttachmentChip } from "@/components/chat/AttachmentChip";
 import { ModelPicker } from "@/components/chat/ModelPicker";
+import { ModelUsageBadge } from "@/components/chat/ModelUsageBadge";
 import { ProjectPicker } from "@/components/chat/ProjectPicker";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,7 @@ export const Composer = observer(function Composer() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-      <div className="flex flex-col gap-2 rounded-[1.4rem] border border-border bg-card p-2.5 shadow-sm transition-all focus-within:border-clay/40 focus-within:shadow-md focus-within:ring-1 focus-within:ring-clay/20">
+      <div className="flex flex-col gap-2 rounded-[1.6rem] border border-border bg-card p-2.5 shadow-sm transition-all focus-within:border-clay/40 focus-within:shadow-md focus-within:ring-1 focus-within:ring-clay/20">
         {chat.pendingAttachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-1">
             {chat.pendingAttachments.map((a) => (
@@ -95,36 +96,32 @@ export const Composer = observer(function Composer() {
         />
 
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1">
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept={ACCEPT}
-              onChange={onPick}
-              className="hidden"
-              aria-hidden="true"
-              tabIndex={-1}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              aria-label={t("attachAria")}
-              title={t("attachTitle")}
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <Paperclip className="size-4" />
-            </button>
-            <ProjectPicker />
-            <ModelPicker />
-          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            onChange={onPick}
+            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            aria-label={t("attachAria")}
+            title={t("attachTitle")}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-accent"
+          >
+            <Plus className="size-4" />
+          </button>
 
           {chat.loading ? (
             <button
               type="button"
               onClick={() => chat.stop()}
               aria-label={t("stop")}
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-clay text-clay-foreground shadow-sm transition-colors hover:bg-clay/90"
             >
               <Square className="size-3.5 fill-current" />
             </button>
@@ -135,9 +132,9 @@ export const Composer = observer(function Composer() {
               disabled={!chat.canSend}
               aria-label={t("send")}
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-full transition-colors",
+                "flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
                 chat.canSend
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                  ? "bg-clay text-clay-foreground shadow-sm hover:bg-clay/90"
                   : "bg-muted text-muted-foreground",
               )}
             >
@@ -146,15 +143,24 @@ export const Composer = observer(function Composer() {
           )}
         </div>
       </div>
-      <p className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-muted-foreground/70">
-        <kbd className={KBD}>⏎</kbd>
-        <span>{t("hintSend")}</span>
-        <span className="opacity-40">·</span>
-        <kbd className={KBD}>⇧</kbd>
-        <span className="opacity-60">+</span>
-        <kbd className={KBD}>⏎</kbd>
-        <span>{t("hintNewline")}</span>
-      </p>
+
+      {/* Barre méta façon Claude : projet + modèle à gauche, raccourcis à droite */}
+      <div className="mt-2 flex items-center justify-between gap-2 px-1.5">
+        <div className="flex min-w-0 items-center gap-0.5 text-foreground">
+          <ProjectPicker />
+          <ModelPicker />
+          <ModelUsageBadge />
+        </div>
+        <p className="hidden shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground/70 sm:flex">
+          <kbd className={KBD}>⏎</kbd>
+          <span>{t("hintSend")}</span>
+          <span className="opacity-40">·</span>
+          <kbd className={KBD}>⇧</kbd>
+          <span className="opacity-60">+</span>
+          <kbd className={KBD}>⏎</kbd>
+          <span>{t("hintNewline")}</span>
+        </p>
+      </div>
     </div>
   );
 });
