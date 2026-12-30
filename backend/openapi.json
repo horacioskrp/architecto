@@ -126,6 +126,21 @@
       },
       "ChatRequest": {
         "properties": {
+          "images": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Images en entrée (data URLs base64 'data:image/...;base64,...'), envoyées au modèle vision. Au plus 6 images, chacune ≤ 4194304 caractères. Refusées si le modèle résolu n'est pas vision.",
+            "title": "Images"
+          },
           "message": {
             "description": "Message de l'utilisateur",
             "minLength": 1,
@@ -336,6 +351,11 @@
           "provider": {
             "title": "Provider",
             "type": "string"
+          },
+          "vision": {
+            "default": false,
+            "title": "Vision",
+            "type": "boolean"
           }
         },
         "required": [
@@ -824,6 +844,11 @@
           "provider": {
             "title": "Provider",
             "type": "string"
+          },
+          "vision": {
+            "default": false,
+            "title": "Vision",
+            "type": "boolean"
           }
         },
         "required": [

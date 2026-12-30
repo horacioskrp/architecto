@@ -155,6 +155,20 @@ def _text(content: object) -> str:
     return str(content)
 
 
+def _human_message(message: str, images: list[str] | None) -> HumanMessage:
+    """Construit le message utilisateur, multimodal si des images sont jointes.
+
+    Sans image : `content` reste une simple chaîne (comportement inchangé). Avec
+    images : une liste de blocs `text` + `image_url` (data URLs base64), forme
+    reconnue par les adaptateurs LangChain des providers vision.
+    """
+    if not images:
+        return HumanMessage(content=message)
+    blocks: list[dict] = [{"type": "text", "text": message}]
+    blocks.extend({"type": "image_url", "image_url": {"url": url}} for url in images)
+    return HumanMessage(content=blocks)
+
+
 async def run_agent(
     message: str,
     thread_id: str = "default",
@@ -164,6 +178,7 @@ async def run_agent(
     callbacks: list | None = None,
     workspace: str = "",
     model: str = "",
+    images: list[str] | None = None,
 ) -> str:
     """Exécute un tour de conversation et renvoie la réponse texte de l'agent.
 
@@ -173,10 +188,11 @@ async def run_agent(
     teams de l'utilisateur) ; None → l'outil retombe sur [org, global].
     `callbacks` (optionnel) : handlers LangChain (ex. collecteur d'usage).
     `workspace` (optionnel) : nom du dossier de projet associé (outils fichier).
+    `images` (optionnel) : data URLs base64 jointes (modèle vision requis).
     """
     app = get_graph()
     result = await app.ainvoke(
-        {"messages": [HumanMessage(content=message)], "context": "", "workspace": workspace},
+        {"messages": [_human_message(message, images)], "context": "", "workspace": workspace},
         config=_configize(thread_id, project, org_id, knowledge_scopes, callbacks, model),
     )
     return result["messages"][-1].content
@@ -191,6 +207,7 @@ async def stream_agent(
     callbacks: list | None = None,
     workspace: str = "",
     model: str = "",
+    images: list[str] | None = None,
 ) -> AsyncIterator[dict]:
     """Diffuse la réponse de l'agent en flux d'évènements structurés.
 
@@ -199,10 +216,16 @@ async def stream_agent(
     - `{"type": "delta", "text": <str>}` — tokens de la réponse finale ;
     - `{"type": "tool_request", "op": <str>, "args": <dict>}` — demande d'opération
       fichier à exécuter par le client ; le tour s'arrête là (reprise via `resume_agent`).
+
+    `images` (optionnel) : data URLs base64 jointes au message (modèle vision requis).
     """
     app = get_graph()
     config = _configize(thread_id, project, org_id, knowledge_scopes, callbacks, model)
-    inputs = {"messages": [HumanMessage(content=message)], "context": "", "workspace": workspace}
+    inputs = {
+        "messages": [_human_message(message, images)],
+        "context": "",
+        "workspace": workspace,
+    }
     async for event in _run_stream(app, inputs, config):
         yield event
 

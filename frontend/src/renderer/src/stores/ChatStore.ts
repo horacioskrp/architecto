@@ -3,6 +3,7 @@ import { makeAutoObservable, reaction, runInAction, toJS } from "mobx";
 import i18n from "@/i18n";
 import { resumeChat, streamChat } from "@/api/client";
 import { type Attachment, foldPayload, readAttachments } from "@/lib/attachments";
+import { type ImageAttachment, readImages } from "@/lib/images";
 import { type DiffLine, diffLines } from "@/lib/diffLines";
 import { loadConversations, saveConversations } from "@/lib/storage";
 import { toolLabel } from "@/lib/toolLabels";
@@ -59,6 +60,7 @@ export interface Message {
   role: MessageRole;
   content: string;
   attachments?: Attachment[];
+  images?: ImageAttachment[];
 }
 
 export interface Conversation {
@@ -91,6 +93,7 @@ export class ChatStore {
   loading = false;
   activity = ""; // libellé de l'outil en cours (transparence pendant le flux)
   pendingAttachments: Attachment[] = []; // pièces jointes en attente d'envoi
+  pendingImages: ImageAttachment[] = []; // images en attente (modèle vision)
   attachmentNotice = ""; // retour bref si des fichiers ont été écartés
   pendingTool: PendingTool | null = null; // écriture en attente d'approbation
   private controller: AbortController | null = null;
@@ -150,7 +153,9 @@ export class ChatStore {
 
   get canSend(): boolean {
     return (
-      (this.input.trim().length > 0 || this.pendingAttachments.length > 0) &&
+      (this.input.trim().length > 0 ||
+        this.pendingAttachments.length > 0 ||
+        this.pendingImages.length > 0) &&
       !this.loading
     );
   }
@@ -178,6 +183,22 @@ export class ChatStore {
     this.pendingAttachments = this.pendingAttachments.filter((a) => a.name !== name);
   }
 
+  /** Lit des images et les ajoute aux images en attente (sélecteur du menu). */
+  async addImages(files: File[]): Promise<void> {
+    const { accepted, rejected } = await readImages(files, this.pendingImages);
+    runInAction(() => {
+      this.pendingImages.push(...accepted);
+      this.attachmentNotice =
+        rejected.length > 0
+          ? rejected.map((r) => `${r.name} — ${r.reason}`).join(" ; ")
+          : "";
+    });
+  }
+
+  removeImage(name: string): void {
+    this.pendingImages = this.pendingImages.filter((a) => a.name !== name);
+  }
+
   clearAttachmentNotice(): void {
     this.attachmentNotice = "";
   }
@@ -197,6 +218,7 @@ export class ChatStore {
     this.activeId = conv.id;
     this.input = "";
     this.pendingAttachments = [];
+    this.pendingImages = [];
     this.attachmentNotice = "";
   }
 
@@ -204,6 +226,7 @@ export class ChatStore {
     this.activeId = id;
     this.input = "";
     this.pendingAttachments = [];
+    this.pendingImages = [];
     this.attachmentNotice = "";
   }
 
@@ -227,7 +250,8 @@ export class ChatStore {
   async send(): Promise<void> {
     const text = this.input.trim();
     const attachments = this.pendingAttachments;
-    if ((!text && attachments.length === 0) || this.loading) return;
+    const images = this.pendingImages;
+    if ((!text && attachments.length === 0 && images.length === 0) || this.loading) return;
 
     const conv = this.active;
     conv.updatedAt = Date.now();
@@ -235,15 +259,23 @@ export class ChatStore {
       role: "user",
       content: text,
       ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
+      ...(images.length > 0 ? { images: [...images] } : {}),
     });
     if (conv.messages.length === 1) {
-      const label = text || attachments.map((a) => a.name).join(", ");
+      const label =
+        text ||
+        [...attachments.map((a) => a.name), ...images.map((i) => i.name)].join(", ");
       conv.title = label.length > 40 ? `${label.slice(0, 40)}…` : label;
     }
     this.input = "";
     this.pendingAttachments = [];
+    this.pendingImages = [];
     this.attachmentNotice = "";
-    await this.runStream(conv, foldPayload(text, attachments));
+    await this.runStream(
+      conv,
+      foldPayload(text, attachments),
+      images.map((i) => i.dataUrl),
+    );
   }
 
   /** Envoie un texte donné (suggestions de l'état vide). */
@@ -260,7 +292,11 @@ export class ChatStore {
     if (!lastUser) return;
     // retire l'ancienne réponse (tout ce qui suit le dernier message utilisateur)
     conv.messages.splice(conv.messages.lastIndexOf(lastUser) + 1);
-    await this.runStream(conv, foldPayload(lastUser.content, lastUser.attachments ?? []));
+    await this.runStream(
+      conv,
+      foldPayload(lastUser.content, lastUser.attachments ?? []),
+      (lastUser.images ?? []).map((i) => i.dataUrl),
+    );
   }
 
   /** Injecte l'accès à l'espace de travail (câblé par le RootStore). */
@@ -273,7 +309,11 @@ export class ChatStore {
     this.pendingTool?.resolve(decision);
   }
 
-  private async runStream(conv: Conversation, payload: string): Promise<void> {
+  private async runStream(
+    conv: Conversation,
+    payload: string,
+    images: string[] = [],
+  ): Promise<void> {
     // Bulle assistant vide qu'on remplit au fil du flux (index stable).
     const idx = conv.messages.push({ role: "assistant", content: "" }) - 1;
     this.loading = true;
@@ -311,7 +351,16 @@ export class ChatStore {
 
     const workspace = workspaceName(this.workspace?.rootFor(conv.project));
     try {
-      await streamChat(payload, conv.id, conv.project, workspace, handlers, signal, conv.model ?? "");
+      await streamChat(
+        payload,
+        conv.id,
+        conv.project,
+        workspace,
+        handlers,
+        signal,
+        conv.model ?? "",
+        images,
+      );
       // Boucle d'outils : tant que l'agent demande une opération fichier, on
       // l'exécute (lecture auto / écriture approuvée) puis on reprend le tour.
       let hops = 0;

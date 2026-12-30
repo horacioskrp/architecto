@@ -37,6 +37,7 @@ class GraphChatAgent(ChatAgent):
         user_sub: str,
         workspace: str = "",
         model: str = "",
+        images: list[str] | None = None,
     ) -> str:
         collector = UsageCollector()
         try:
@@ -49,6 +50,7 @@ class GraphChatAgent(ChatAgent):
                 callbacks=[collector],
                 workspace=workspace,
                 model=model,
+                images=images,
             )
         finally:
             self._record(collector, user_sub, org_id, thread_id)
@@ -63,6 +65,7 @@ class GraphChatAgent(ChatAgent):
         user_sub: str,
         workspace: str = "",
         model: str = "",
+        images: list[str] | None = None,
     ) -> AsyncIterator[dict]:
         collector = UsageCollector()
         try:
@@ -75,6 +78,7 @@ class GraphChatAgent(ChatAgent):
                 callbacks=[collector],
                 workspace=workspace,
                 model=model,
+                images=images,
             ):
                 yield event
         finally:

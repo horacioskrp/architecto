@@ -29,30 +29,38 @@ PROVIDER_LABELS: dict[str, str] = {
 
 @dataclass(frozen=True)
 class CatalogModel:
-    """Un modèle connu d'un provider : identifiant d'API, libellé, repère gratuit."""
+    """Un modèle connu d'un provider : id d'API, libellé, repères gratuit/vision.
+
+    `vision=True` indique que le modèle accepte des images en entrée (multimodal) ;
+    sert à activer la pièce jointe image côté app et à garder le garde-fou serveur
+    (une image envoyée à un modèle non-vision est refusée avant l'appel provider).
+    """
 
     provider: str
     model_id: str
     label: str
     free: bool = False
+    vision: bool = False
 
 
 #: Catalogue curé par provider (ordre = ordre d'affichage). IDs éditables.
 CHAT_CATALOG: dict[str, tuple[CatalogModel, ...]] = {
     "anthropic": (
-        CatalogModel("anthropic", "claude-opus-5-6", "Claude Opus 5.6"),
-        CatalogModel("anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6"),
-        CatalogModel("anthropic", "claude-haiku-5-5", "Claude Haiku 5.5"),
-        CatalogModel("anthropic", "claude-fable-5-2", "Claude Fable 5.2"),
+        CatalogModel("anthropic", "claude-opus-5-6", "Claude Opus 5.6", vision=True),
+        CatalogModel("anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6", vision=True),
+        CatalogModel("anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", vision=True),
+        CatalogModel("anthropic", "claude-fable-5-2", "Claude Fable 5.2", vision=True),
     ),
     "openai": (
-        CatalogModel("openai", "gpt-4o", "GPT-4o"),
-        CatalogModel("openai", "gpt-4o-mini", "GPT-4o mini"),
-        CatalogModel("openai", "o4-mini", "o4-mini"),
+        CatalogModel("openai", "gpt-4o", "GPT-4o", vision=True),
+        CatalogModel("openai", "gpt-4o-mini", "GPT-4o mini", vision=True),
+        CatalogModel("openai", "o4-mini", "o4-mini", vision=True),
     ),
     "google": (
-        CatalogModel("google", "gemini-2.5-pro", "Gemini 2.5 Pro"),
-        CatalogModel("google", "gemini-2.5-flash", "Gemini 2.5 Flash", free=True),
+        CatalogModel("google", "gemini-2.5-pro", "Gemini 2.5 Pro", vision=True),
+        CatalogModel(
+            "google", "gemini-2.5-flash", "Gemini 2.5 Flash", free=True, vision=True
+        ),
     ),
     "deepseek": (
         CatalogModel("deepseek", "deepseek-chat", "DeepSeek Chat"),

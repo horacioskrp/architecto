@@ -95,6 +95,7 @@ def test_chat_envoie_le_champ_project():
         "project": "erp",
         "workspace": "",
         "model": None,
+        "images": None,
     }
 
 

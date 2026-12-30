@@ -9,6 +9,7 @@ class ChatRequest(BaseModel):
     project: str = ""  # slug du projet (scope la mémoire long terme)
     workspace: str = ""  # nom du dossier de projet associé (active les outils fichier)
     model: str | None = None  # "provider:model_id" ; None = modèle par défaut
+    images: list[str] | None = None  # data URLs base64 (modèle vision requis)
 
 
 class ChatResponse(BaseModel):

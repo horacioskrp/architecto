@@ -77,6 +77,13 @@
     "used": "{{tokens}} tokens",
     "usedTitle": "Tokens already used on this model"
   },
+  "image": {
+    "remove": "Remove image {{name}}",
+    "reason": {
+      "notImage": "not an image",
+      "countLimit": "at most {{max}} images"
+    }
+  },
   "attachment": {
     "remove": "Remove {{name}}",
     "reason": {

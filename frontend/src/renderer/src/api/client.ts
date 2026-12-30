@@ -171,11 +171,19 @@ export async function streamChat(
   handlers: StreamHandlers = { onDelta: () => {} },
   signal?: AbortSignal,
   model = "",
+  images: string[] = [],
 ): Promise<void> {
   const res = await apiFetch(`${BASE}/chat/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    body: JSON.stringify({ message, thread_id: threadId, project, workspace, model: model || null }),
+    body: JSON.stringify({
+      message,
+      thread_id: threadId,
+      project,
+      workspace,
+      model: model || null,
+      images: images.length > 0 ? images : null,
+    }),
     signal,
   });
   await consumeSse(res, handlers);
